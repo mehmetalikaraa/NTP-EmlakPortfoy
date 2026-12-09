@@ -1,0 +1,104 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Emlak.Api.Data;
+using Emlak.Api.Endpoints;
+using Emlak.Api.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+var cfg = builder.Configuration;
+
+var baglanti = cfg.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil (ortam değişkeni ConnectionStrings__Default veya appsettings).");
+var jwt = cfg.GetSection("Jwt").Get<JwtAyarlari>() ?? new JwtAyarlari();
+if (string.IsNullOrEmpty(jwt.Key) || jwt.Key.Length < 32)
+    throw new InvalidOperationException("Jwt:Key en az 32 karakter olmalı (ortam değişkeni Jwt__Key).");
+
+builder.Services.AddDbContext<EmlakDbContext>(o => o.UseNpgsql(baglanti).UseSnakeCaseNamingConvention());
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton<JwtServisi>();
+builder.Services.AddSingleton<EslestirmeServisi>();
+builder.Services.AddSingleton(new DepolamaAyarlari { Yol = cfg["Depolama:Yol"] ?? Path.Combine(builder.Environment.ContentRootPath, "veri", "yuklemeler") });
+builder.Services.AddSingleton<DosyaDepolama>();
+builder.Services.AddSingleton<PortfoyPdfServisi>();
+builder.Services.AddRazorPages();
+// Razor çıktısında Türkçe karakterler &#x131; gibi kaçışlanmasın.
+builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o =>
+    o.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+});
+builder.Services.AddProblemDetails();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true, ValidIssuer = jwt.Issuer,
+        ValidateAudience = true, ValidAudience = jwt.Audience,
+        ValidateLifetime = true, ClockSkew = TimeSpan.FromMinutes(1),
+        ValidateIssuerSigningKey = true, IssuerSigningKey = JwtServisi.AnahtarOlustur(jwt.Key)
+    };
+});
+builder.Services.AddAuthorization(o => o.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+// Basit IP bazlı sabit pencere sınırlayıcılar (dakikada); sınırlar ayardan okunur.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    void Ekle(string ad, int varsayilan) => o.AddPolicy(ad, http =>
+        RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "bilinmiyor",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = cfg.GetValue($"RateLimit:{ad}", varsayilan), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    Ekle("giris", 10); Ekle("favori", 30); Ekle("randevu", 5);
+});
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<EmlakDbContext>();
+    var log = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Baslangic");
+    if (cfg.GetValue("Veritabani:SemaOtomatik", true)) await VeritabaniHazirlayici.SemaUygulaAsync(db, log);
+    var adminSifre = cfg["Seed:AdminSifre"] ?? (app.Environment.IsDevelopment() ? "admin123" : null);
+    await VeritabaniHazirlayici.TohumlaAsync(db, adminSifre, cfg.GetValue("Seed:OrnekVeri", app.Environment.IsDevelopment()), log);
+}
+
+app.UseExceptionHandler(h => h.Run(async ctx =>
+{
+    var hata = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
+    var kod = hata is BadHttpRequestException b ? b.StatusCode : StatusCodes.Status500InternalServerError;
+    ctx.Response.StatusCode = kod;
+    await Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(ctx.Response,
+        new { title = kod == 500 ? "Beklenmeyen bir hata oluştu." : "Geçersiz istek.", status = kod });
+}));
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<DosyaDepolama>().Kok),
+    RequestPath = "/foto"
+});
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapRazorPages().AllowAnonymous();
+app.MapGenel();
+app.MapAuth();
+var api = app.MapGroup("/api");
+api.MapIlanlar();
+api.MapMusteriler();
+api.MapPortfoyler();
+api.MapRandevular();
+api.MapPanel();
+
+app.Run();
+
+public partial class Program { }

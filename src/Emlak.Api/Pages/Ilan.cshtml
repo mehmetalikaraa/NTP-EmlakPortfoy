@@ -1,0 +1,115 @@
+@page "/i/{kod}"
+@model Emlak.Api.Pages.IlanModel
+@using System.Globalization
+@{
+    var tr = new CultureInfo("tr-TR");
+    var i = Model.Ilan;
+    var fiyat = i.Fiyat.ToString("N0", tr) + " ₺" + (i.Tur == IlanTuru.Kiralik ? " / ay" : "");
+    string Tur(IlanTuru t) => t == IlanTuru.Satilik ? "Satılık" : "Kiralık";
+    string Tip(IlanTipi t) => t switch { IlanTipi.Daire => "Daire", IlanTipi.Villa => "Villa", IlanTipi.Arsa => "Arsa", _ => "İşyeri" };
+    var durumMetni = i.Durum switch { IlanDurumu.Satildi => "Bu ilan satılmıştır.", IlanDurumu.Kiralandi => "Bu ilan kiralanmıştır.", _ => "" };
+    var fotolar = i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).ToList();
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@i.Baslik</title>
+<meta name="description" content="@i.Ilce / @i.Il @Tur(i.Tur) @Tip(i.Tip) - @fiyat">
+<style>
+ *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f5f7;color:#1c2330;line-height:1.5}
+ .kap{max-width:860px;margin:0 auto;padding:12px}
+ .kart{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+ h1{font-size:1.4rem;margin:.2rem 0} .fiyat{font-size:1.6rem;font-weight:700;color:#0b5fa5}
+ .konum{color:#5b6677} .galeri{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}
+ .galeri img{height:280px;max-width:100%;border-radius:10px;scroll-snap-align:start;object-fit:cover}
+ .yok{height:180px;background:#e6e9ee;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#7a8494}
+ table{width:100%;border-collapse:collapse} td{padding:6px 4px;border-bottom:1px solid #eef0f3} td:first-child{color:#5b6677;width:40%}
+ .acik{white-space:pre-line} .uyari{background:#fff4d6;border-radius:8px;padding:10px;margin-bottom:12px}
+ button,input,select{font:inherit;padding:10px;border-radius:8px;border:1px solid #c4cad4;width:100%;margin-top:6px}
+ button{background:#0b5fa5;color:#fff;border:0;cursor:pointer} button.favori{background:#fff;color:#c0392b;border:1px solid #c0392b}
+ button.favori.aktif{background:#c0392b;color:#fff} button:disabled{opacity:.6}
+ .slotlar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .slotlar button{width:auto;background:#eaf2fa;color:#0b5fa5;padding:8px 12px;margin:0}
+ .slotlar button.sec{background:#0b5fa5;color:#fff} .mesaj{margin-top:8px;padding:8px;border-radius:8px;display:none} .ok{background:#e3f6e8;color:#1b6b34} .hata{background:#fde8e6;color:#a1271b}
+</style>
+</head>
+<body>
+<div class="kap">
+ <div class="kart">
+  @if (fotolar.Count > 0)
+  {
+   <div class="galeri">@foreach (var f in fotolar){<img src="/foto/@f.DosyaYolu" alt="@i.Baslik" loading="lazy">}</div>
+  }
+  else { <div class="yok">Fotoğraf eklenmemiş</div> }
+  <h1>@i.Baslik</h1>
+  <div class="fiyat">@fiyat</div>
+  <div class="konum">@(string.IsNullOrEmpty(i.Mahalle) ? "" : i.Mahalle + ", ")@i.Ilce / @i.Il</div>
+ </div>
+ @if (durumMetni != "") { <div class="uyari">@durumMetni</div> }
+ <div class="kart">
+  <table>
+   <tr><td>Tür</td><td>@Tur(i.Tur)</td></tr>
+   <tr><td>Tip</td><td>@Tip(i.Tip)</td></tr>
+   @if (i.OdaSayisi != null) {<tr><td>Oda sayısı</td><td>@i.OdaSayisi</td></tr>}
+   @if (i.M2 != null) {<tr><td>Brüt m²</td><td>@i.M2</td></tr>}
+   @if (i.BinaYasi != null) {<tr><td>Bina yaşı</td><td>@i.BinaYasi</td></tr>}
+   @if (i.Kat != null) {<tr><td>Kat</td><td>@i.Kat</td></tr>}
+   <tr><td>İlan no</td><td>@i.HerkeseAcikKod</td></tr>
+  </table>
+  @if (!string.IsNullOrWhiteSpace(i.Aciklama)) { <p class="acik">@i.Aciklama</p> }
+  <button id="favori" class="favori @(Model.FavoriMi ? "aktif" : "")" type="button">@(Model.FavoriMi ? "♥ Favorilerde" : "♡ Favoriye ekle")</button>
+ </div>
+ @if (Model.RandevuAlinabilir)
+ {
+ <div class="kart">
+  <h2 style="margin-top:0;font-size:1.15rem">Randevu talebi</h2>
+  <label>Gün seçin
+   <input type="date" id="tarih" min="@Model.MinTarih" max="@Model.MaksTarih" value="@Model.MinTarih"></label>
+  <div id="slotlar" class="slotlar"></div>
+  <input id="ad" placeholder="Adınız soyadınız" maxlength="150" autocomplete="name">
+  <input id="telefon" placeholder="Telefon (örn. 0532 000 00 00)" maxlength="20" inputmode="tel" autocomplete="tel">
+  <button id="gonder" type="button" disabled>Randevu talep et</button>
+  <div id="mesaj" class="mesaj"></div>
+ </div>
+ }
+</div>
+<script>
+(function(){
+ const kod = @Json.Serialize(i.HerkeseAcikKod);
+ const msg = (el, t, ok) => { el.textContent = t; el.className = 'mesaj ' + (ok ? 'ok' : 'hata'); el.style.display = 'block'; };
+ const fav = document.getElementById('favori');
+ fav.addEventListener('click', async () => {
+  fav.disabled = true;
+  try {
+   const r = await fetch('/i/' + kod + '/favori', {method:'POST'});
+   if (r.ok) { const j = await r.json(); fav.classList.toggle('aktif', j.favori); fav.textContent = j.favori ? '♥ Favorilerde' : '♡ Favoriye ekle'; }
+   else if (r.status === 429) alert('Çok fazla istek. Lütfen biraz bekleyin.');
+  } finally { fav.disabled = false; }
+ });
+ const tarih = document.getElementById('tarih'); if (!tarih) return;
+ const slotlar = document.getElementById('slotlar'), gonder = document.getElementById('gonder'), mesaj = document.getElementById('mesaj');
+ let secili = null;
+ async function yukle() {
+  secili = null; gonder.disabled = true; slotlar.textContent = 'Yükleniyor...';
+  const r = await fetch('/i/' + kod + '/slotlar?tarih=' + tarih.value);
+  if (!r.ok) { slotlar.textContent = 'Saatler alınamadı.'; return; }
+  const liste = await r.json(); slotlar.textContent = '';
+  if (!liste.length) { slotlar.textContent = 'Bu gün için boş saat yok.'; return; }
+  liste.forEach(s => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.etiket;
+   b.onclick = () => { secili = s.baslangic; slotlar.querySelectorAll('button').forEach(x => x.classList.remove('sec')); b.classList.add('sec'); gonder.disabled = false; };
+   slotlar.appendChild(b); });
+ }
+ tarih.addEventListener('change', yukle); yukle();
+ gonder.addEventListener('click', async () => {
+  mesaj.style.display = 'none'; gonder.disabled = true;
+  const r = await fetch('/i/' + kod + '/randevu', {method:'POST', headers:{'Content-Type':'application/json'},
+   body: JSON.stringify({ad: document.getElementById('ad').value, telefon: document.getElementById('telefon').value, baslangic: secili})});
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) { msg(mesaj, j.mesaj, true); yukle(); }
+  else { msg(mesaj, r.status === 429 ? 'Çok fazla istek. Lütfen biraz bekleyin.' : (j.detail || Object.values(j.errors || {}).flat().join(' ') || 'Bir hata oluştu.'), false); if (r.status === 409) yukle(); else gonder.disabled = false; }
+ });
+})();
+</script>
+</body>
+</html>

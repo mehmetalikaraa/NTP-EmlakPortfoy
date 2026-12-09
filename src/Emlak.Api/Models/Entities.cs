@@ -1,0 +1,129 @@
+using Emlak.Shared;
+
+namespace Emlak.Api.Models;
+
+public class Kullanici
+{
+    public int Id { get; set; }
+    public string KullaniciAdi { get; set; } = "";
+    public string SifreHash { get; set; } = "";
+    public string AdSoyad { get; set; } = "";
+}
+
+public class EvSahibi
+{
+    public int Id { get; set; }
+    public string AdSoyad { get; set; } = "";
+    public string? Telefon { get; set; }
+    public string? Email { get; set; }
+    public string? Not { get; set; }
+}
+
+public class Ilan
+{
+    public int Id { get; set; }
+    public string Baslik { get; set; } = "";
+    public string? Aciklama { get; set; }
+    public IlanTuru Tur { get; set; }
+    public IlanTipi Tip { get; set; }
+    public decimal Fiyat { get; set; }
+    public string Il { get; set; } = "";
+    public string Ilce { get; set; } = "";
+    public string? Mahalle { get; set; }
+    public string? OdaSayisi { get; set; }
+    public int? Oda { get; set; }
+    public int? M2 { get; set; }
+    public int? BinaYasi { get; set; }
+    public int? Kat { get; set; }
+    public IlanDurumu Durum { get; set; } = IlanDurumu.Aktif;
+    public int? EvSahibiId { get; set; }
+    public EvSahibi? EvSahibi { get; set; }
+    public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
+    public DateTime GuncellemeTarihi { get; set; } = DateTime.UtcNow;
+    public string HerkeseAcikKod { get; set; } = "";
+    public int GoruntulenmeSayisi { get; set; }
+    public List<IlanFotografi> Fotograflar { get; set; } = new();
+}
+
+public class IlanFotografi
+{
+    public int Id { get; set; }
+    public int IlanId { get; set; }
+    public Ilan? Ilan { get; set; }
+    public string DosyaYolu { get; set; } = "";
+    public int Sira { get; set; }
+}
+
+public class Musteri
+{
+    public int Id { get; set; }
+    public string AdSoyad { get; set; } = "";
+    public string? Telefon { get; set; }
+    public string? Email { get; set; }
+    public string? Not { get; set; }
+    public IlanTuru? ArananTur { get; set; }
+    public decimal? MinFiyat { get; set; }
+    public decimal? MaxFiyat { get; set; }
+    public string? ArananIl { get; set; }
+    public string? ArananIlce { get; set; }
+    public int? MinOda { get; set; }
+    public int? MaxOda { get; set; }
+    public int? MinM2 { get; set; }
+    public int? MaxM2 { get; set; }
+    public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
+}
+
+public class Favori
+{
+    public int Id { get; set; }
+    public int IlanId { get; set; }
+    public string ZiyaretciKodu { get; set; } = "";
+    public DateTime Tarih { get; set; } = DateTime.UtcNow;
+}
+
+public class Goruntulenme
+{
+    public int Id { get; set; }
+    public int IlanId { get; set; }
+    public string ZiyaretciKodu { get; set; } = "";
+    public DateTime Tarih { get; set; } = DateTime.UtcNow;
+}
+
+public class Randevu
+{
+    public int Id { get; set; }
+    public int IlanId { get; set; }
+    public Ilan? Ilan { get; set; }
+    public int? MusteriId { get; set; }
+    public string TalepEdenAd { get; set; } = "";
+    public string TalepEdenTelefon { get; set; } = "";
+    public DateTime Baslangic { get; set; }
+    public DateTime Bitis { get; set; }
+    public RandevuDurumu Durum { get; set; } = RandevuDurumu.Bekliyor;
+    public string? Not { get; set; }
+    public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
+}
+
+public class Portfoy
+{
+    public int Id { get; set; }
+    public int? MusteriId { get; set; }
+    public Musteri? Musteri { get; set; }
+    public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
+    public string PdfAdi { get; set; } = "";
+    public List<PortfoyIlani> Ilanlar { get; set; } = new();
+}
+
+public class PortfoyIlani
+{
+    public int PortfoyId { get; set; }
+    public int IlanId { get; set; }
+}
+
+public class MusaitSaat
+{
+    public int Id { get; set; }
+    public int GunHaftasi { get; set; }
+    public TimeOnly Baslangic { get; set; }
+    public TimeOnly Bitis { get; set; }
+}

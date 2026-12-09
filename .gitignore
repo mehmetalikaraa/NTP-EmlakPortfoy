@@ -1,0 +1,10 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+TestResults/
+**/appsettings.Development.json
+src/Emlak.Api/veri/
+*.log
+.env

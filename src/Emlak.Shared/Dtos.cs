@@ -1,0 +1,112 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Emlak.Shared;
+
+public record GirisDto(
+    [property: Required(ErrorMessage = "Kullanıcı adı gerekli.")] string KullaniciAdi,
+    [property: Required(ErrorMessage = "Şifre gerekli.")] string Sifre);
+
+public record TokenDto(string Token, DateTime BitisUtc, string AdSoyad);
+
+public record FotografDto(int Id, string Url, int Sira);
+
+public record IlanDto(
+    int Id, string Baslik, string? Aciklama, IlanTuru Tur, IlanTipi Tip, decimal Fiyat,
+    string Il, string Ilce, string? Mahalle, string? OdaSayisi, int? Oda, int? M2, int? BinaYasi, int? Kat,
+    IlanDurumu Durum, int? EvSahibiId, DateTime OlusturmaTarihi, DateTime GuncellemeTarihi,
+    string HerkeseAcikKod, int GoruntulenmeSayisi, List<FotografDto> Fotograflar);
+
+public record IlanKaydetDto
+{
+    [Required(ErrorMessage = "Başlık gerekli."), StringLength(200)] public string Baslik { get; init; } = "";
+    [StringLength(10000)] public string? Aciklama { get; init; }
+    public IlanTuru Tur { get; init; }
+    public IlanTipi Tip { get; init; }
+    [Range(0.01, 1_000_000_000_000, ErrorMessage = "Fiyat 0'dan büyük olmalı.")] public decimal Fiyat { get; init; }
+    [Required(ErrorMessage = "İl gerekli."), StringLength(100)] public string Il { get; init; } = "";
+    [Required(ErrorMessage = "İlçe gerekli."), StringLength(100)] public string Ilce { get; init; } = "";
+    [StringLength(100)] public string? Mahalle { get; init; }
+    /// <summary>Örn. "3+1". Toplam oda sayısı (4) sunucuda hesaplanır.</summary>
+    [RegularExpression(@"^\d{1,2}(\+\d{1,2})?$", ErrorMessage = "Oda sayısı '3+1' biçiminde olmalı.")] public string? OdaSayisi { get; init; }
+    [Range(1, 1_000_000)] public int? M2 { get; init; }
+    [Range(0, 500)] public int? BinaYasi { get; init; }
+    [Range(-5, 200)] public int? Kat { get; init; }
+    public IlanDurumu? Durum { get; init; }
+    public int? EvSahibiId { get; init; }
+}
+
+public record DurumDegistirDto(IlanDurumu Durum);
+
+public record SayfaliSonuc<T>(List<T> Ogeler, int Toplam, int Sayfa, int SayfaBoyutu);
+
+public record EvSahibiDto
+{
+    public int Id { get; init; }
+    [Required(ErrorMessage = "Ad soyad gerekli."), StringLength(150)] public string AdSoyad { get; init; } = "";
+    [StringLength(30)] public string? Telefon { get; init; }
+    [EmailAddress(ErrorMessage = "E-posta geçersiz."), StringLength(200)] public string? Email { get; init; }
+    [StringLength(2000)] public string? Not { get; init; }
+}
+
+public record MusteriDto
+{
+    public int Id { get; init; }
+    [Required(ErrorMessage = "Ad soyad gerekli."), StringLength(150)] public string AdSoyad { get; init; } = "";
+    [StringLength(30)] public string? Telefon { get; init; }
+    [EmailAddress(ErrorMessage = "E-posta geçersiz."), StringLength(200)] public string? Email { get; init; }
+    [StringLength(2000)] public string? Not { get; init; }
+    public IlanTuru? ArananTur { get; init; }
+    public decimal? MinFiyat { get; init; }
+    public decimal? MaxFiyat { get; init; }
+    [StringLength(100)] public string? ArananIl { get; init; }
+    [StringLength(100)] public string? ArananIlce { get; init; }
+    public int? MinOda { get; init; }
+    public int? MaxOda { get; init; }
+    public int? MinM2 { get; init; }
+    public int? MaxM2 { get; init; }
+    public DateTime OlusturmaTarihi { get; init; }
+}
+
+public record EslesenIlanDto(IlanDto Ilan, int Uyum);
+public record EslesenMusteriDto(MusteriDto Musteri, int Uyum);
+
+public record PortfoyOlusturDto
+{
+    public int MusteriId { get; init; }
+    [Required, MinLength(1, ErrorMessage = "En az bir ilan seçin."), MaxLength(50)] public List<int> IlanIdleri { get; init; } = new();
+}
+
+public record PortfoyGecmisDto(int Id, int? MusteriId, string? MusteriAdi, DateTime OlusturmaTarihi, string PdfAdi, List<int> IlanIdleri);
+
+public record RandevuDto(
+    int Id, int IlanId, string? IlanBaslik, int? MusteriId, string TalepEdenAd, string TalepEdenTelefon,
+    DateTime Baslangic, DateTime Bitis, RandevuDurumu Durum, string? Not, DateTime OlusturmaTarihi);
+
+public record RandevuEkleDto
+{
+    public int IlanId { get; init; }
+    public int? MusteriId { get; init; }
+    [Required(ErrorMessage = "Ad gerekli."), StringLength(150)] public string TalepEdenAd { get; init; } = "";
+    [Required(ErrorMessage = "Telefon gerekli."), StringLength(30)] public string TalepEdenTelefon { get; init; } = "";
+    public DateTime Baslangic { get; init; }
+    /// <summary>Verilmezse başlangıç + 30 dk.</summary>
+    public DateTime? Bitis { get; init; }
+    [StringLength(2000)] public string? Not { get; init; }
+}
+
+public record MusaitSaatDto(int GunHaftasi, TimeOnly Baslangic, TimeOnly Bitis);
+
+public record IlanIlgiDto(int IlanId, string Baslik, int Goruntulenme, int Favori);
+public record GunlukGoruntulenmeDto(DateOnly Tarih, int Sayi);
+public record PanelDto(
+    List<RandevuDto> BugunkuRandevular, int BekleyenRandevuSayisi, int AktifIlanSayisi, int MusteriSayisi,
+    List<IlanIlgiDto> IlanBasinaIlgi, List<IlanIlgiDto> EnCokIlgiGoren, List<GunlukGoruntulenmeDto> SonOnDortGun);
+
+// Herkese açık sayfa
+public record SlotDto(DateTime Baslangic, string Etiket);
+public record RandevuTalepDto
+{
+    [Required(ErrorMessage = "Ad gerekli."), StringLength(150)] public string Ad { get; init; } = "";
+    [Required(ErrorMessage = "Telefon gerekli."), StringLength(30), RegularExpression(@"^[0-9+()\-\s]{7,20}$", ErrorMessage = "Telefon geçersiz.")] public string Telefon { get; init; } = "";
+    public DateTime Baslangic { get; init; }
+}
