@@ -8,3 +8,4 @@ TestResults/
 src/Emlak.Api/veri/
 *.log
 .env
+artifacts/

@@ -1,0 +1,48 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:e="clr-namespace:Emlak.Desktop;assembly=Emlak.Desktop"
+      Background="{DynamicResource ArkaPlan}" TextElement.FontFamily="Segoe UI">
+  <Grid.Resources>
+    <Style x:Key="MenuListe" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="#CBD5E1"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Margin" Value="10,2"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="kenar" Background="Transparent" CornerRadius="6" Padding="14,10">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="kenar" Property="Background" Value="#1E293B"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="kenar" Property="Background" Value="#1D4ED8"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Grid.Resources>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="220"/>
+    <ColumnDefinition Width="*"/>
+  </Grid.ColumnDefinitions>
+
+  <DockPanel Background="{DynamicResource Menu}">
+    <StackPanel DockPanel.Dock="Top" Margin="22,24,22,22">
+      <TextBlock Text="Emlak" FontSize="24" FontWeight="Bold" Foreground="White"/>
+      <TextBlock Text="Portföy ve Randevu" FontSize="12" Foreground="#94A3B8"/>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,16">
+      <TextBlock Text="{Binding Kullanici}" Foreground="#94A3B8" FontSize="12" Margin="24,0,12,6" TextTrimming="CharacterEllipsis"/>
+      <Button Content="Çıkış yap" Command="{Binding CikisCommand}" Style="{DynamicResource MenuDugme}"/>
+    </StackPanel>
+    <ListBox ItemsSource="{Binding Sayfalar}" SelectedItem="{Binding Secili, Mode=TwoWay}" DisplayMemberPath="Baslik"
+             ItemContainerStyle="{StaticResource MenuListe}" Background="Transparent" BorderThickness="0"/>
+  </DockPanel>
+
+  <e:GorunumKutusu Grid.Column="1" Model="{Binding Secili}"/>
+</Grid>

@@ -1,0 +1,29 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="{DynamicResource ArkaPlan}">
+  <Grid Margin="20">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel>
+      <TextBlock Text="İlan kaydedildi" Style="{DynamicResource Baslik}" Margin="0,0,0,4"/>
+      <TextBlock Text="{Binding Ozet}" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource Soluk}"/>
+    </StackPanel>
+    <DataGrid Grid.Row="1" ItemsSource="{Binding Musteriler}">
+      <DataGrid.Columns>
+        <DataGridTemplateColumn Header="Uyum" Width="110">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Grid>
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding UyumYuzde, Mode=OneWay}" Height="16" Foreground="{DynamicResource Basari}"/>
+                <TextBlock Text="{Binding Uyum}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"/>
+              </Grid>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Müşteri" Binding="{Binding Ad}" Width="*"/>
+        <DataGridTextColumn Header="Telefon" Binding="{Binding Telefon}" Width="120"/>
+        <DataGridTextColumn Header="E-posta" Binding="{Binding Email}" Width="160"/>
+      </DataGrid.Columns>
+    </DataGrid>
+    <TextBlock Grid.Row="2" Text="Bu müşterilere ilanı portföy PDF'i ile iletebilirsiniz (Müşteriler ekranı)." Foreground="{DynamicResource Soluk}" Margin="0,12,0,0" TextWrapping="Wrap"/>
+  </Grid>
+</Grid>

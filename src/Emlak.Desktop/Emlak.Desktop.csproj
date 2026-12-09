@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    WPF masaüstü istemcisi. Microsoft.NET.Sdk.WindowsDesktop (UseWPF) Linux SDK'sında bulunmadığı için
+    WPF, FrameworkReference ile bağlanır ve arayüz çalışma anında gömülü .xaml dosyalarından yüklenir
+    (Views/*.xaml, XamlReader). Böylece proje Linux'ta da (EnableWindowsTargeting) derlenebilir.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Emlak.Desktop</AssemblyName>
+    <RootNamespace>Emlak.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+    <ProjectReference Include="..\Emlak.Desktop.Core\Emlak.Desktop.Core.csproj" />
+    <EmbeddedResource Include="Views\*.xaml" LogicalName="Views/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
