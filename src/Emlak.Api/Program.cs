@@ -79,6 +79,22 @@ app.UseExceptionHandler(h => h.Run(async ctx =>
     await Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(ctx.Response,
         new { title = kod == 500 ? "Beklenmeyen bir hata oluştu." : "Geçersiz istek.", status = kod });
 }));
+// Telefon paneli (PWA): wwwroot/m altında, /m/ adresinden açılır.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.Equals("/m", StringComparison.OrdinalIgnoreCase)) { ctx.Response.Redirect("/m/"); return; }
+    await next();
+});
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = c =>
+    {
+        // Service worker ve manifest her zaman taze alınsın; böylece kabuk güncellemeleri gecikmez.
+        var ad = c.File.Name;
+        if (ad is "service-worker.js" or "manifest.webmanifest" or "index.html") c.Context.Response.Headers.CacheControl = "no-cache";
+    }
+});
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<DosyaDepolama>().Kok),

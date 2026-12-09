@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Emlak Paneli</title>
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="ikon/icon.svg">
+  <link rel="apple-touch-icon" href="ikon/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="ust" hidden>
+    <h1 id="baslik">Emlak</h1>
+    <button id="cikis" class="ikon-dugme" type="button" aria-label="Çıkış yap">Çıkış</button>
+  </header>
+  <main id="icerik"></main>
+  <nav id="alt" hidden>
+    <a href="#/panel" data-sayfa="panel">Panel</a>
+    <a href="#/ilanlar" data-sayfa="ilanlar">İlanlar</a>
+    <a href="#/musteriler" data-sayfa="musteriler">Müşteriler</a>
+    <a href="#/randevular" data-sayfa="randevular">Randevular</a>
+  </nav>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>Bu uygulama için JavaScript gerekli.</noscript>
+  <script src="app.js"></script>
+</body>
+</html>

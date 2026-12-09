@@ -1,0 +1,499 @@
+'use strict';
+/* Emlak Paneli (PWA). Framework yok. Kullanıcı verisi asla innerHTML'e yazılmaz: yalnızca h() ile textContent kullanılır. */
+(function () {
+  const TOKEN_ANAHTARI = 'emlak_token', AD_ANAHTARI = 'emlak_ad', BITIS_ANAHTARI = 'emlak_bitis';
+  const TUR = { satilik: 'Satılık', kiralik: 'Kiralık' };
+  const TIP = { daire: 'Daire', villa: 'Villa', arsa: 'Arsa', isyeri: 'İşyeri' };
+  const DURUM = { aktif: 'Aktif', satildi: 'Satıldı', kiralandi: 'Kiralandı', pasif: 'Pasif' };
+  const RDURUM = { bekliyor: 'Bekliyor', onaylandi: 'Onaylandı', reddedildi: 'Reddedildi', iptal: 'İptal' };
+
+  const icerik = document.getElementById('icerik');
+  const ust = document.getElementById('ust');
+  const alt = document.getElementById('alt');
+  const baslikEl = document.getElementById('baslik');
+
+  // ---------- yardımcılar ----------
+  /** Güvenli eleman üretici: string çocuklar textContent olarak eklenir. */
+  function h(etiket, ozellikler, ...cocuklar) {
+    const e = document.createElement(etiket);
+    for (const [k, v] of Object.entries(ozellikler || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+      else if (k === 'value') e.value = v;
+      else if (k === 'checked' || k === 'disabled' || k === 'hidden' || k === 'multiple' || k === 'required') e[k] = !!v;
+      else e.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const c of cocuklar.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      e.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+    }
+    return e;
+  }
+  const para = (n) => (n === null || n === undefined) ? '-' : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(n);
+  const tarihSaat = (s) => new Date(s).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const saat = (s) => new Date(s).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  const sayiOrNull = (v) => { v = String(v ?? '').trim().replace(',', '.'); if (v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+  const metinOrNull = (v) => { v = String(v ?? '').trim(); return v === '' ? null : v; };
+  const telGuvenli = (t) => String(t || '').replace(/[^0-9+]/g, '');
+  const fotoUrl = (u) => (typeof u === 'string' && u.startsWith('/foto/')) ? u : '';
+  const ilanLinki = (kod) => location.origin + '/i/' + encodeURIComponent(kod);
+
+  let toastZaman;
+  function bildir(mesaj) {
+    const t = document.getElementById('toast');
+    t.textContent = mesaj; t.classList.add('goster');
+    clearTimeout(toastZaman); toastZaman = setTimeout(() => t.classList.remove('goster'), 2600);
+  }
+
+  // ---------- API ----------
+  class ApiHatasi extends Error { constructor(m, d) { super(m); this.durum = d; } }
+  function oturumAcik() {
+    const bitis = localStorage.getItem(BITIS_ANAHTARI);
+    if (bitis && new Date(bitis) < new Date()) { oturumuKapat(); return false; }
+    return !!localStorage.getItem(TOKEN_ANAHTARI);
+  }
+  function oturumuKapat() {
+    [TOKEN_ANAHTARI, AD_ANAHTARI, BITIS_ANAHTARI].forEach((k) => localStorage.removeItem(k));
+  }
+  async function istek(yol, { method = 'GET', govde, form, blob } = {}) {
+    const basliklar = {};
+    const token = localStorage.getItem(TOKEN_ANAHTARI);
+    if (token) basliklar.Authorization = 'Bearer ' + token;
+    let body;
+    if (form) body = form;
+    else if (govde !== undefined) { basliklar['Content-Type'] = 'application/json'; body = JSON.stringify(govde); }
+    let yanit;
+    try { yanit = await fetch('/api' + yol, { method, headers: basliklar, body, cache: 'no-store' }); }
+    catch { throw new ApiHatasi('Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.', 0); }
+    if (yanit.status === 401 && yol !== '/auth/login') {
+      oturumuKapat(); location.hash = '#/giris';
+      throw new ApiHatasi('Oturum süresi doldu, tekrar giriş yapın.', 401);
+    }
+    if (!yanit.ok) {
+      let mesaj = 'İşlem başarısız (' + yanit.status + ').';
+      try {
+        const j = await yanit.json();
+        if (j.errors) mesaj = Object.values(j.errors).flat().join(' ');
+        else if (j.detail || j.title) mesaj = j.detail || j.title;
+      } catch { /* gövde yok */ }
+      throw new ApiHatasi(mesaj, yanit.status);
+    }
+    if (blob) return { blob: await yanit.blob(), ad: (/filename="?([^";]+)"?/.exec(yanit.headers.get('Content-Disposition') || '') || [])[1] };
+    if (yanit.status === 204) return null;
+    return yanit.json();
+  }
+
+  // ---------- genel bileşenler ----------
+  function hataKutusu(e) { return h('div', { class: 'hata', role: 'alert' }, e.message || String(e)); }
+  function yukleniyor() { return h('div', { class: 'bos' }, 'Yükleniyor…'); }
+  function ekranaKoy(...cocuklar) { icerik.replaceChildren(...cocuklar.flat().filter(Boolean)); }
+  async function korumali(fn) {
+    ekranaKoy(yukleniyor());
+    try { await fn(); } catch (e) { if (e.durum !== 401) ekranaKoy(hataKutusu(e)); }
+  }
+  function alan(etiket, girdi) { return h('div', null, h('label', null, etiket), girdi); }
+  function secenekler(harita, secili, bosEtiket) {
+    return [bosEtiket !== undefined ? h('option', { value: '' }, bosEtiket) : null,
+      ...Object.entries(harita).map(([k, v]) => h('option', { value: k, selected: k === secili }, v))];
+  }
+  function ilanKarti(ilan, ekstra) {
+    const ilkFoto = fotoUrl(ilan.fotograflar?.[0]?.url);
+    const ozet = [TIP[ilan.tip], ilan.odaSayisi, ilan.m2 ? ilan.m2 + ' m²' : null].filter(Boolean).join(' · ');
+    return h('div', { class: 'kart' },
+      h('a', { class: 'ilan', href: '#/ilan/' + ilan.id, style: 'text-decoration:none;color:inherit' },
+        ilkFoto ? h('img', { src: ilkFoto, alt: '', loading: 'lazy' }) : h('div', { class: 'resimsiz' }),
+        h('div', { class: 'metin' },
+          h('h3', null, ilan.baslik),
+          h('div', { class: 'fiyat' }, para(ilan.fiyat)),
+          h('div', { class: 'soluk' }, TUR[ilan.tur] + ' · ' + ozet),
+          h('div', { class: 'soluk' }, [ilan.mahalle, ilan.ilce, ilan.il].filter(Boolean).join(', ')),
+          h('span', { class: 'rozet ' + ilan.durum }, DURUM[ilan.durum] || ilan.durum),
+          ekstra || null)));
+  }
+  async function paylas(baslik, url) {
+    if (navigator.share) {
+      try { await navigator.share({ title: baslik, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    await kopyala(url);
+  }
+  async function kopyala(metin) {
+    try { await navigator.clipboard.writeText(metin); bildir('Bağlantı kopyalandı'); }
+    catch {
+      const t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = metin; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); bildir('Bağlantı kopyalandı'); } catch { bildir('Kopyalanamadı: ' + metin); }
+      t.remove();
+    }
+  }
+
+  // ---------- giriş ----------
+  function girisEkrani() {
+    ust.hidden = true; alt.hidden = true;
+    const hataYeri = h('div');
+    const kullanici = h('input', { type: 'text', autocomplete: 'username', required: true, id: 'kullanici' });
+    const sifre = h('input', { type: 'password', autocomplete: 'current-password', required: true, id: 'sifre' });
+    const dugme = h('button', { type: 'submit' }, 'Giriş yap');
+    const form = h('form', { class: 'kart', onsubmit: async (ev) => {
+      ev.preventDefault(); hataYeri.replaceChildren(); dugme.disabled = true;
+      try {
+        const t = await istek('/auth/login', { method: 'POST', govde: { kullaniciAdi: kullanici.value.trim(), sifre: sifre.value } });
+        localStorage.setItem(TOKEN_ANAHTARI, t.token); localStorage.setItem(AD_ANAHTARI, t.adSoyad || '');
+        localStorage.setItem(BITIS_ANAHTARI, t.bitisUtc);
+        location.hash = '#/panel';
+      } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); } finally { dugme.disabled = false; }
+    } },
+      alan('Kullanıcı adı', kullanici), alan('Şifre', sifre), hataYeri, h('div', { class: 'dugme-sirasi' }, dugme));
+    ekranaKoy(h('div', { class: 'giris' }, h('h1', null, 'Emlak Paneli'), form));
+  }
+
+  // ---------- panel ----------
+  async function panelEkrani() {
+    const p = await istek('/panel');
+    const sayi = (n, e) => h('div', { class: 'sayi' }, h('b', null, String(n)), h('span', null, e));
+    ekranaKoy(
+      h('div', { class: 'sayi-izgara' }, sayi(p.bekleyenRandevuSayisi, 'Bekleyen randevu'), sayi(p.aktifIlanSayisi, 'Aktif ilan'), sayi(p.musteriSayisi, 'Müşteri')),
+      h('div', { class: 'baslik2' }, 'Bugünkü randevular'),
+      p.bugunkuRandevular.length === 0 ? h('div', { class: 'kart bos' }, 'Bugün randevu yok.') :
+        p.bugunkuRandevular.map((r) => h('div', { class: 'kart' },
+          h('div', { class: 'satir' }, h('strong', null, saat(r.baslangic) + ' – ' + saat(r.bitis)), h('span', { class: 'rozet ' + r.durum }, RDURUM[r.durum])),
+          h('div', null, r.ilanBaslik || ('İlan #' + r.ilanId)),
+          h('div', { class: 'soluk' }, r.talepEdenAd + ' · ' + r.talepEdenTelefon))),
+      h('div', { class: 'baslik2' }, 'En çok ilgi gören ilanlar'),
+      p.enCokIlgiGoren.length === 0 ? h('div', { class: 'kart bos' }, 'Henüz veri yok.') :
+        p.enCokIlgiGoren.map((i) => h('a', { class: 'kart satir', href: '#/ilan/' + i.ilanId, style: 'text-decoration:none;color:inherit' },
+          h('span', null, i.baslik), h('span', { class: 'soluk' }, i.goruntulenme + ' görüntülenme · ' + i.favori + ' favori'))),
+      h('div', { class: 'baslik2' }, 'İlan başına ilgi'),
+      p.ilanBasinaIlgi.length === 0 ? h('div', { class: 'kart bos' }, 'İlan yok.') :
+        h('div', { class: 'kart' }, p.ilanBasinaIlgi.map((i) => h('div', { class: 'satir', style: 'padding:6px 0;border-bottom:1px solid var(--cizgi)' },
+          h('span', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, i.baslik),
+          h('span', { class: 'soluk', style: 'white-space:nowrap' }, i.goruntulenme + ' 👁 · ' + i.favori + ' ♥')))));
+  }
+
+  // ---------- ilanlar ----------
+  const filtre = { q: '', durum: '', tur: '', tip: '', sayfa: 1 };
+  async function ilanlarEkrani() {
+    const arama = h('input', { type: 'search', placeholder: 'Başlıkta ara…', value: filtre.q, id: 'ilan-ara' });
+    const durum = h('select', null, secenekler(DURUM, filtre.durum, 'Tüm durumlar'));
+    const tur = h('select', null, secenekler(TUR, filtre.tur, 'Satılık/Kiralık'));
+    const tip = h('select', null, secenekler(TIP, filtre.tip, 'Tüm tipler'));
+    const liste = h('div');
+    const sayfalama = h('div', { class: 'dugme-sirasi' });
+    async function yukle() {
+      filtre.q = arama.value.trim(); filtre.durum = durum.value; filtre.tur = tur.value; filtre.tip = tip.value;
+      const qs = new URLSearchParams({ sayfa: filtre.sayfa, sayfaBoyutu: 20 });
+      for (const k of ['q', 'durum', 'tur', 'tip']) if (filtre[k]) qs.set(k, filtre[k]);
+      liste.replaceChildren(yukleniyor());
+      try {
+        const s = await istek('/ilanlar?' + qs);
+        liste.replaceChildren(...(s.ogeler.length ? s.ogeler.map((i) => ilanKarti(i)) : [h('div', { class: 'bos' }, 'İlan bulunamadı.')]));
+        const sonSayfa = Math.max(1, Math.ceil(s.toplam / s.sayfaBoyutu));
+        sayfalama.replaceChildren(
+          h('button', { class: 'ikincil', disabled: filtre.sayfa <= 1, onclick: () => { filtre.sayfa--; yukle(); } }, '‹ Önceki'),
+          h('span', { class: 'soluk', style: 'align-self:center;text-align:center' }, filtre.sayfa + ' / ' + sonSayfa + ' (' + s.toplam + ' ilan)'),
+          h('button', { class: 'ikincil', disabled: filtre.sayfa >= sonSayfa, onclick: () => { filtre.sayfa++; yukle(); } }, 'Sonraki ›'));
+      } catch (e) { if (e.durum !== 401) liste.replaceChildren(hataKutusu(e)); }
+    }
+    let zamanlayici;
+    arama.addEventListener('input', () => { clearTimeout(zamanlayici); zamanlayici = setTimeout(() => { filtre.sayfa = 1; yukle(); }, 350); });
+    for (const s of [durum, tur, tip]) s.addEventListener('change', () => { filtre.sayfa = 1; yukle(); });
+    ekranaKoy(h('div', { class: 'araclar' }, arama), h('div', { class: 'filtre' }, durum, tur), h('div', { class: 'filtre' }, tip),
+      liste, sayfalama, h('a', { class: 'dugme fab', href: '#/ilan-yeni' }, '+ Yeni ilan'));
+    await yukle();
+  }
+
+  async function ilanDetayEkrani(id) {
+    const ilan = await istek('/ilanlar/' + id);
+    const link = ilanLinki(ilan.herkeseAcikKod);
+    const durum = h('select', { onchange: async (ev) => {
+      try { await istek('/ilanlar/' + id + '/durum', { method: 'PATCH', govde: { durum: ev.target.value } }); bildir('Durum güncellendi'); }
+      catch (e) { bildir(e.message); ev.target.value = ilan.durum; }
+    } }, secenekler(DURUM, ilan.durum));
+    const eslesenYeri = h('div', null, h('div', { class: 'soluk' }, 'Yükleniyor…'));
+    istek('/ilanlar/' + id + '/eslesen-musteriler').then((m) => {
+      eslesenYeri.replaceChildren(...(m.length ? m.map((x) => h('a', { class: 'satir', href: '#/musteri/' + x.musteri.id, style: 'padding:6px 0;text-decoration:none;color:inherit' },
+        h('span', null, x.musteri.adSoyad), h('span', { class: 'rozet uyum' }, '%' + x.uyum))) : [h('div', { class: 'soluk' }, 'Uyan müşteri yok.')]));
+    }).catch((e) => eslesenYeri.replaceChildren(h('div', { class: 'soluk' }, e.message)));
+    const detaylar = [['Tür', TUR[ilan.tur]], ['Tip', TIP[ilan.tip]], ['Oda', ilan.odaSayisi], ['m²', ilan.m2], ['Bina yaşı', ilan.binaYasi], ['Kat', ilan.kat],
+      ['Konum', [ilan.mahalle, ilan.ilce, ilan.il].filter(Boolean).join(', ')]].filter(([, v]) => v !== null && v !== undefined && v !== '');
+    ekranaKoy(
+      ilan.fotograflar.length ? h('div', { class: 'fotolar' }, ilan.fotograflar.map((f) => h('div', { class: 'foto' }, h('img', { src: fotoUrl(f.url), alt: '' })))) : null,
+      h('div', { class: 'kart' },
+        h('h2', null, ilan.baslik), h('div', { class: 'fiyat' }, para(ilan.fiyat)),
+        h('div', { class: 'soluk' }, ilan.goruntulenmeSayisi + ' görüntülenme'),
+        h('div', { style: 'margin-top:8px' }, detaylar.map(([k, v]) => h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, k), h('span', null, String(v))))),
+        ilan.aciklama ? h('p', { style: 'white-space:pre-wrap' }, ilan.aciklama) : null,
+        alan('Durum', durum)),
+      h('div', { class: 'kart' }, h('h3', null, 'Herkese açık bağlantı'), h('div', { class: 'soluk', style: 'word-break:break-all' }, link),
+        h('div', { class: 'dugme-sirasi' },
+          h('button', { onclick: () => paylas(ilan.baslik, link) }, 'Paylaş'),
+          h('button', { class: 'ikincil', onclick: () => kopyala(link) }, 'Kopyala'),
+          h('a', { class: 'dugme ikincil', href: link, target: '_blank', rel: 'noopener' }, 'Aç'))),
+      h('div', { class: 'kart' }, h('h3', null, 'Uyan müşteriler'), eslesenYeri),
+      h('div', { class: 'dugme-sirasi' },
+        h('a', { class: 'dugme', href: '#/ilan-duzenle/' + id }, 'Düzenle'),
+        h('button', { class: 'tehlike', onclick: async () => {
+          if (!confirm('Bu ilan ve fotoğrafları silinsin mi?')) return;
+          try { await istek('/ilanlar/' + id, { method: 'DELETE' }); bildir('İlan silindi'); location.hash = '#/ilanlar'; } catch (e) { bildir(e.message); }
+        } }, 'Sil')));
+  }
+
+  /** Telefon fotoğraflarını yüklemeden önce küçültür (sunucu sınırı 5 MB). */
+  async function kucult(dosya) {
+    if (dosya.size <= 1.5 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(dosya.type)) return dosya;
+    try {
+      const bmp = await createImageBitmap(dosya);
+      const oran = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * oran); c.height = Math.round(bmp.height * oran);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+      return blob || dosya;
+    } catch { return dosya; }
+  }
+
+  async function ilanFormEkrani(id) {
+    const i = id ? await istek('/ilanlar/' + id) : { tur: 'satilik', tip: 'daire', durum: 'aktif', fotograflar: [] };
+    const f = {
+      baslik: h('input', { value: i.baslik || '', required: true, maxlength: 200, name: 'baslik' }),
+      aciklama: h('textarea', { name: 'aciklama' }),
+      tur: h('select', { name: 'tur' }, secenekler(TUR, i.tur)),
+      tip: h('select', { name: 'tip' }, secenekler(TIP, i.tip)),
+      fiyat: h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: i.fiyat ?? '', required: true, name: 'fiyat' }),
+      il: h('input', { value: i.il || '', required: true, name: 'il' }),
+      ilce: h('input', { value: i.ilce || '', required: true, name: 'ilce' }),
+      mahalle: h('input', { value: i.mahalle || '', name: 'mahalle' }),
+      odaSayisi: h('input', { value: i.odaSayisi || '', placeholder: '3+1', name: 'odaSayisi' }),
+      m2: h('input', { type: 'number', inputmode: 'numeric', value: i.m2 ?? '', name: 'm2' }),
+      binaYasi: h('input', { type: 'number', inputmode: 'numeric', value: i.binaYasi ?? '', name: 'binaYasi' }),
+      kat: h('input', { type: 'number', inputmode: 'numeric', value: i.kat ?? '', name: 'kat' }),
+      durum: h('select', { name: 'durum' }, secenekler(DURUM, i.durum))
+    };
+    f.aciklama.value = i.aciklama || '';
+    const kuyruk = []; // yüklenecek yeni dosyalar
+    const mevcut = h('div', { class: 'fotolar' });
+    const bekleyen = h('div', { class: 'soluk' });
+    function fotolariCiz() {
+      mevcut.replaceChildren(...i.fotograflar.map((ft) => h('div', { class: 'foto' }, h('img', { src: fotoUrl(ft.url), alt: '' }),
+        h('button', { type: 'button', 'aria-label': 'Fotoğrafı sil', onclick: async () => {
+          if (!confirm('Fotoğraf silinsin mi?')) return;
+          try { await istek('/ilanlar/' + id + '/fotograf/' + ft.id, { method: 'DELETE' }); i.fotograflar = i.fotograflar.filter((x) => x.id !== ft.id); fotolariCiz(); }
+          catch (e) { bildir(e.message); }
+        } }, '×'))));
+      bekleyen.textContent = kuyruk.length ? kuyruk.length + ' yeni fotoğraf kaydedilince yüklenecek.' : '';
+    }
+    const dosyaSec = (capture) => h('input', { type: 'file', accept: 'image/*', multiple: !capture, capture: capture ? 'environment' : null, hidden: true,
+      onchange: (ev) => { kuyruk.push(...ev.target.files); ev.target.value = ''; fotolariCiz(); } });
+    const kamera = dosyaSec(true), galeri = dosyaSec(false);
+    fotolariCiz();
+
+    const hataYeri = h('div');
+    const kaydet = h('button', { type: 'submit' }, id ? 'Kaydet' : 'İlanı ekle');
+    const form = h('form', { onsubmit: async (ev) => {
+      ev.preventDefault(); hataYeri.replaceChildren(); kaydet.disabled = true;
+      const govde = {
+        baslik: f.baslik.value.trim(), aciklama: metinOrNull(f.aciklama.value), tur: f.tur.value, tip: f.tip.value, fiyat: sayiOrNull(f.fiyat.value) ?? 0,
+        il: f.il.value.trim(), ilce: f.ilce.value.trim(), mahalle: metinOrNull(f.mahalle.value), odaSayisi: metinOrNull(f.odaSayisi.value),
+        m2: sayiOrNull(f.m2.value), binaYasi: sayiOrNull(f.binaYasi.value), kat: sayiOrNull(f.kat.value), durum: f.durum.value,
+        evSahibiId: i.evSahibiId ?? null
+      };
+      try {
+        const kayit = id ? await istek('/ilanlar/' + id, { method: 'PUT', govde }) : await istek('/ilanlar', { method: 'POST', govde });
+        let basarisiz = 0;
+        for (const d of kuyruk) {
+          try {
+            const fd = new FormData(); const kucuk = await kucult(d);
+            fd.append('dosya', kucuk, d.name || 'foto.jpg');
+            await istek('/ilanlar/' + kayit.id + '/fotograf', { method: 'POST', form: fd });
+          } catch (e) { basarisiz++; }
+        }
+        bildir(basarisiz ? 'İlan kaydedildi, ' + basarisiz + ' fotoğraf yüklenemedi' : 'İlan kaydedildi');
+        location.hash = '#/ilan/' + kayit.id;
+      } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); kaydet.disabled = false; }
+    } },
+      alan('Başlık', f.baslik), alan('Açıklama', f.aciklama),
+      h('div', { class: 'iki' }, alan('Tür', f.tur), alan('Tip', f.tip)),
+      alan('Fiyat (₺)', f.fiyat),
+      h('div', { class: 'iki' }, alan('İl', f.il), alan('İlçe', f.ilce)),
+      alan('Mahalle', f.mahalle),
+      h('div', { class: 'iki' }, alan('Oda sayısı', f.odaSayisi), alan('m²', f.m2)),
+      h('div', { class: 'iki' }, alan('Bina yaşı', f.binaYasi), alan('Kat', f.kat)),
+      alan('Durum', f.durum),
+      h('label', null, 'Fotoğraflar'), mevcut, bekleyen,
+      h('div', { class: 'dugme-sirasi' },
+        h('button', { type: 'button', class: 'ikincil', onclick: () => kamera.click() }, 'Kamera'),
+        h('button', { type: 'button', class: 'ikincil', onclick: () => galeri.click() }, 'Galeri'), kamera, galeri),
+      hataYeri,
+      h('div', { class: 'dugme-sirasi' }, kaydet, h('a', { class: 'dugme ikincil', href: id ? '#/ilan/' + id : '#/ilanlar' }, 'Vazgeç')));
+    ekranaKoy(h('div', { class: 'kart' }, form));
+  }
+
+  // ---------- müşteriler ----------
+  async function musterilerEkrani() {
+    const arama = h('input', { type: 'search', placeholder: 'Müşteri ara…', id: 'musteri-ara' });
+    const liste = h('div');
+    async function yukle() {
+      try {
+        const m = await istek('/musteriler' + (arama.value.trim() ? '?q=' + encodeURIComponent(arama.value.trim()) : ''));
+        liste.replaceChildren(...(m.length ? m.map((x) => h('a', { class: 'kart satir', href: '#/musteri/' + x.id, style: 'text-decoration:none;color:inherit' },
+          h('div', null, h('strong', null, x.adSoyad), h('div', { class: 'soluk' }, [x.telefon, x.arananTur ? TUR[x.arananTur] : null, x.arananIlce].filter(Boolean).join(' · '))),
+          h('span', { class: 'soluk' }, '›'))) : [h('div', { class: 'bos' }, 'Müşteri bulunamadı.')]));
+      } catch (e) { if (e.durum !== 401) liste.replaceChildren(hataKutusu(e)); }
+    }
+    let z; arama.addEventListener('input', () => { clearTimeout(z); z = setTimeout(yukle, 350); });
+    ekranaKoy(arama, h('div', { style: 'height:8px' }), liste, h('a', { class: 'dugme fab', href: '#/musteri-yeni' }, '+ Yeni müşteri'));
+    await yukle();
+  }
+
+  async function musteriDetayEkrani(id) {
+    const m = await istek('/musteriler/' + id);
+    const eslesen = await istek('/musteriler/' + id + '/eslesen-ilanlar');
+    const secili = new Set();
+    const hataYeri = h('div');
+    const pdfDugme = h('button', { disabled: true }, 'Portföy PDF’i oluştur');
+    const guncelle = () => { pdfDugme.disabled = secili.size === 0; pdfDugme.textContent = secili.size ? 'Portföy PDF’i oluştur (' + secili.size + ')' : 'Portföy PDF’i oluştur'; };
+    pdfDugme.addEventListener('click', async () => {
+      hataYeri.replaceChildren(); pdfDugme.disabled = true;
+      try {
+        const { blob, ad } = await istek('/portfoyler', { method: 'POST', govde: { musteriId: id, ilanIdleri: [...secili] }, blob: true });
+        const dosyaAdi = ad || 'portfoy.pdf';
+        const dosya = new File([blob], dosyaAdi, { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const sonuc = h('div', { class: 'kart' }, h('strong', null, 'Portföy hazır'),
+          h('div', { class: 'dugme-sirasi' },
+            h('a', { class: 'dugme', href: url, download: dosyaAdi }, 'İndir'),
+            h('a', { class: 'dugme ikincil', href: url, target: '_blank', rel: 'noopener' }, 'Görüntüle'),
+            (navigator.canShare && navigator.canShare({ files: [dosya] })) ?
+              h('button', { class: 'ikincil', onclick: () => navigator.share({ files: [dosya], title: dosyaAdi }).catch(() => {}) }, 'Paylaş') : null));
+        hataYeri.replaceChildren(sonuc);
+        bildir('Portföy oluşturuldu');
+      } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); }
+      guncelle();
+    });
+    const bilgi = [['Telefon', m.telefon], ['E-posta', m.email], ['Aranan', [m.arananTur ? TUR[m.arananTur] : null, m.arananIl, m.arananIlce].filter(Boolean).join(' / ')],
+      ['Bütçe', (m.minFiyat != null || m.maxFiyat != null) ? para(m.minFiyat) + ' – ' + para(m.maxFiyat) : null],
+      ['Oda', (m.minOda != null || m.maxOda != null) ? (m.minOda ?? '?') + ' – ' + (m.maxOda ?? '?') : null],
+      ['m²', (m.minM2 != null || m.maxM2 != null) ? (m.minM2 ?? '?') + ' – ' + (m.maxM2 ?? '?') : null], ['Not', m.not]].filter(([, v]) => v);
+    ekranaKoy(
+      h('div', { class: 'kart' }, h('h2', null, m.adSoyad),
+        bilgi.map(([k, v]) => h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, k), h('span', { style: 'text-align:right' }, v))),
+        h('div', { class: 'dugme-sirasi' },
+          m.telefon ? h('a', { class: 'dugme ikincil', href: 'tel:' + telGuvenli(m.telefon) }, 'Ara') : null,
+          h('a', { class: 'dugme', href: '#/musteri-duzenle/' + id }, 'Düzenle'),
+          h('button', { class: 'tehlike', onclick: async () => {
+            if (!confirm('Müşteri silinsin mi?')) return;
+            try { await istek('/musteriler/' + id, { method: 'DELETE' }); bildir('Müşteri silindi'); location.hash = '#/musteriler'; } catch (e) { bildir(e.message); }
+          } }, 'Sil'))),
+      h('div', { class: 'baslik2' }, 'Eşleşen ilanlar'),
+      eslesen.length === 0 ? h('div', { class: 'kart bos' }, 'Uygun ilan bulunamadı.') :
+        eslesen.map((x) => h('div', { class: 'kart secim' },
+          h('input', { type: 'checkbox', 'aria-label': x.ilan.baslik + ' seç', onchange: (ev) => { ev.target.checked ? secili.add(x.ilan.id) : secili.delete(x.ilan.id); guncelle(); } }),
+          h('div', { style: 'flex:1;min-width:0' },
+            h('a', { href: '#/ilan/' + x.ilan.id, style: 'color:inherit;text-decoration:none' }, h('strong', null, x.ilan.baslik)),
+            h('div', { class: 'fiyat' }, para(x.ilan.fiyat)),
+            h('div', { class: 'soluk' }, [x.ilan.ilce, x.ilan.odaSayisi, x.ilan.m2 ? x.ilan.m2 + ' m²' : null].filter(Boolean).join(' · ')),
+            h('div', { class: 'satir' }, h('span', { class: 'rozet uyum' }, 'Uyum %' + x.uyum)),
+            h('div', { class: 'cubuk' }, h('i', { style: 'width:' + Math.max(0, Math.min(100, Number(x.uyum) || 0)) + '%' }))))),
+      hataYeri, eslesen.length ? h('div', { class: 'dugme-sirasi' }, pdfDugme) : null);
+  }
+
+  async function musteriFormEkrani(id) {
+    const m = id ? await istek('/musteriler/' + id) : {};
+    const g = (ad, v, ozel) => h('input', Object.assign({ value: v ?? '', name: ad }, ozel));
+    const f = {
+      adSoyad: g('adSoyad', m.adSoyad, { required: true, maxlength: 150 }), telefon: g('telefon', m.telefon, { type: 'tel' }), email: g('email', m.email, { type: 'email' }),
+      not: h('textarea', { name: 'not' }), arananTur: h('select', { name: 'arananTur' }, secenekler(TUR, m.arananTur || '', 'Farketmez')),
+      minFiyat: g('minFiyat', m.minFiyat, { type: 'number', inputmode: 'decimal', step: 'any' }), maxFiyat: g('maxFiyat', m.maxFiyat, { type: 'number', inputmode: 'decimal', step: 'any' }),
+      arananIl: g('arananIl', m.arananIl), arananIlce: g('arananIlce', m.arananIlce),
+      minOda: g('minOda', m.minOda, { type: 'number', inputmode: 'numeric' }), maxOda: g('maxOda', m.maxOda, { type: 'number', inputmode: 'numeric' }),
+      minM2: g('minM2', m.minM2, { type: 'number', inputmode: 'numeric' }), maxM2: g('maxM2', m.maxM2, { type: 'number', inputmode: 'numeric' })
+    };
+    f.not.value = m.not || '';
+    const hataYeri = h('div'); const kaydet = h('button', { type: 'submit' }, 'Kaydet');
+    const form = h('form', { onsubmit: async (ev) => {
+      ev.preventDefault(); hataYeri.replaceChildren(); kaydet.disabled = true;
+      const govde = { adSoyad: f.adSoyad.value.trim(), telefon: metinOrNull(f.telefon.value), email: metinOrNull(f.email.value), not: metinOrNull(f.not.value),
+        arananTur: metinOrNull(f.arananTur.value), minFiyat: sayiOrNull(f.minFiyat.value), maxFiyat: sayiOrNull(f.maxFiyat.value),
+        arananIl: metinOrNull(f.arananIl.value), arananIlce: metinOrNull(f.arananIlce.value), minOda: sayiOrNull(f.minOda.value), maxOda: sayiOrNull(f.maxOda.value),
+        minM2: sayiOrNull(f.minM2.value), maxM2: sayiOrNull(f.maxM2.value) };
+      try {
+        const k = id ? await istek('/musteriler/' + id, { method: 'PUT', govde }) : await istek('/musteriler', { method: 'POST', govde });
+        bildir('Müşteri kaydedildi'); location.hash = '#/musteri/' + k.id;
+      } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); kaydet.disabled = false; }
+    } },
+      alan('Ad soyad', f.adSoyad), alan('Telefon', f.telefon), alan('E-posta', f.email), alan('Not', f.not),
+      alan('Aranan tür', f.arananTur),
+      h('div', { class: 'iki' }, alan('Min fiyat', f.minFiyat), alan('Max fiyat', f.maxFiyat)),
+      h('div', { class: 'iki' }, alan('İl', f.arananIl), alan('İlçe', f.arananIlce)),
+      h('div', { class: 'iki' }, alan('Min oda', f.minOda), alan('Max oda', f.maxOda)),
+      h('div', { class: 'iki' }, alan('Min m²', f.minM2), alan('Max m²', f.maxM2)),
+      hataYeri, h('div', { class: 'dugme-sirasi' }, kaydet, h('a', { class: 'dugme ikincil', href: id ? '#/musteri/' + id : '#/musteriler' }, 'Vazgeç')));
+    ekranaKoy(h('div', { class: 'kart' }, form));
+  }
+
+  // ---------- randevular ----------
+  let randevuSekme = 'bekliyor';
+  async function randevularEkrani() {
+    const liste = h('div');
+    const sekmeler = h('div', { class: 'sekmeler' });
+    async function yukle() {
+      sekmeler.replaceChildren(...[['bekliyor', 'Bekleyen'], ['onaylandi', 'Onaylı'], ['', 'Tümü']].map(([k, e]) =>
+        h('button', { type: 'button', class: randevuSekme === k ? 'aktif' : '', onclick: () => { randevuSekme = k; yukle(); } }, e)));
+      liste.replaceChildren(yukleniyor());
+      try {
+        const r = await istek('/randevular' + (randevuSekme ? '?durum=' + randevuSekme : ''));
+        const bugun = new Date(); bugun.setHours(0, 0, 0, 0);
+        const gorunen = randevuSekme === 'onaylandi' ? r.filter((x) => new Date(x.bitis) >= bugun) : r;
+        liste.replaceChildren(...(gorunen.length ? gorunen.map((x) => {
+          const karar = async (islem) => {
+            try { await istek('/randevular/' + x.id + '/' + islem, { method: 'PATCH' }); bildir(islem === 'onayla' ? 'Randevu onaylandı' : 'Randevu reddedildi'); yukle(); }
+            catch (e) { bildir(e.message); yukle(); }
+          };
+          return h('div', { class: 'kart' },
+            h('div', { class: 'satir' }, h('strong', null, tarihSaat(x.baslangic) + ' – ' + saat(x.bitis)), h('span', { class: 'rozet ' + x.durum }, RDURUM[x.durum])),
+            h('div', null, x.ilanBaslik || ('İlan #' + x.ilanId)),
+            h('div', { class: 'soluk' }, x.talepEdenAd, ' · ', h('a', { href: 'tel:' + telGuvenli(x.talepEdenTelefon) }, x.talepEdenTelefon)),
+            x.not ? h('div', { class: 'soluk' }, x.not) : null,
+            x.durum === 'bekliyor' ? h('div', { class: 'dugme-sirasi' },
+              h('button', { onclick: () => karar('onayla') }, 'Onayla'), h('button', { class: 'tehlike', onclick: () => karar('reddet') }, 'Reddet')) : null);
+        }) : [h('div', { class: 'bos' }, 'Randevu yok.')]));
+      } catch (e) { if (e.durum !== 401) liste.replaceChildren(hataKutusu(e)); }
+    }
+    ekranaKoy(sekmeler, liste);
+    await yukle();
+  }
+
+  // ---------- yönlendirme ----------
+  const YOLLAR = [
+    [/^#\/panel$/, 'panel', 'Panel', () => panelEkrani()],
+    [/^#\/ilanlar$/, 'ilanlar', 'İlanlar', () => ilanlarEkrani()],
+    [/^#\/ilan-yeni$/, 'ilanlar', 'Yeni ilan', () => ilanFormEkrani(null)],
+    [/^#\/ilan-duzenle\/(\d+)$/, 'ilanlar', 'İlanı düzenle', (m) => ilanFormEkrani(+m[1])],
+    [/^#\/ilan\/(\d+)$/, 'ilanlar', 'İlan', (m) => ilanDetayEkrani(+m[1])],
+    [/^#\/musteriler$/, 'musteriler', 'Müşteriler', () => musterilerEkrani()],
+    [/^#\/musteri-yeni$/, 'musteriler', 'Yeni müşteri', () => musteriFormEkrani(null)],
+    [/^#\/musteri-duzenle\/(\d+)$/, 'musteriler', 'Müşteriyi düzenle', (m) => musteriFormEkrani(+m[1])],
+    [/^#\/musteri\/(\d+)$/, 'musteriler', 'Müşteri', (m) => musteriDetayEkrani(+m[1])],
+    [/^#\/randevular$/, 'randevular', 'Randevular', () => randevularEkrani()]
+  ];
+  function yonlendir() {
+    const hash = location.hash || '#/panel';
+    if (!oturumAcik()) { if (hash !== '#/giris') { location.hash = '#/giris'; return; } girisEkrani(); return; }
+    if (hash === '#/giris') { location.hash = '#/panel'; return; }
+    for (const [re, sayfa, baslik, fn] of YOLLAR) {
+      const m = re.exec(hash);
+      if (!m) continue;
+      ust.hidden = false; alt.hidden = false; baslikEl.textContent = baslik;
+      alt.querySelectorAll('a').forEach((a) => a.classList.toggle('aktif', a.dataset.sayfa === sayfa));
+      window.scrollTo(0, 0);
+      korumali(() => fn(m));
+      return;
+    }
+    location.hash = '#/panel';
+  }
+  document.getElementById('cikis').addEventListener('click', () => { oturumuKapat(); location.hash = '#/giris'; yonlendir(); });
+  window.addEventListener('hashchange', yonlendir);
+  yonlendir();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('service-worker.js', { scope: './' }).catch(() => {}));
+  }
+})();
