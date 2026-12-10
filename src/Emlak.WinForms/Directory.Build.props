@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    DevExpress paket sürümü tek yerden yönetilir. Kendi kurduğunuz sürüme göre düzenleyin
+    (örn. 24.2.6 ya da 25.2.*). Sürüm, DevExpress Unified Installer'ın eklediği yerel NuGet
+    kaynağında (veya nuget.devexpress.com feed'inde) bulunmalıdır. Bkz. README.md.
+  -->
+  <PropertyGroup>
+    <DevExpressVersion>25.2.*</DevExpressVersion>
+  </PropertyGroup>
+</Project>

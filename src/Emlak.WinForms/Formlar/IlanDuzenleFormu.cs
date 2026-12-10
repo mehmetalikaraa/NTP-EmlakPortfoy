@@ -1,0 +1,195 @@
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraLayout;
+using Emlak.Data;
+using Emlak.Data.Hatalar;
+using Emlak.Shared;
+using Emlak.WinForms.Altyapi;
+using Emlak.WinForms.Core.Bicim;
+using Emlak.WinForms.Core.Modeller;
+using Emlak.WinForms.Core.Servisler;
+
+namespace Emlak.WinForms.Formlar;
+
+/// <summary>İlan ekleme/düzenleme penceresi (KayitDuzenleFormu&lt;IlanDuzenlemeModeli&gt; türevi). LayoutControl + DevExpress editörleri.</summary>
+public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
+{
+    private readonly TextEdit _baslik = new();
+    private readonly MemoEdit _aciklama = new();
+    private readonly SimpleButton _aiAciklama = new() { Text = "AI ile açıklama yaz", Width = 170, Height = 28 };
+    private readonly ComboBoxEdit _tur = UiYardimcisi.SecenekKutusu(Etiketler.Turler());
+    private readonly ComboBoxEdit _tip = UiYardimcisi.SecenekKutusu(Etiketler.Tipler());
+    private readonly ComboBoxEdit _durum = UiYardimcisi.SecenekKutusu(Etiketler.Durumlar());
+    private readonly SpinEdit _fiyat = new();
+    private readonly TextEdit _il = new();
+    private readonly TextEdit _ilce = new();
+    private readonly TextEdit _mahalle = new();
+    private readonly TextEdit _oda = new();
+    private readonly TextEdit _m2 = new();
+    private readonly TextEdit _binaYasi = new();
+    private readonly TextEdit _kat = new();
+    private readonly LookUpEdit _sahip = new();
+
+    /// <summary>Yeni ilan kaydedildiyse kimliği; düzenlemede null.</summary>
+    public int? YeniIlanId { get; private set; }
+
+    public IlanDuzenleFormu(UygulamaBaglami baglam, IlanDuzenlemeModeli model)
+        : base(baglam, model, model.YeniKayit ? "Yeni ilan" : "İlanı düzenle")
+    {
+        ClientSize = new Size(680, 700);
+    }
+
+    protected override void AlanlariOlustur()
+    {
+        _fiyat.Properties.MinValue = 0;
+        _fiyat.Properties.MaxValue = 1_000_000_000_000m;
+        _fiyat.Properties.Increment = 1000;
+        _fiyat.Properties.IsFloatValue = false;
+        _fiyat.Properties.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+        _fiyat.Properties.DisplayFormat.FormatString = "N0";
+        _fiyat.Properties.EditFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+        _fiyat.Properties.EditFormat.FormatString = "N0";
+
+        _oda.ToolTip = "Örn. 3+1";
+        _aciklama.Properties.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+
+        _sahip.Properties.DisplayMember = nameof(Secenek<int>.Etiket);
+        _sahip.Properties.ValueMember = nameof(Secenek<int>.Deger);
+        _sahip.Properties.Columns.Add(new LookUpColumnInfo(nameof(Secenek<int>.Etiket), "Ev sahibi"));
+        _sahip.Properties.ShowHeader = false;
+        _sahip.Properties.NullText = "(Yok)";
+
+        Ekle("Başlık *", _baslik);
+        var aciklamaOgesi = Ekle("Açıklama", _aciklama);
+        aciklamaOgesi.SizeConstraintsType = SizeConstraintsType.Custom;
+        aciklamaOgesi.MinSize = new Size(100, 110);
+        aciklamaOgesi.MaxSize = new Size(0, 160);
+        Ekle("", _aiAciklama).TextVisible = false;
+        Ekle("Tür", _tur);
+        Ekle("Tip", _tip);
+        Ekle("Fiyat (₺) *", _fiyat);
+        Ekle("İl *", _il);
+        Ekle("İlçe *", _ilce);
+        Ekle("Mahalle", _mahalle);
+        Ekle("Oda sayısı", _oda);
+        Ekle("Metrekare", _m2);
+        Ekle("Bina yaşı", _binaYasi);
+        Ekle("Kat", _kat);
+        Ekle("Durum", _durum);
+        Ekle("Ev sahibi", _sahip);
+
+        // DXValidationProvider kuralları (Kaydet'te çalışır; hatalı editörde simge çıkar)
+        Dogrulama.SetValidationRule(_baslik, Kurallar.Gerekli("Başlık gerekli."));
+        Dogrulama.SetValidationRule(_fiyat, Kurallar.Pozitif("Fiyat 0'dan büyük olmalı."));
+        Dogrulama.SetValidationRule(_il, Kurallar.Gerekli("İl gerekli."));
+        Dogrulama.SetValidationRule(_ilce, Kurallar.Gerekli("İlçe gerekli."));
+        Dogrulama.SetValidationRule(_oda, Kurallar.Desen("Oda sayısı '3+1' biçiminde olmalı.", @"^\d{1,2}\s*(\+\s*\d{1,2})?$"));
+
+        _aiAciklama.Click += async (_, _) => await AiAciklamaYazAsync();
+    }
+
+    protected override async Task HazirlikAsync()
+    {
+        var sahipler = await Baglam.Servisler.CalistirAsync((k, ct) => k.EvSahipleri.ListeleAsync(ct));
+        var liste = new List<Secenek<int>> { new("(Yok)", 0) };
+        liste.AddRange(sahipler.Select(s => new Secenek<int>(s.AdSoyad, s.Id)));
+        _sahip.Properties.DataSource = liste;
+    }
+
+    protected override void ModeldenDoldur()
+    {
+        _baslik.Text = Model.Baslik;
+        _aciklama.Text = Model.Aciklama ?? "";
+        UiYardimcisi.SecimAyarla(_tur, Model.Tur);
+        UiYardimcisi.SecimAyarla(_tip, Model.Tip);
+        UiYardimcisi.SecimAyarla(_durum, Model.Durum);
+        _fiyat.Value = Model.Fiyat;
+        _il.Text = Model.Il;
+        _ilce.Text = Model.Ilce;
+        _mahalle.Text = Model.Mahalle ?? "";
+        _oda.Text = Model.OdaSayisi ?? "";
+        _m2.Text = Model.M2?.ToString() ?? "";
+        _binaYasi.Text = Model.BinaYasi?.ToString() ?? "";
+        _kat.Text = Model.Kat?.ToString() ?? "";
+        _sahip.EditValue = Model.EvSahibiId ?? 0;
+    }
+
+    protected override void ModeleAktar()
+    {
+        Model.Baslik = _baslik.Text;
+        Model.Aciklama = _aciklama.Text;
+        Model.Tur = UiYardimcisi.SecimOku<IlanTuru>(_tur);
+        Model.Tip = UiYardimcisi.SecimOku<IlanTipi>(_tip);
+        Model.Durum = UiYardimcisi.SecimOku<IlanDurumu>(_durum);
+        Model.Fiyat = _fiyat.Value;
+        Model.Il = _il.Text;
+        Model.Ilce = _ilce.Text;
+        Model.Mahalle = _mahalle.Text;
+        Model.OdaSayisi = GirdiAyristirici.OdaSayisi(_oda.Text);
+        Model.M2 = TamsayiOku(_m2, "Metrekare");
+        Model.BinaYasi = TamsayiOku(_binaYasi, "Bina yaşı");
+        Model.Kat = TamsayiOku(_kat, "Kat");
+        var sahipId = _sahip.EditValue is int id ? id : 0;
+        Model.EvSahibiId = sahipId > 0 ? sahipId : null;
+    }
+
+    protected override async Task KaydetAsync(IlanDuzenlemeModeli model, ServisKapsami kapsam, CancellationToken ct)
+    {
+        var dto = model.DtoOlustur();
+        if (model.Id is { } id)
+            await kapsam.Ilanlar.GuncelleAsync(id, dto, ct);
+        else
+            YeniIlanId = (await kapsam.Ilanlar.OlusturAsync(dto, ct)).Id;
+    }
+
+    /// <summary>Yeni ilan eklendiyse, aranan kriterleri uyan müşterileri gösterir.</summary>
+    protected override async Task KaydedildiktenSonraAsync()
+    {
+        if (YeniIlanId is not { } ilanId) return;
+        var uyanlar = await Baglam.Servisler.CalistirAsync((k, ct) => k.Portfoy.EslesenMusterilerAsync(ilanId, null, ct));
+        if (uyanlar.Count == 0) return;
+        using var f = new YeniIlanEslesmeFormu(Model.Baslik, uyanlar);
+        f.ShowDialog(this);
+    }
+
+    private async Task AiAciklamaYazAsync()
+    {
+        try
+        {
+            ModeleAktar();
+        }
+        catch (FormHatasi e)
+        {
+            Baglam.Mesajlar.Uyari(e.Message, "Geçersiz bilgi");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(Model.Baslik))
+        {
+            Baglam.Mesajlar.Uyari("Önce ilan başlığını ve temel bilgileri girin.", "Eksik bilgi");
+            return;
+        }
+
+        _aiAciklama.Enabled = false;
+        UseWaitCursor = true;
+        try
+        {
+            var metin = await Baglam.Ai.IlanAciklamasiUretAsync(Model.GeciciIlan());
+            if (string.IsNullOrWhiteSpace(metin)) { Baglam.Mesajlar.Bilgi("Yapay zeka boş bir yanıt döndürdü."); return; }
+            if (!string.IsNullOrWhiteSpace(_aciklama.Text) && !Baglam.Mesajlar.Onay("Mevcut açıklamanın yerine yapay zekanın yazdığı metin konulsun mu?")) return;
+            _aciklama.Text = metin.Trim();
+        }
+        catch (EmlakHatasi e) // YapayZekaHatasi dahil: anahtar yok, ağ hatası vb. Türkçe mesaj gösterilir
+        {
+            Baglam.Mesajlar.Uyari(e.Message, "Yapay zeka");
+        }
+        catch (Exception e)
+        {
+            Baglam.Mesajlar.Hata(HataCevirici.Cevir(e));
+        }
+        finally
+        {
+            UseWaitCursor = false;
+            if (!IsDisposed) _aiAciklama.Enabled = true;
+        }
+    }
+}

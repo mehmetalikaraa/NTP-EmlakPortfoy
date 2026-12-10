@@ -1,0 +1,140 @@
+using System.Globalization;
+using DevExpress.LookAndFeel;
+using DevExpress.XtraEditors;
+using Emlak.Data;
+using Emlak.WinForms.Ai;
+using Emlak.WinForms.Altyapi;
+using Emlak.WinForms.Core.Ayarlar;
+using Emlak.WinForms.Core.Servisler;
+using Emlak.WinForms.Formlar;
+
+namespace Emlak.WinForms;
+
+internal static class Program
+{
+    private static readonly IKullaniciMesajlari Mesajlar = new XtraKullaniciMesajlari();
+
+    [STAThread]
+    private static void Main()
+    {
+        // DevExpress yüksek DPI desteği, görsel stiller ve yerel ayar uygulama başlamadan önce ayarlanır.
+        WindowsFormsSettings.SetDPIAware();
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        TurkceKulturAyarla();
+
+        KuresselHataYakalayicilariKur();
+
+        var tercihDeposu = new TercihDeposu();
+        var tercihler = tercihDeposu.Yukle();
+        TemaUygula(tercihler.Tema);
+        TurkceYerellestirme.Uygula();
+
+        IBaglantiAyarDeposu baglantiDeposu = new BaglantiAyarDeposu();
+        var yuklemeKlasoru = IlanFotografDeposu.VarsayilanKlasor();
+        var baglanti = BaglantiKur(baglantiDeposu, yuklemeKlasoru, out var fabrika, out var ozet);
+        if (baglanti is null || fabrika is null) return; // kullanıcı bağlantı penceresinden vazgeçti
+
+        var baglam = new UygulamaBaglami(fabrika, Mesajlar, AiEntegrasyonu.Olustur(), tercihler, tercihDeposu, baglantiDeposu, ozet, yuklemeKlasoru);
+        Application.Run(new AnaForm(baglam));
+    }
+
+    /// <summary>
+    /// Kayıtlı/ortam bağlantısını dener; yoksa ya da başarısızsa bağlantı penceresini gösterir.
+    /// Başarılı olunca şemayı hazırlar. Kullanıcı vazgeçerse null döner.
+    /// </summary>
+    private static string? BaglantiKur(IBaglantiAyarDeposu depo, string yuklemeKlasoru, out ServisFabrikasi? fabrika, out string ozet)
+    {
+        fabrika = null;
+        ozet = "";
+        var dize = depo.BaglantiDizesiniCoz();
+        string? bilgi = dize is null ? "Veritabanı bağlantısı henüz tanımlı değil." : null;
+
+        while (true)
+        {
+            if (dize is not null)
+            {
+                var hata = DeneVeHazirla(dize, yuklemeKlasoru, out fabrika);
+                if (hata is null)
+                {
+                    var a = BaglantiAyarlari.DizedenOku(dize);
+                    ozet = a is null ? "PostgreSQL" : $"{a.Sunucu}:{a.Port} / {a.Veritabani}";
+                    return dize;
+                }
+                bilgi = hata;
+            }
+
+            var baslangic = BaglantiAyarlari.DizedenOku(dize) ?? depo.Yukle();
+            using var form = new BaglantiAyarlariForm(baslangic, bilgi);
+            if (form.ShowDialog() != DialogResult.OK) return null;
+            depo.Kaydet(form.Ayarlar, form.ParolayiKaydet);
+            // Ortam değişkeni (EMLAK_DB) tanımlıysa bu oturumda yine de kullanıcının girdiği ayar denenir;
+            // sonraki açılışta EMLAK_DB öncelikli olur.
+            dize = form.Ayarlar.BaglantiDizesiOlustur();
+        }
+    }
+
+    private static string? DeneVeHazirla(string dize, string yuklemeKlasoru, out ServisFabrikasi? fabrika)
+    {
+        fabrika = null;
+        try
+        {
+            var f = new ServisFabrikasi(dize, yuklemeKlasoru);
+            var ornek = string.Equals(Environment.GetEnvironmentVariable("EMLAK_ORNEK_VERI"), "1", StringComparison.Ordinal)
+                || string.Equals(Environment.GetEnvironmentVariable("EMLAK_ORNEK_VERI"), "true", StringComparison.OrdinalIgnoreCase);
+            // Başlangıçta SynchronizationContext yok; Task.Run ile arayüz iş parçacığı kilitlenmez.
+            Task.Run(() => VeritabaniBaglantisi.HazirlaAsync(f, ornek)).GetAwaiter().GetResult();
+            fabrika = f;
+            return null;
+        }
+        catch (Exception e)
+        {
+            return HataCevirici.Cevir(e);
+        }
+    }
+
+    private static void TurkceKulturAyarla()
+    {
+        var tr = CultureInfo.GetCultureInfo("tr-TR");
+        CultureInfo.DefaultThreadCurrentCulture = tr;
+        CultureInfo.DefaultThreadCurrentUICulture = tr;
+        Thread.CurrentThread.CurrentCulture = tr;
+        Thread.CurrentThread.CurrentUICulture = tr;
+    }
+
+    internal static void TemaUygula(string tema)
+    {
+        try { UserLookAndFeel.Default.SetSkinStyle(string.IsNullOrWhiteSpace(tema) ? UygulamaTercihleri.VarsayilanTema : tema); }
+        catch (Exception)
+        {
+            // Skin bulunamazsa varsayılan görünümle devam edilir.
+            try { UserLookAndFeel.Default.SetSkinStyle(UygulamaTercihleri.VarsayilanTema); } catch (Exception) { }
+        }
+    }
+
+    private static void KuresselHataYakalayicilariKur()
+    {
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => BeklenmeyenHata(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex) BeklenmeyenHata(ex);
+        };
+        // Gözlenmeyen Task hataları sonlandırıcı iş parçacığında gelir; arayüz göstermeden yutulur (işlem sonucu zaten kullanıcıya iletilir).
+        TaskScheduler.UnobservedTaskException += (_, e) => e.SetObserved();
+    }
+
+    private static void BeklenmeyenHata(Exception e)
+    {
+        try
+        {
+            var mesaj = HataCevirici.Cevir(e is AggregateException a && a.InnerException is not null ? a.InnerException : e);
+            Mesajlar.Hata(mesaj + Environment.NewLine + Environment.NewLine +
+                          "Sorun devam ederse uygulamayı yeniden başlatın.", "Beklenmeyen hata");
+        }
+        catch (Exception)
+        {
+            // Hata penceresi de açılamıyorsa yapılacak bir şey yok; uygulama çökmesin.
+        }
+    }
+}

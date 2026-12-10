@@ -1,0 +1,47 @@
+using Emlak.Data;
+using Emlak.Data.Services;
+using Emlak.WinForms.Ai;
+using Emlak.WinForms.Core.Ayarlar;
+using Emlak.WinForms.Core.Servisler;
+
+namespace Emlak.WinForms.Altyapi;
+
+/// <summary>
+/// Uygulama genelinde paylaşılan nesneler (composition root'un ürünü). Modüller ve formlar bunu constructor ile alır;
+/// servislere <see cref="Servisler"/> üzerinden, her işte yeni bir ServisKapsami açılarak erişilir.
+/// </summary>
+public sealed class UygulamaBaglami
+{
+    public UygulamaBaglami(
+        ServisFabrikasi fabrika,
+        IKullaniciMesajlari mesajlar,
+        AiEntegrasyonu ai,
+        UygulamaTercihleri tercihler,
+        TercihDeposu tercihDeposu,
+        IBaglantiAyarDeposu baglantiDeposu,
+        string baglantiOzeti,
+        string yuklemeKlasoru)
+    {
+        Fabrika = fabrika;
+        Servisler = new ServisCalistirici(fabrika);
+        Mesajlar = mesajlar;
+        Ai = ai;
+        Tercihler = tercihler;
+        TercihDeposu = tercihDeposu;
+        BaglantiDeposu = baglantiDeposu;
+        BaglantiOzeti = baglantiOzeti;
+        Fotograflar = new IlanFotografDeposu(new DosyaDepolama(new DepolamaAyarlari { Yol = yuklemeKlasoru }));
+    }
+
+    public ServisFabrikasi Fabrika { get; }
+    public IServisCalistirici Servisler { get; }
+    public IKullaniciMesajlari Mesajlar { get; }
+    public AiEntegrasyonu Ai { get; }
+    public IlanFotografDeposu Fotograflar { get; }
+    public UygulamaTercihleri Tercihler { get; }
+    public TercihDeposu TercihDeposu { get; }
+    public IBaglantiAyarDeposu BaglantiDeposu { get; }
+
+    /// <summary>Durum çubuğunda gösterilen "sunucu / veritabanı" metni (parola içermez).</summary>
+    public string BaglantiOzeti { get; }
+}
