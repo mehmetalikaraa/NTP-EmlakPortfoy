@@ -46,6 +46,7 @@ public sealed class IlanlarModulu : ModulKontrolu
             _ => null
         });
         UiYardimcisi.SatirCiftTiklama(_view, DuzenleAsync);
+        _view.PopupMenuShowing += SagTikMenusu;
 
         var arac = UiYardimcisi.AracCubugu(
             ("Yeni ilan", YeniAsync),
@@ -103,7 +104,7 @@ public sealed class IlanlarModulu : ModulKontrolu
         var ilan = await GuvenliGetirAsync(() => Baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.GetirAsync(satir.Id, ct)));
         if (ilan is null) { await YenileAsync(); return; }
         using var f = new IlanDuzenleFormu(Baglam, IlanDuzenlemeModeli.Ilandan(ilan));
-        if (f.ShowDialog(FindForm()) == DialogResult.OK) await YenileAsync();
+        if (f.ShowDialog(FindForm()) == DialogResult.OK || f.FotograflarDegisti) await YenileAsync();
     }
 
     private async Task SilAsync()
@@ -139,6 +140,22 @@ public sealed class IlanlarModulu : ModulKontrolu
         var basarili = await GuvenliCalistirAsync(() =>
             Baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.DurumDegistirAsync(satir.Id, durum, ct)));
         if (basarili) await YenileAsync();
+    }
+
+    /// <summary>Satıra sağ tıklayınca: Düzenle, Fotoğraflar, İlan linkini kopyala, Sil.</summary>
+    private void SagTikMenusu(object? sender, PopupMenuShowingEventArgs e)
+    {
+        if (e.MenuType != GridMenuType.Row || e.HitInfo.RowHandle < 0) return;
+        _view.FocusedRowHandle = e.HitInfo.RowHandle;
+        var menu = new ContextMenuStrip();
+        void Oge(string metin, Func<Task> eylem) => menu.Items.Add(metin, null, async (_, _) => await eylem());
+        Oge("Düzenle", DuzenleAsync);
+        Oge("Fotoğraflar…", FotograflarAsync);
+        Oge("İlan linkini kopyala", LinkKopyalaAsync);
+        menu.Items.Add(new ToolStripSeparator());
+        Oge("Sil", SilAsync);
+        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Show(_grid, e.Point);
     }
 
     private async Task FotograflarAsync()

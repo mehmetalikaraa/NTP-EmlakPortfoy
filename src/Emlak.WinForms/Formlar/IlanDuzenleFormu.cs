@@ -29,6 +29,10 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     private readonly TextEdit _binaYasi = new();
     private readonly TextEdit _kat = new();
     private readonly LookUpEdit _sahip = new();
+    private readonly SimpleButton _fotograflar = new() { Text = "Fotoğraflar…", Width = 170, Height = 28 };
+
+    /// <summary>Fotoğraf penceresinde ekleme/silme yapıldıysa true (liste yenilensin diye).</summary>
+    public bool FotograflarDegisti { get; private set; }
 
     /// <summary>Yeni ilan kaydedildiyse kimliği; düzenlemede null.</summary>
     public int? YeniIlanId { get; private set; }
@@ -77,6 +81,12 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         Ekle("Kat", _kat);
         Ekle("Durum", _durum);
         Ekle("Ev sahibi", _sahip);
+        Ekle("Fotoğraflar", _fotograflar);
+        if (Model.Id is null)
+        {
+            _fotograflar.Enabled = false;
+            _fotograflar.ToolTip = "Fotoğraf eklemek için önce ilanı kaydedin.";
+        }
 
         // DXValidationProvider kuralları (Kaydet'te çalışır; hatalı editörde simge çıkar)
         Dogrulama.SetValidationRule(_baslik, Kurallar.Gerekli("Başlık gerekli."));
@@ -86,6 +96,15 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         Dogrulama.SetValidationRule(_oda, Kurallar.Desen("Oda sayısı '3+1' biçiminde olmalı.", @"^\d{1,2}\s*(\+\s*\d{1,2})?$"));
 
         _aiAciklama.Click += async (_, _) => await AiAciklamaYazAsync();
+        _fotograflar.Click += (_, _) => FotograflariAc();
+    }
+
+    private void FotograflariAc()
+    {
+        if (Model.Id is not { } id) return;
+        using var f = new IlanFotograflariFormu(Baglam, id, string.IsNullOrWhiteSpace(_baslik.Text) ? Model.Baslik : _baslik.Text);
+        f.ShowDialog(this);
+        if (f.Degisti) FotograflarDegisti = true;
     }
 
     protected override async Task HazirlikAsync()
