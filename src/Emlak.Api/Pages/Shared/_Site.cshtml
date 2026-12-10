@@ -1,0 +1,45 @@
+@{
+    var baslik = ViewData["Title"] as string ?? "Emlak İlanları";
+    var aciklama = ViewData["Description"] as string ?? "Satılık ve kiralık emlak ilanları. Daire, villa, arsa ve işyeri ilanlarını inceleyin, online randevu alın.";
+    var kanonik = ViewData["Canonical"] as string;
+    var resim = ViewData["OgImage"] as string;
+    var robots = ViewData["Robots"] as string;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@baslik</title>
+<meta name="description" content="@aciklama">
+@if (!string.IsNullOrEmpty(robots)) { <meta name="robots" content="@robots"> }
+@if (!string.IsNullOrEmpty(kanonik)) { <link rel="canonical" href="@kanonik"> }
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="@baslik">
+<meta property="og:description" content="@aciklama">
+@if (!string.IsNullOrEmpty(kanonik)) { <meta property="og:url" content="@kanonik"> }
+@if (!string.IsNullOrEmpty(resim)) { <meta property="og:image" content="@resim"> }
+<meta name="theme-color" content="#0b5fa5">
+<link rel="icon" type="image/svg+xml" href="/m/ikon/icon.svg">
+<link rel="stylesheet" href="/site/site.css" asp-append-version="true">
+</head>
+<body>
+<a class="atla" href="#icerik">Ana içeriğe geç</a>
+<header class="ust">
+ <div class="kap ust-ic">
+  <a class="logo" href="/" aria-label="Ana sayfa"><span class="logo-isaret" aria-hidden="true">⌂</span> Emlak<span class="logo-vurgu">İlan</span></a>
+  <nav class="menu" aria-label="Ana menü">
+   <a href="/">İlanlar</a>
+   <a href="/favorilerim" id="favori-menu">Favorilerim <span class="rozet" id="favori-sayi" hidden>0</span></a>
+  </nav>
+ </div>
+</header>
+<main id="icerik" class="kap">
+ @RenderBody()
+</main>
+<footer class="alt"><div class="kap">© @DateTime.UtcNow.Year Emlak İlanları · Randevu talepleriniz emlak danışmanımıza iletilir.</div></footer>
+<script src="/site/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

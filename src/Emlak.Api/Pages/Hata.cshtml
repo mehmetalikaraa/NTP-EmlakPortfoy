@@ -1,0 +1,14 @@
+@page "/hata/{kod:int}"
+@model Emlak.Api.Pages.HataModel
+@{
+    Layout = "_Site";
+    ViewData["Robots"] = "noindex";
+    var yok = Model.Kod == 404;
+    ViewData["Title"] = (yok ? "Sayfa bulunamadı" : "Bir sorun oluştu") + " | Emlak İlanları";
+}
+<div class="bos hata-sayfa">
+ <h1>@(yok ? "Aradığınız sayfa bulunamadı" : "Bir sorun oluştu")</h1>
+ @if (yok) { <p>İlan yayından kaldırılmış (satılmış/kiralanmış) veya adres hatalı olabilir.</p> }
+ else { <p>İsteğiniz işlenemedi. Lütfen biraz sonra tekrar deneyin.</p> }
+ <a class="dugme" href="/">Tüm ilanlara dön</a>
+</div>

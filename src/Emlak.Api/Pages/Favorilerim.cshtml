@@ -1,0 +1,18 @@
+@page "/favorilerim"
+@model Emlak.Api.Pages.FavorilerimModel
+@{
+    Layout = "_Site";
+    ViewData["Title"] = "Favorilerim | Emlak İlanları";
+    ViewData["Description"] = "Favorilerinize eklediğiniz ilanlar.";
+    ViewData["Robots"] = "noindex";
+}
+<section class="baslik-alani"><h1>Favorilerim</h1></section>
+<p class="ipucu">Favoriler bu tarayıcıda saklanır. Yayından kalkan ilanlar burada görünmez.</p>
+<p id="fav-durum" role="status">Yükleniyor...</p>
+<ul class="liste" id="fav-liste" aria-label="Favori ilanlar"></ul>
+<div class="bos" id="fav-bos" hidden>
+ <p><strong>Henüz favori ilanınız yok.</strong></p>
+ <p>İlanlardaki kalp simgesine dokunarak favorilerinizi buraya ekleyebilirsiniz.</p>
+ <a class="dugme" href="/">İlanlara göz at</a>
+</div>
+@section Scripts { <script src="/site/favoriler.js" asp-append-version="true"></script> }

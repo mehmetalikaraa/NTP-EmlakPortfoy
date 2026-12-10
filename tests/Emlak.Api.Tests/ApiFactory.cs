@@ -44,6 +44,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("RateLimit__randevu", "1000");
         Environment.SetEnvironmentVariable("RateLimit__favori", "1000");
         Environment.SetEnvironmentVariable("RateLimit__giris", "1000");
+        Environment.SetEnvironmentVariable("RateLimit__bekleyenTalep", "1000");
     }
 
     private static string BaglantiBul()

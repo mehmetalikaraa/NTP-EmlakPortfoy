@@ -100,12 +100,20 @@ app.UseStaticFiles(new StaticFileOptions
     FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<DosyaDepolama>().Kok),
     RequestPath = "/foto"
 });
+// Herkese açık site için 404/5xx sayfaları (yalnızca tarayıcı GET istekleri; API, PWA ve dosyalar etkilenmez).
+app.UseWhen(c => HttpMethods.IsGet(c.Request.Method)
+        && !c.Request.Path.StartsWithSegments("/api") && !c.Request.Path.StartsWithSegments("/m")
+        && !c.Request.Path.StartsWithSegments("/foto") && !c.Request.Path.StartsWithSegments("/site")
+        && !c.Request.Path.StartsWithSegments("/hata") && !c.Request.Path.Value!.EndsWith("/slotlar") && !c.Request.Path.StartsWithSegments("/favorilerim/liste"),
+    b => b.UseStatusCodePagesWithReExecute("/hata/{0}"));
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapRazorPages().AllowAnonymous();
+// Tanımsız adresler 401 yerine 404 versin (siteyi gezen ziyaretçi için özel 404 sayfası buradan tetiklenir).
+app.MapFallback("{**yol}", () => Results.NotFound()).AllowAnonymous();
 app.MapGenel();
 app.MapAuth();
 var api = app.MapGroup("/api");

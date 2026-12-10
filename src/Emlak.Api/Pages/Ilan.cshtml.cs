@@ -1,5 +1,5 @@
-using Emlak.Api.Endpoints;
 using Emlak.Shared;
+using Emlak.Api.Endpoints;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -11,20 +11,27 @@ public class IlanModel : PageModel
     private static readonly TimeSpan TekrarSuresi = TimeSpan.FromMinutes(30);
     private readonly EmlakDbContext _db;
     private readonly TimeProvider _zaman;
-    public IlanModel(EmlakDbContext db, TimeProvider zaman) { _db = db; _zaman = zaman; }
+    private readonly IConfiguration _cfg;
+    public IlanModel(EmlakDbContext db, TimeProvider zaman, IConfiguration cfg) { _db = db; _zaman = zaman; _cfg = cfg; }
 
     public Ilan Ilan { get; private set; } = null!;
+    /// <summary>Doğrulanmış fotoğraf URL'leri (sıralı).</summary>
+    public List<string> Fotolar { get; private set; } = new();
     public bool FavoriMi { get; private set; }
-    public int FavoriSayisi { get; private set; }
-    public bool RandevuAlinabilir => Ilan.Durum == IlanDurumu.Aktif;
     public string MinTarih { get; private set; } = "";
     public string MaksTarih { get; private set; } = "";
+    public string TemelUrl { get; private set; } = "";
+    public string KanonikUrl => TemelUrl + "/i/" + Ilan.HerkeseAcikKod;
 
     public async Task<IActionResult> OnGetAsync(string kod)
     {
-        var ilan = await _db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.HerkeseAcikKod == kod);
-        if (ilan is null || ilan.Durum == IlanDurumu.Pasif) return NotFound();
+        // Yalnızca aktif ilanlar yayındadır; satıldı/kiralandı/pasif ve olmayan kodlar aynı 404'ü verir.
+        // EvSahibi bilerek Include edilmez; sayfa yalnızca ilan alanlarını ve fotoğrafları kullanır.
+        var ilan = await _db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.HerkeseAcikKod == kod && i.Durum == IlanDurumu.Aktif);
+        if (ilan is null) return NotFound();
         Ilan = ilan;
+        Fotolar = ilan.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).Select(f => VitrinYardimci.FotoUrl(f.DosyaYolu)).OfType<string>().ToList();
+        TemelUrl = PortfoyEndpoints.GenelUrl(HttpContext, _cfg);
 
         var z = GenelEndpoints.ZiyaretciKodu(HttpContext);
         var simdi = _zaman.GetUtcNow().UtcDateTime;
@@ -38,7 +45,6 @@ public class IlanModel : PageModel
             ilan.GoruntulenmeSayisi++;
         }
         FavoriMi = await _db.Favoriler.AnyAsync(f => f.IlanId == ilan.Id && f.ZiyaretciKodu == z);
-        FavoriSayisi = await _db.Favoriler.CountAsync(f => f.IlanId == ilan.Id);
         var bugun = Zaman.YerelTarih(simdi);
         MinTarih = bugun.ToString("yyyy-MM-dd");
         MaksTarih = bugun.AddDays(SlotServisi.MaksimumGunIleri).ToString("yyyy-MM-dd");
