@@ -20,6 +20,15 @@ public class AyarVeGirisTestleri
     }
 
     [Fact]
+    public void Eski_varsayilan_5235_kayitli_ise_yeni_varsayilana_cevrilir()
+    {
+        using var o = new Ortam(false);
+        var depo = new AyarDeposu(Path.Combine(o.Klasor, "eski", "ayarlar.json"));
+        depo.Kaydet(new UygulamaAyarlari { ApiAdresi = "http://localhost:5235", SonKullanici = "admin" });
+        Assert.Equal(AyarDeposu.VarsayilanAdres, depo.Yukle().ApiAdresi);
+    }
+
+    [Fact]
     public void Eksik_veya_bozuk_ayar_dosyasi_varsayilana_duser()
     {
         using var o = new Ortam(false);

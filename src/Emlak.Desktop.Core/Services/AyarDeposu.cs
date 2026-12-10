@@ -14,6 +14,10 @@ public class AyarDeposu
     public const string VarsayilanAdres = "http://localhost:5080";
     private static readonly JsonSerializerOptions Secenekler = new() { WriteIndented = true };
 
+    /// <summary>Eski sürümün varsayılanı (5235) kayıtlı kalmışsa yeni varsayılana çevrilir.</summary>
+    private static bool EskiVarsayilanMi(string adres) =>
+        adres.Trim().TrimEnd('/').Equals("http://localhost:5235", StringComparison.OrdinalIgnoreCase);
+
     public string DosyaYolu { get; }
 
     public AyarDeposu(string? dosyaYolu = null)
@@ -28,7 +32,7 @@ public class AyarDeposu
             if (!File.Exists(DosyaYolu)) return new UygulamaAyarlari();
             var a = JsonSerializer.Deserialize<UygulamaAyarlari>(File.ReadAllText(DosyaYolu));
             if (a is null) return new UygulamaAyarlari();
-            if (string.IsNullOrWhiteSpace(a.ApiAdresi)) a.ApiAdresi = VarsayilanAdres;
+            if (string.IsNullOrWhiteSpace(a.ApiAdresi) || EskiVarsayilanMi(a.ApiAdresi)) a.ApiAdresi = VarsayilanAdres;
             return a;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
