@@ -95,6 +95,7 @@ public sealed class RandevuEkleFormu : KayitDuzenleFormu<RandevuEklemeModeli>
 
     protected override void ModeldenDoldur()
     {
+        if (Model.IlanId > 0) _ilan.EditValue = Model.IlanId; // ilan detayından "Randevu ver" ile gelindiyse
         _tarih.DateTime = Model.Tarih.ToDateTime(TimeOnly.MinValue);
         _saat.Time = DateTime.Today.Add(Model.Saat.ToTimeSpan());
         _sure.Value = Model.SureDakika;
