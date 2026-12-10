@@ -165,7 +165,7 @@ public class SaglayiciTestleri
         h.Govde = """{"candidates":[{"content":{"parts":[{"text":"merhaba"}]}}]}""";
         var r = await g.UretJsonAsync("sistem", "kullanici");
         Assert.Equal("merhaba", r);
-        Assert.Contains("gemini-2.0-flash:generateContent", h.Istek!.RequestUri!.ToString());
+        Assert.Contains($"{GeminiMetinUretici.VarsayilanModel}:generateContent", h.Istek!.RequestUri!.ToString());
         Assert.DoesNotContain(Anahtar, h.Istek.RequestUri.ToString());
         Assert.Equal(Anahtar, h.Istek.Headers.GetValues("x-goog-api-key").Single());
         Assert.DoesNotContain(Anahtar, h.IstekGovdesi);

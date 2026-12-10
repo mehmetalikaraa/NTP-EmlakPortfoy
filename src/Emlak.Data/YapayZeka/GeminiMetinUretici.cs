@@ -8,7 +8,8 @@ namespace Emlak.Data.YapayZeka;
 /// <summary>Google Gemini REST (generateContent). Anahtar x-goog-api-key başlığında gider; URL'ye ve gövdeye yazılmaz.</summary>
 public sealed class GeminiMetinUretici : IJsonMetinUretici
 {
-    public const string VarsayilanModel = "gemini-2.0-flash";
+    /// <summary>Google'ın kendi güncellediği takma ad: eski sürümler (ör. gemini-2.0-flash) kapatılınca kod bozulmaz. EMLAK_AI_MODEL ile değiştirilebilir.</summary>
+    public const string VarsayilanModel = "gemini-flash-lite-latest";
     private readonly HttpClient _http;
     private readonly string _anahtar;
     private readonly string _model;
