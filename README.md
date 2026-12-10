@@ -4,7 +4,7 @@ Emlak danışmanının ilanlarını, müşterilerini, ev sahiplerini ve randevul
 Nesne Tabanlı Programlama dönem projesidir.
 
 - **Masaüstü (danışman):** C# Windows Forms + DevExpress, PostgreSQL, Entity Framework Core
-- **Web (müşteri):** ASP.NET Core; ilanları gezme, ilan sayfası ve boş saatten randevu talebi. Gelen talepler masaüstündeki *Randevular* sayfasında "Bekliyor" olarak görünür.
+- **Web (müşteri):** ASP.NET Core Razor Pages; yalnızca aktif ilanlar. Ana sayfada filtreli liste (tür, tip, il/ilçe, oda, fiyat, m², sıralama), `/i/{kod}` ilan detayı (galeri, favori, **Randevu al**), `/favorilerim`. Gelen talepler masaüstündeki *Randevular* sayfasında "Bekliyor" olarak görünür.
 - **Yapay zeka:** Google Gemini ile doğal dilde ilan arama, ilan açıklaması ve portföy notu üretimi
 - Yazılı rapor: [`docs/Rapor.docx`](docs/Rapor.docx)
 
@@ -94,14 +94,14 @@ $env:EMLAK_ORNEK_VERI = "1"
 `Emlak.WinForms.sln` dosyasını Visual Studio'da açın, başlangıç projesi `Emlak.WinForms`, **F5**. Komut satırı: `dotnet run --project src/Emlak.WinForms`.
 Uygulama API gerektirmez; `Emlak.Data` üzerinden veritabanına doğrudan bağlanır. Ayrıntılar: [`src/Emlak.WinForms/README.md`](src/Emlak.WinForms/README.md).
 
-### 4. Müşteri web arayüzü / API (isteğe bağlı)
+### 4. Müşteri web sitesi / API (isteğe bağlı)
 ```bash
 export ConnectionStrings__Default="Host=localhost;Port=5432;Database=emlak;Username=emlak;Password=<parola>"
 export Jwt__Key="<en az 32 karakterlik rastgele metin>"
 export Seed__AdminSifre="<emlakci-giris-parolasi>"
 dotnet run --project src/Emlak.Api
 ```
-Müşteri tarafından alınan randevular aynı veritabanına yazıldığı için masaüstü uygulamasında hemen görünür.
+Tarayıcıda `http://localhost:5235/` (`dotnet run` varsayılanı; `launchSettings.json`). Müşteri tarafından alınan randevular aynı veritabanına yazıldığı için masaüstü uygulamasında hemen görünür.
 
 ### Testler
 ```bash
