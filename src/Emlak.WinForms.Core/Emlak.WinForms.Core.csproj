@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- DevExpress'e bağımlı olmayan, test edilebilir WinForms yardımcı katmanı (ayarlar, biçimlendirme, satır modelleri). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Emlak.WinForms.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Emlak.Data\Emlak.Data.csproj" />
+  </ItemGroup>
+
+</Project>
