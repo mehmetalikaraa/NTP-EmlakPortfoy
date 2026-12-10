@@ -48,6 +48,7 @@ public sealed class AnaForm : XtraForm
     {
         _ureticiler["panel"] = () => new PanelModulu(_baglam);
         _ureticiler["ilanlar"] = () => new IlanlarModulu(_baglam);
+        _ureticiler["harita"] = () => new HaritaModulu(_baglam);
         _ureticiler["musteriler"] = () => new MusterilerModulu(_baglam);
         _ureticiler["evsahipleri"] = () => new EvSahipleriModulu(_baglam);
         _ureticiler["randevular"] = () => new RandevularModulu(_baglam);
@@ -73,7 +74,7 @@ public sealed class AnaForm : XtraForm
 
         _menu.Elements.Add(Grup("Genel", ("panel", "Panel")));
         _menu.Elements.Add(Grup("Kayıtlar",
-            ("ilanlar", "İlanlar"), ("musteriler", "Müşteriler"), ("evsahipleri", "Ev Sahipleri"), ("randevular", "Randevular")));
+            ("ilanlar", "İlanlar"), ("harita", "Harita"), ("musteriler", "Müşteriler"), ("evsahipleri", "Ev Sahipleri"), ("randevular", "Randevular")));
         _menu.Elements.Add(Grup("Araçlar",
             ("portfoy", "Portföy PDF"), ("ai", "Yapay Zeka Asistanı"), ("raporlar", "Raporlar")));
         _menu.Elements.Add(Grup("Sistem", ("ayarlar", "Ayarlar")));

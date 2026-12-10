@@ -146,3 +146,4 @@ textarea{resize:vertical}
 .bal-kupu{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .hata-sayfa{margin-top:24px}
 noscript .dugme{min-height:36px}
+.ilan-harita{height:280px;border-radius:8px;border:1px solid var(--cizgi);margin-bottom:8px;z-index:0}

@@ -14,7 +14,7 @@ public record IlanDto(
     int Id, string Baslik, string? Aciklama, IlanTuru Tur, IlanTipi Tip, decimal Fiyat,
     string Il, string Ilce, string? Mahalle, string? OdaSayisi, int? Oda, int? M2, int? BinaYasi, int? Kat,
     IlanDurumu Durum, int? EvSahibiId, DateTime OlusturmaTarihi, DateTime GuncellemeTarihi,
-    string HerkeseAcikKod, int GoruntulenmeSayisi, List<FotografDto> Fotograflar);
+    string HerkeseAcikKod, int GoruntulenmeSayisi, List<FotografDto> Fotograflar, double? Enlem = null, double? Boylam = null);
 
 public record IlanKaydetDto
 {
@@ -33,6 +33,9 @@ public record IlanKaydetDto
     [Range(-5, 200)] public int? Kat { get; init; }
     public IlanDurumu? Durum { get; init; }
     public int? EvSahibiId { get; init; }
+    /// <summary>Haritadan seçilen konum; ikisi birlikte verilir ya da ikisi de boş bırakılır.</summary>
+    [Range(-90, 90, ErrorMessage = "Enlem geçersiz.")] public double? Enlem { get; init; }
+    [Range(-180, 180, ErrorMessage = "Boylam geçersiz.")] public double? Boylam { get; init; }
 }
 
 public record DurumDegistirDto(IlanDurumu Durum);

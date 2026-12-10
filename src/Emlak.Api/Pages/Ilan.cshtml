@@ -77,6 +77,15 @@
     </table>
    </section>
 
+   @if (i.Enlem is { } enlem && i.Boylam is { } boylam)
+   {
+    <section class="kart" aria-labelledby="konum-baslik">
+     <h2 id="konum-baslik">Konum</h2>
+     <div id="ilan-harita" class="ilan-harita" data-enlem="@enlem.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-boylam="@boylam.ToString(System.Globalization.CultureInfo.InvariantCulture)" role="img" aria-label="@konum haritada"></div>
+     <p class="ipucu">Konum yaklaşıktır; kesin adres randevu sırasında paylaşılır.</p>
+    </section>
+   }
+
    @if (!string.IsNullOrWhiteSpace(i.Aciklama))
    {
     <section class="kart" aria-labelledby="aciklama-baslik">
@@ -124,4 +133,11 @@
   </aside>
  </div>
 </div>
-@section Scripts { <script src="/site/ilan.js" asp-append-version="true"></script> }
+@section Scripts {
+@if (i.Enlem != null && i.Boylam != null)
+{
+ <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+ <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+}
+<script src="/site/ilan.js" asp-append-version="true"></script>
+}

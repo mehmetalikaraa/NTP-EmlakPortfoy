@@ -4,6 +4,15 @@
   var kok = document.getElementById('ilan-detay'); if (!kok) return;
   var kod = kok.getAttribute('data-kod');
 
+  /* ---- Konum haritası (Leaflet + OpenStreetMap; konum girilmiş ilanlarda) ---- */
+  var haritaKutu = document.getElementById('ilan-harita');
+  if (haritaKutu && window.L) {
+    var nokta = [parseFloat(haritaKutu.getAttribute('data-enlem')), parseFloat(haritaKutu.getAttribute('data-boylam'))];
+    var harita = L.map(haritaKutu, { scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView(nokta, 15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(harita);
+    L.marker(nokta).addTo(harita);
+  }
+
   /* ---- Galeri ---- */
   var galeri = document.getElementById('galeri');
   if (galeri) {

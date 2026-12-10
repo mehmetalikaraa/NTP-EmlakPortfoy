@@ -45,11 +45,15 @@ public sealed class IlanDuzenlemeModeli : DuzenlemeModeli<IlanKaydetDto>
     public int? Kat { get; set; }
     public IlanDurumu Durum { get; set; } = IlanDurumu.Aktif;
     public int? EvSahibiId { get; set; }
+    /// <summary>Haritadan seçilen konum (ikisi birlikte dolu ya da boş).</summary>
+    public double? Enlem { get; set; }
+    public double? Boylam { get; set; }
 
     public static IlanDuzenlemeModeli Ilandan(Ilan i) => new()
     {
         Id = i.Id, Baslik = i.Baslik, Aciklama = i.Aciklama, Tur = i.Tur, Tip = i.Tip, Fiyat = i.Fiyat, Il = i.Il, Ilce = i.Ilce,
-        Mahalle = i.Mahalle, OdaSayisi = i.OdaSayisi, M2 = i.M2, BinaYasi = i.BinaYasi, Kat = i.Kat, Durum = i.Durum, EvSahibiId = i.EvSahibiId
+        Mahalle = i.Mahalle, OdaSayisi = i.OdaSayisi, M2 = i.M2, BinaYasi = i.BinaYasi, Kat = i.Kat, Durum = i.Durum, EvSahibiId = i.EvSahibiId,
+        Enlem = i.Enlem, Boylam = i.Boylam
     };
 
     /// <summary>AI açıklaması gibi işlemler için, henüz kaydedilmemiş değerlerden geçici Ilan nesnesi.</summary>
@@ -57,7 +61,7 @@ public sealed class IlanDuzenlemeModeli : DuzenlemeModeli<IlanKaydetDto>
     {
         Id = Id ?? 0, Baslik = Baslik.Trim(), Aciklama = Aciklama, Tur = Tur, Tip = Tip, Fiyat = Fiyat, Il = Il.Trim(), Ilce = Ilce.Trim(),
         Mahalle = Kirp(Mahalle), OdaSayisi = Kirp(OdaSayisi), Oda = IlanKodUretici.OdaToplam(Kirp(OdaSayisi)), M2 = M2, BinaYasi = BinaYasi,
-        Kat = Kat, Durum = Durum, EvSahibiId = EvSahibiId
+        Kat = Kat, Durum = Durum, EvSahibiId = EvSahibiId, Enlem = Enlem, Boylam = Boylam
     };
 
     public override IReadOnlyList<string> Dogrula()
@@ -73,6 +77,9 @@ public sealed class IlanDuzenlemeModeli : DuzenlemeModeli<IlanKaydetDto>
         if (M2 is { } m && m is < 1 or > 1_000_000) h.Add("Metrekare 1 ile 1.000.000 arasında olmalı.");
         if (BinaYasi is { } y && y is < 0 or > 500) h.Add("Bina yaşı 0 ile 500 arasında olmalı.");
         if (Kat is { } k && k is < -5 or > 200) h.Add("Kat -5 ile 200 arasında olmalı.");
+        if (Enlem.HasValue != Boylam.HasValue) h.Add("Konumun enlem ve boylamı birlikte girilmeli.");
+        if (Enlem is { } en && en is < -90 or > 90) h.Add("Enlem -90 ile 90 arasında olmalı.");
+        if (Boylam is { } bo && bo is < -180 or > 180) h.Add("Boylam -180 ile 180 arasında olmalı.");
         return h;
     }
 
@@ -80,7 +87,7 @@ public sealed class IlanDuzenlemeModeli : DuzenlemeModeli<IlanKaydetDto>
     {
         Baslik = Baslik.Trim(), Aciklama = Kirp(Aciklama), Tur = Tur, Tip = Tip, Fiyat = Fiyat, Il = Il.Trim(), Ilce = Ilce.Trim(),
         Mahalle = Kirp(Mahalle), OdaSayisi = Kirp(OdaSayisi)?.Replace(" ", ""), M2 = M2, BinaYasi = BinaYasi, Kat = Kat,
-        Durum = Durum, EvSahibiId = EvSahibiId
+        Durum = Durum, EvSahibiId = EvSahibiId, Enlem = Enlem, Boylam = Boylam
     };
 }
 

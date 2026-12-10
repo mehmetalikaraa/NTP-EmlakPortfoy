@@ -45,6 +45,9 @@ public class Ilan : BaseEntity
     public DateTime GuncellemeTarihi { get; set; } = DateTime.UtcNow;
     public string HerkeseAcikKod { get; set; } = "";
     public int GoruntulenmeSayisi { get; set; }
+    /// <summary>Haritadaki konum (WGS84). Konum seçilmemiş eski ilanlarda null.</summary>
+    public double? Enlem { get; set; }
+    public double? Boylam { get; set; }
     public List<IlanFotografi> Fotograflar { get; set; } = new();
 }
 

@@ -30,6 +30,8 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     private readonly TextEdit _kat = new();
     private readonly LookUpEdit _sahip = new();
     private readonly SimpleButton _fotograflar = new() { Text = "Fotoğraflar…", Width = 170, Height = 28 };
+    private readonly ButtonEdit _konum = new();
+    private double? _enlem, _boylam;
 
     /// <summary>Fotoğraf penceresinde ekleme/silme yapıldıysa true (liste yenilensin diye).</summary>
     public bool FotograflarDegisti { get; private set; }
@@ -40,7 +42,7 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     public IlanDuzenleFormu(UygulamaBaglami baglam, IlanDuzenlemeModeli model)
         : base(baglam, model, model.YeniKayit ? "Yeni ilan" : "İlanı düzenle")
     {
-        ClientSize = new Size(680, 700);
+        ClientSize = new Size(680, 730);
     }
 
     protected override void AlanlariOlustur()
@@ -75,6 +77,7 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         Ekle("İl *", _il);
         Ekle("İlçe *", _ilce);
         Ekle("Mahalle", _mahalle);
+        Ekle("Haritada konum", _konum);
         Ekle("Oda sayısı", _oda);
         Ekle("Metrekare", _m2);
         Ekle("Bina yaşı", _binaYasi);
@@ -95,9 +98,28 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         Dogrulama.SetValidationRule(_ilce, Kurallar.Gerekli("İlçe gerekli."));
         Dogrulama.SetValidationRule(_oda, Kurallar.Desen("Oda sayısı '3+1' biçiminde olmalı.", @"^\d{1,2}\s*(\+\s*\d{1,2})?$"));
 
+        // Konum kutusuna yazılmaz; düğmeyle (ya da kutuya tıklayarak) harita penceresi açılır.
+        _konum.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        _konum.Properties.Buttons.Clear();
+        _konum.Properties.Buttons.Add(new EditorButton(ButtonPredefines.Glyph) { Caption = "Haritadan seç…" });
+        _konum.ButtonClick += (_, _) => KonumSec();
+        _konum.Click += (_, _) => KonumSec();
+
         _aiAciklama.Click += async (_, _) => await AiAciklamaYazAsync();
         _fotograflar.Click += (_, _) => FotograflariAc();
     }
+
+    private void KonumSec()
+    {
+        using var f = new KonumSecFormu(_enlem, _boylam, _il.Text, _ilce.Text, _mahalle.Text);
+        if (f.ShowDialog(this) != DialogResult.OK) return;
+        _enlem = f.Enlem;
+        _boylam = f.Boylam;
+        KonumuGoster();
+    }
+
+    private void KonumuGoster() =>
+        _konum.Text = _enlem is { } en && _boylam is { } bo ? HaritaYardimcisi.Metin(en, bo) : "Seçilmedi";
 
     private void FotograflariAc()
     {
@@ -131,6 +153,9 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         _binaYasi.Text = Model.BinaYasi?.ToString() ?? "";
         _kat.Text = Model.Kat?.ToString() ?? "";
         _sahip.EditValue = Model.EvSahibiId ?? 0;
+        _enlem = Model.Enlem;
+        _boylam = Model.Boylam;
+        KonumuGoster();
     }
 
     protected override void ModeleAktar()
@@ -150,6 +175,8 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         Model.Kat = TamsayiOku(_kat, "Kat");
         var sahipId = _sahip.EditValue is int id ? id : 0;
         Model.EvSahibiId = sahipId > 0 ? sahipId : null;
+        Model.Enlem = _enlem;
+        Model.Boylam = _boylam;
     }
 
     protected override async Task KaydetAsync(IlanDuzenlemeModeli model, ServisKapsami kapsam, CancellationToken ct)

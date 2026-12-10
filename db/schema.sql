@@ -40,7 +40,9 @@ CREATE TABLE ilanlar (
     olusturma_tarihi    timestamptz NOT NULL DEFAULT now(),
     guncelleme_tarihi   timestamptz NOT NULL DEFAULT now(),
     herkese_acik_kod    varchar(16) NOT NULL UNIQUE,
-    goruntulenme_sayisi integer NOT NULL DEFAULT 0
+    goruntulenme_sayisi integer NOT NULL DEFAULT 0,
+    enlem               double precision CHECK (enlem BETWEEN -90 AND 90),     -- harita konumu (boşsa konum seçilmemiş)
+    boylam              double precision CHECK (boylam BETWEEN -180 AND 180)
 );
 CREATE INDEX ix_ilanlar_arama ON ilanlar (durum, tur, il, ilce, fiyat);
 

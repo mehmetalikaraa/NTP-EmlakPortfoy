@@ -147,6 +147,8 @@ public static class IlanEndpoints
         i.Il = d.Il.Trim(); i.Ilce = d.Ilce.Trim(); i.Mahalle = d.Mahalle?.Trim();
         i.OdaSayisi = d.OdaSayisi; i.Oda = IlanKodUretici.OdaToplam(d.OdaSayisi);
         i.M2 = d.M2; i.BinaYasi = d.BinaYasi; i.Kat = d.Kat; i.EvSahibiId = d.EvSahibiId;
+        // Konum ya tam (enlem+boylam) ya da hiç saklanır.
+        (i.Enlem, i.Boylam) = d.Enlem is { } en && d.Boylam is { } boy ? (en, boy) : ((double?)null, (double?)null);
     }
 
     private static void DosyaSil(DosyaDepolama depo, string goreli)

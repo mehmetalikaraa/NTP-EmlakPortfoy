@@ -20,7 +20,11 @@ public static class VeritabaniHazirlayici
             await using (var kontrol = baglanti.CreateCommand())
             {
                 kontrol.CommandText = "SELECT to_regclass('public.kullanicilar') IS NOT NULL";
-                if ((bool)(await kontrol.ExecuteScalarAsync())!) return;
+                if ((bool)(await kontrol.ExecuteScalarAsync())!)
+                {
+                    await KonumKolonlariniEkleAsync(baglanti, log);
+                    return;
+                }
             }
             using var akis = Assembly.GetExecutingAssembly().GetManifestResourceStream("schema.sql")
                 ?? throw new InvalidOperationException("schema.sql gömülü kaynağı bulunamadı.");
@@ -31,6 +35,44 @@ public static class VeritabaniHazirlayici
             log.LogInformation("Veritabanı şeması uygulandı.");
         }
         finally { await baglanti.CloseAsync(); }
+    }
+
+    /// <summary>
+    /// Şema güncellemesi: harita özelliğinden önce kurulmuş veritabanlarına ilanlar.enlem/boylam kolonlarını ekler
+    /// (boş bırakılabilir, eski kayıtlar bozulmaz) ve mevcut ilanlara il/ilçe/mahalleden yaklaşık başlangıç konumu verir.
+    /// Kolonlar zaten varsa hiçbir şey yapmaz.
+    /// </summary>
+    private static async Task KonumKolonlariniEkleAsync(System.Data.Common.DbConnection baglanti, ILogger log)
+    {
+        await using (var sorgu = baglanti.CreateCommand())
+        {
+            sorgu.CommandText = "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ilanlar' AND column_name = 'enlem')";
+            if ((bool)(await sorgu.ExecuteScalarAsync())!) return;
+        }
+        await using (var ekle = baglanti.CreateCommand())
+        {
+            ekle.CommandText = "ALTER TABLE ilanlar ADD COLUMN IF NOT EXISTS enlem double precision CHECK (enlem BETWEEN -90 AND 90), "
+                             + "ADD COLUMN IF NOT EXISTS boylam double precision CHECK (boylam BETWEEN -180 AND 180)";
+            await ekle.ExecuteNonQueryAsync();
+        }
+
+        var ilanlar = new List<(int Id, string Il, string Ilce, string? Mahalle)>();
+        await using (var oku = baglanti.CreateCommand())
+        {
+            oku.CommandText = "SELECT id, il, ilce, mahalle FROM ilanlar WHERE enlem IS NULL";
+            await using var r = await oku.ExecuteReaderAsync();
+            while (await r.ReadAsync())
+                ilanlar.Add((r.GetInt32(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3)));
+        }
+        foreach (var i in ilanlar)
+        {
+            if (KonumRehberi.Tahmin(i.Il, i.Ilce, i.Mahalle, i.Id) is not { } k) continue;
+            await using var guncelle = baglanti.CreateCommand();
+            guncelle.CommandText = $"UPDATE ilanlar SET enlem = {k.Enlem.ToString(System.Globalization.CultureInfo.InvariantCulture)}, "
+                                 + $"boylam = {k.Boylam.ToString(System.Globalization.CultureInfo.InvariantCulture)} WHERE id = {i.Id} AND enlem IS NULL";
+            await guncelle.ExecuteNonQueryAsync();
+        }
+        log.LogInformation("İlanlara harita konumu kolonları eklendi; {Sayi} ilana yaklaşık konum verildi.", ilanlar.Count);
     }
 
     public static async Task TohumlaAsync(EmlakDbContext db, string? adminSifre, bool ornekVeri, ILogger log)
@@ -61,13 +103,15 @@ public static class VeritabaniHazirlayici
             };
             db.EvSahipleri.AddRange(sahipler);
 
+            var sira = 0;
             Ilan I(string baslik, IlanTuru tur, IlanTipi tip, decimal fiyat, string il, string ilce, string mah, string? oda, int m2, int yas, int? kat, IlanDurumu durum = IlanDurumu.Aktif, int sahip = 0) =>
                 new()
                 {
                     Baslik = baslik, Tur = tur, Tip = tip, Fiyat = fiyat, Il = il, Ilce = ilce, Mahalle = mah, OdaSayisi = oda,
                     Oda = IlanKodUretici.OdaToplam(oda), M2 = m2, BinaYasi = yas, Kat = kat, Durum = durum,
                     Aciklama = $"{baslik}. Merkezi konumda, bakımlı ve yatırıma uygun. Detaylar için randevu alabilirsiniz.",
-                    EvSahibi = sahipler[sahip % 3], HerkeseAcikKod = IlanKodUretici.Uret()
+                    EvSahibi = sahipler[sahip % 3], HerkeseAcikKod = IlanKodUretici.Uret(),
+                    Enlem = KonumRehberi.Tahmin(il, ilce, mah, ++sira)?.Enlem, Boylam = KonumRehberi.Tahmin(il, ilce, mah, sira)?.Boylam
                 };
             db.Ilanlar.AddRange(
                 I("Kadıköy'de Deniz Manzaralı 3+1 Daire", IlanTuru.Satilik, IlanTipi.Daire, 6_500_000, "İstanbul", "Kadıköy", "Caddebostan", "3+1", 145, 8, 5),
