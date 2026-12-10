@@ -107,6 +107,9 @@ public record SlotDto(DateTime Baslangic, string Etiket);
 public record RandevuTalepDto
 {
     [Required(ErrorMessage = "Ad gerekli."), StringLength(150)] public string Ad { get; init; } = "";
-    [Required(ErrorMessage = "Telefon gerekli."), StringLength(30), RegularExpression(@"^[0-9+()\-\s]{7,20}$", ErrorMessage = "Telefon geçersiz.")] public string Telefon { get; init; } = "";
+    [Required(ErrorMessage = "Telefon gerekli."), StringLength(30), RegularExpression(@"^(?=(?:\D*\d){10,15}\D*$)[0-9+()\-\s]{10,25}$", ErrorMessage = "Telefon geçersiz (örn. 0532 000 00 00).")] public string Telefon { get; init; } = "";
     public DateTime Baslangic { get; init; }
+    [StringLength(500, ErrorMessage = "Not en fazla 500 karakter olabilir.")] public string? Not { get; init; }
+    /// <summary>Anti-spam tuzak alanı (bal küpü): insanlar görmez, botlar doldurur.</summary>
+    public string? Web { get; init; }
 }

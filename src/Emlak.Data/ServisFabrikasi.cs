@@ -109,6 +109,7 @@ public static class EmlakServisKayitlari
         s.AddScoped<IRandevuServisi, RandevuServisi>();
         s.AddScoped<IPanelServisi, PanelServisi>();
         s.AddScoped<IPortfoyServisi, PortfoyServisi>();
+        s.AddScoped<IVitrinServisi, VitrinServisi>();
         return s;
     }
 }
