@@ -1,0 +1,132 @@
+using Emlak.Data.Hatalar;
+using Emlak.Data.Models;
+using Emlak.Data.Repositories;
+using Emlak.Shared;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Emlak.Data.Services;
+
+public class RandevuServisi : IRandevuServisi
+{
+    private readonly IRandevuRepository _randevular;
+    private readonly IIlanRepository _ilanlar;
+    private readonly IMusteriRepository _musteriler;
+    private readonly EmlakDbContext _db;
+    private readonly TimeProvider _zaman;
+
+    public RandevuServisi(IRandevuRepository randevular, IIlanRepository ilanlar, IMusteriRepository musteriler, EmlakDbContext db, TimeProvider zaman)
+    { _randevular = randevular; _ilanlar = ilanlar; _musteriler = musteriler; _db = db; _zaman = zaman; }
+
+    public Task<List<Randevu>> ListeleAsync(RandevuDurumu? durum = null, DateOnly? tarih = null, CancellationToken ct = default)
+    {
+        DateTime? bas = null, bit = null;
+        if (tarih is { } t) { bas = Zaman.UtcYap(t, TimeOnly.MinValue); bit = bas.Value.AddDays(1); }
+        return _randevular.FiltreliListeleAsync(durum, bas, bit, ct);
+    }
+
+    public async Task<Randevu> TalepOlusturAsync(string ilanKodu, string ad, string telefon, DateTime baslangic, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(ad)) throw new DogrulamaHatasi("Ad gerekli.");
+        if (string.IsNullOrWhiteSpace(telefon)) throw new DogrulamaHatasi("Telefon gerekli.");
+        var ilan = await _ilanlar.KodlaGetirAsync(ilanKodu, ct);
+        if (ilan is null || ilan.Durum == IlanDurumu.Pasif) throw new KayitBulunamadiHatasi("İlan");
+        if (ilan.Durum != IlanDurumu.Aktif) throw new GecersizIslemHatasi("Bu ilan için artık randevu alınamıyor.");
+
+        var simdi = _zaman.GetUtcNow().UtcDateTime;
+        var bas = Zaman.UtcDuzelt(baslangic);
+        var yerelTarih = Zaman.YerelTarih(bas);
+        var saatler = await _db.MusaitSaatler.AsNoTracking().ToListAsync(ct);
+        var gecerli = SlotServisi.BosSlotlar(yerelTarih, saatler, Array.Empty<(DateTime, DateTime)>(), simdi);
+        if (!gecerli.Contains(bas) || yerelTarih > Zaman.YerelTarih(simdi).AddDays(SlotServisi.MaksimumGunIleri))
+            throw new DogrulamaHatasi("Seçilen saat geçerli bir randevu saati değil.");
+
+        var r = new Randevu
+        {
+            IlanId = ilan.Id, TalepEdenAd = ad.Trim(), TalepEdenTelefon = telefon.Trim(),
+            Baslangic = bas, Bitis = bas + SlotServisi.SlotSuresi, Durum = RandevuDurumu.Bekliyor
+        };
+        await KaydetAsync(r, "Seçtiğiniz saat az önce başka biri tarafından alındı. Lütfen başka bir saat seçin.", ct);
+        return r;
+    }
+
+    public async Task<Randevu> ElleEkleAsync(RandevuEkleDto dto, CancellationToken ct = default)
+    {
+        Dogrulayici.Dogrula(dto);
+        if (!await _ilanlar.VarMiAsync(i => i.Id == dto.IlanId, ct)) throw new DogrulamaHatasi("İlan bulunamadı.");
+        if (dto.MusteriId is { } mid && !await _musteriler.VarMiAsync(m => m.Id == mid, ct)) throw new DogrulamaHatasi("Müşteri bulunamadı.");
+        var bas = Zaman.UtcDuzelt(dto.Baslangic);
+        var bit = Zaman.UtcDuzelt(dto.Bitis ?? bas + SlotServisi.SlotSuresi);
+        if (bit <= bas) throw new DogrulamaHatasi("Bitiş, başlangıçtan sonra olmalı.");
+        const string cakisma = "Bu saat aralığında başka bir randevu var.";
+        if (await _randevular.CakisanVarMiAsync(bas, bit, null, ct)) throw new CakismaHatasi(cakisma);
+
+        var r = new Randevu
+        {
+            IlanId = dto.IlanId, MusteriId = dto.MusteriId, TalepEdenAd = dto.TalepEdenAd.Trim(), TalepEdenTelefon = dto.TalepEdenTelefon.Trim(),
+            Baslangic = bas, Bitis = bit, Durum = RandevuDurumu.Onaylandi, Not = dto.Not
+        };
+        await KaydetAsync(r, cakisma, ct);
+        return r;
+    }
+
+    public Task<Randevu> OnaylaAsync(int id, CancellationToken ct = default) => DurumDegistirAsync(id, RandevuDurumu.Onaylandi, ct, RandevuDurumu.Bekliyor);
+    public Task<Randevu> ReddetAsync(int id, CancellationToken ct = default) => DurumDegistirAsync(id, RandevuDurumu.Reddedildi, ct, RandevuDurumu.Bekliyor);
+    public Task<Randevu> IptalAsync(int id, CancellationToken ct = default) => DurumDegistirAsync(id, RandevuDurumu.Iptal, ct, RandevuDurumu.Bekliyor, RandevuDurumu.Onaylandi);
+
+    private async Task<Randevu> DurumDegistirAsync(int id, RandevuDurumu yeni, CancellationToken ct, params RandevuDurumu[] izinliOnceki)
+    {
+        var r = await _randevular.DetayliGetirAsync(id, ct) ?? throw new KayitBulunamadiHatasi("Randevu", id);
+        if (!izinliOnceki.Contains(r.Durum)) throw new GecersizIslemHatasi("Randevunun mevcut durumu bu işleme izin vermiyor.");
+        r.Durum = yeni;
+        await _randevular.GuncelleAsync(r, ct);
+        return r;
+    }
+
+    public async Task<List<DateTime>> BosSlotlarAsync(DateOnly tarih, CancellationToken ct = default)
+    {
+        var saatler = await _db.MusaitSaatler.AsNoTracking().ToListAsync(ct);
+        var bas = Zaman.UtcYap(tarih, TimeOnly.MinValue);
+        var mesgul = await _randevular.MesgulAraliklarAsync(bas, bas.AddDays(1), ct);
+        return SlotServisi.BosSlotlar(tarih, saatler, mesgul, _zaman.GetUtcNow().UtcDateTime);
+    }
+
+    public Task<List<MusaitSaat>> MusaitSaatleriGetirAsync(CancellationToken ct = default) =>
+        _db.MusaitSaatler.AsNoTracking().OrderBy(s => s.GunHaftasi).ThenBy(s => s.Baslangic).ToListAsync(ct);
+
+    public async Task MusaitSaatleriKaydetAsync(IEnumerable<MusaitSaatDto> saatler, CancellationToken ct = default)
+    {
+        var liste = saatler.ToList();
+        if (liste.Any(s => s.GunHaftasi is < 0 or > 6 || s.Bitis <= s.Baslangic))
+            throw new DogrulamaHatasi("Gün 0-6 arasında olmalı ve bitiş saati başlangıçtan sonra olmalı.");
+        foreach (var gun in liste.GroupBy(s => s.GunHaftasi))
+        {
+            var sirali = gun.OrderBy(s => s.Baslangic).ToList();
+            for (int i = 1; i < sirali.Count; i++)
+                if (sirali[i].Baslangic < sirali[i - 1].Bitis) throw new DogrulamaHatasi("Aynı gün içindeki çalışma aralıkları çakışamaz.");
+        }
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        _db.MusaitSaatler.RemoveRange(_db.MusaitSaatler);
+        _db.MusaitSaatler.AddRange(liste.Select(s => new MusaitSaat { GunHaftasi = s.GunHaftasi, Baslangic = s.Baslangic, Bitis = s.Bitis }));
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    /// <summary>Kaydeder; veritabanındaki exclusion constraint (23P01) ihlalini CakismaHatasi'na çevirir (yarış durumuna karşı son savunma).</summary>
+    private async Task KaydetAsync(Randevu r, string cakismaMesaji, CancellationToken ct)
+    {
+        try { await _randevular.EkleAsync(r, ct); }
+        catch (DbUpdateException e) when (CakismaMi(e))
+        {
+            _db.Entry(r).State = EntityState.Detached;
+            throw new CakismaHatasi(cakismaMesaji, e);
+        }
+    }
+
+    public static bool CakismaMi(Exception e)
+    {
+        for (var x = e; x is not null; x = x.InnerException!)
+            if (x is PostgresException { SqlState: "23P01" }) return true;
+        return false;
+    }
+}

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace Emlak.Api.Services;
+namespace Emlak.Data.Services;
 
 public static class IlanKodUretici
 {

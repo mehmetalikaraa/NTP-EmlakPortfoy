@@ -1,7 +1,4 @@
 using System.Globalization;
-using Emlak.Api.Data;
-using Emlak.Api.Models;
-using Emlak.Api.Services;
 using Emlak.Shared;
 using Microsoft.EntityFrameworkCore;
 

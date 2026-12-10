@@ -1,27 +1,30 @@
 using Emlak.Shared;
 
-namespace Emlak.Api.Models;
+namespace Emlak.Data.Models;
 
-public class Kullanici
+/// <summary>Tüm varlıkların ortak atası: birincil anahtar (Id) burada tutulur (kalıtım).</summary>
+public abstract class BaseEntity
 {
     public int Id { get; set; }
+}
+
+public class Kullanici : BaseEntity
+{
     public string KullaniciAdi { get; set; } = "";
     public string SifreHash { get; set; } = "";
     public string AdSoyad { get; set; } = "";
 }
 
-public class EvSahibi
+public class EvSahibi : BaseEntity
 {
-    public int Id { get; set; }
     public string AdSoyad { get; set; } = "";
     public string? Telefon { get; set; }
     public string? Email { get; set; }
     public string? Not { get; set; }
 }
 
-public class Ilan
+public class Ilan : BaseEntity
 {
-    public int Id { get; set; }
     public string Baslik { get; set; } = "";
     public string? Aciklama { get; set; }
     public IlanTuru Tur { get; set; }
@@ -45,18 +48,16 @@ public class Ilan
     public List<IlanFotografi> Fotograflar { get; set; } = new();
 }
 
-public class IlanFotografi
+public class IlanFotografi : BaseEntity
 {
-    public int Id { get; set; }
     public int IlanId { get; set; }
     public Ilan? Ilan { get; set; }
     public string DosyaYolu { get; set; } = "";
     public int Sira { get; set; }
 }
 
-public class Musteri
+public class Musteri : BaseEntity
 {
-    public int Id { get; set; }
     public string AdSoyad { get; set; } = "";
     public string? Telefon { get; set; }
     public string? Email { get; set; }
@@ -73,25 +74,22 @@ public class Musteri
     public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
 }
 
-public class Favori
+public class Favori : BaseEntity
 {
-    public int Id { get; set; }
     public int IlanId { get; set; }
     public string ZiyaretciKodu { get; set; } = "";
     public DateTime Tarih { get; set; } = DateTime.UtcNow;
 }
 
-public class Goruntulenme
+public class Goruntulenme : BaseEntity
 {
-    public int Id { get; set; }
     public int IlanId { get; set; }
     public string ZiyaretciKodu { get; set; } = "";
     public DateTime Tarih { get; set; } = DateTime.UtcNow;
 }
 
-public class Randevu
+public class Randevu : BaseEntity
 {
-    public int Id { get; set; }
     public int IlanId { get; set; }
     public Ilan? Ilan { get; set; }
     public int? MusteriId { get; set; }
@@ -104,9 +102,8 @@ public class Randevu
     public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
 }
 
-public class Portfoy
+public class Portfoy : BaseEntity
 {
-    public int Id { get; set; }
     public int? MusteriId { get; set; }
     public Musteri? Musteri { get; set; }
     public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
@@ -120,9 +117,8 @@ public class PortfoyIlani
     public int IlanId { get; set; }
 }
 
-public class MusaitSaat
+public class MusaitSaat : BaseEntity
 {
-    public int Id { get; set; }
     public int GunHaftasi { get; set; }
     public TimeOnly Baslangic { get; set; }
     public TimeOnly Bitis { get; set; }

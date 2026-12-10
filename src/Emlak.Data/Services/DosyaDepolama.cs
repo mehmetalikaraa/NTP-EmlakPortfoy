@@ -1,4 +1,4 @@
-namespace Emlak.Api.Services;
+namespace Emlak.Data.Services;
 
 public class DepolamaAyarlari { public string Yol { get; set; } = ""; }
 

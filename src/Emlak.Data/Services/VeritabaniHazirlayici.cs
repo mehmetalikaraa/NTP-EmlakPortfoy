@@ -1,11 +1,12 @@
 using System.Reflection;
-using Emlak.Api.Data;
-using Emlak.Api.Models;
+using Emlak.Data;
+using Emlak.Data.Models;
 using Emlak.Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
-namespace Emlak.Api.Services;
+namespace Emlak.Data.Services;
 
 public static class VeritabaniHazirlayici
 {

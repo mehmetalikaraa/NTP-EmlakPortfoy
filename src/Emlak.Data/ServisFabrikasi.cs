@@ -1,0 +1,114 @@
+using Emlak.Data.Repositories;
+using Emlak.Data.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Emlak.Data;
+
+/// <summary>DbContext seçeneklerinin tek kaynağı (Npgsql + snake_case); API ve masaüstü aynısını kullanır.</summary>
+public static class EmlakDbAyarlari
+{
+    public static DbContextOptionsBuilder<EmlakDbContext> Olustur(string baglanti) =>
+        (DbContextOptionsBuilder<EmlakDbContext>)Yapilandir(new DbContextOptionsBuilder<EmlakDbContext>(), baglanti);
+
+    public static DbContextOptionsBuilder Yapilandir(DbContextOptionsBuilder b, string baglanti) =>
+        b.UseNpgsql(baglanti).UseSnakeCaseNamingConvention();
+}
+
+/// <summary>Bağlantı dizesinden her çağrıda yeni EmlakDbContext üreten IDbContextFactory.</summary>
+public sealed class EmlakDbContextFactory : IDbContextFactory<EmlakDbContext>
+{
+    private readonly DbContextOptions<EmlakDbContext> _opsiyon;
+
+    public EmlakDbContextFactory(string baglanti)
+    {
+        if (string.IsNullOrWhiteSpace(baglanti)) throw new ArgumentException("Bağlantı dizesi boş olamaz.", nameof(baglanti));
+        _opsiyon = EmlakDbAyarlari.Olustur(baglanti).Options;
+    }
+
+    public EmlakDbContext CreateDbContext() => new(_opsiyon);
+}
+
+/// <summary>Bir iş birimi: tek DbContext'i paylaşan servis seti. Kullanım bitince Dispose edilir.</summary>
+public sealed class ServisKapsami : IDisposable
+{
+    public EmlakDbContext Db { get; }
+    public IIlanServisi Ilanlar { get; }
+    public IMusteriServisi Musteriler { get; }
+    public IEvSahibiServisi EvSahipleri { get; }
+    public IRandevuServisi Randevular { get; }
+    public IPanelServisi Panel { get; }
+    public IPortfoyServisi Portfoy { get; }
+
+    internal ServisKapsami(EmlakDbContext db, IIlanServisi i, IMusteriServisi m, IEvSahibiServisi e, IRandevuServisi r, IPanelServisi p, IPortfoyServisi pf)
+    { Db = db; Ilanlar = i; Musteriler = m; EvSahipleri = e; Randevular = r; Panel = p; Portfoy = pf; }
+
+    public void Dispose() => Db.Dispose();
+}
+
+/// <summary>
+/// Basit composition kökü: bağlantı dizesinden servis grafiğini kurar (DI konteyneri gerektirmez; WinForms için).
+/// Her Olustur() çağrısı yeni bir DbContext + o context'e bağlı repository/servisler verir.
+/// </summary>
+public sealed class ServisFabrikasi
+{
+    private readonly EslestirmeServisi _eslestirme = new();
+    private readonly PortfoyPdfServisi _pdf;
+    private readonly TimeProvider _zaman;
+
+    public IDbContextFactory<EmlakDbContext> ContextFactory { get; }
+
+    /// <param name="depolamaYolu">Fotoğrafların bulunduğu kök klasör (PDF için). Boşsa kullanıcı veri klasörü.</param>
+    public ServisFabrikasi(string baglanti, string? depolamaYolu = null, TimeProvider? zaman = null)
+    {
+        ContextFactory = new EmlakDbContextFactory(baglanti);
+        _zaman = zaman ?? TimeProvider.System;
+        var yol = string.IsNullOrWhiteSpace(depolamaYolu)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Emlak", "yuklemeler")
+            : depolamaYolu;
+        _pdf = new PortfoyPdfServisi(new DosyaDepolama(new DepolamaAyarlari { Yol = yol }));
+    }
+
+    public ServisKapsami Olustur()
+    {
+        var db = ContextFactory.CreateDbContext();
+        IIlanRepository ilan = new IlanRepository(db);
+        IMusteriRepository musteri = new MusteriRepository(db);
+        IEvSahibiRepository sahip = new EvSahibiRepository(db);
+        IRandevuRepository randevu = new RandevuRepository(db);
+        IPortfoyRepository portfoy = new PortfoyRepository(db);
+        return new ServisKapsami(db,
+            new IlanServisi(ilan, sahip),
+            new MusteriServisi(musteri),
+            new EvSahibiServisi(sahip),
+            new RandevuServisi(randevu, ilan, musteri, db, _zaman),
+            new PanelServisi(db, randevu, _zaman),
+            new PortfoyServisi(musteri, ilan, portfoy, _eslestirme, _pdf, _zaman));
+    }
+}
+
+public static class EmlakServisKayitlari
+{
+    /// <summary>
+    /// Repository ve servisleri (scoped) kaydeder. Önceden EmlakDbContext (veya AddDbContextFactory), TimeProvider,
+    /// EslestirmeServisi, DosyaDepolama ve PortfoyPdfServisi kayıtlı olmalı; eksik olanlar için varsayılan eklenir.
+    /// </summary>
+    public static IServiceCollection AddEmlakServisleri(this IServiceCollection s)
+    {
+        s.TryAddSingleton(TimeProvider.System);
+        s.TryAddSingleton<EslestirmeServisi>();
+        s.AddScoped<IIlanRepository, IlanRepository>();
+        s.AddScoped<IMusteriRepository, MusteriRepository>();
+        s.AddScoped<IEvSahibiRepository, EvSahibiRepository>();
+        s.AddScoped<IRandevuRepository, RandevuRepository>();
+        s.AddScoped<IPortfoyRepository, PortfoyRepository>();
+        s.AddScoped<IIlanServisi, IlanServisi>();
+        s.AddScoped<IMusteriServisi, MusteriServisi>();
+        s.AddScoped<IEvSahibiServisi, EvSahibiServisi>();
+        s.AddScoped<IRandevuServisi, RandevuServisi>();
+        s.AddScoped<IPanelServisi, PanelServisi>();
+        s.AddScoped<IPortfoyServisi, PortfoyServisi>();
+        return s;
+    }
+}

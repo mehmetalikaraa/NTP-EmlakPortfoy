@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
-using Emlak.Api.Data;
+using Emlak.Data;
 using Emlak.Api.Endpoints;
-using Emlak.Api.Models;
+using Emlak.Data.Models;
 using Emlak.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

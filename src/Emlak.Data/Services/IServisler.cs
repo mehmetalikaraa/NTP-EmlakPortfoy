@@ -1,0 +1,67 @@
+using Emlak.Data.Models;
+using Emlak.Data.Repositories;
+using Emlak.Shared;
+
+namespace Emlak.Data.Services;
+
+public record EslesenIlan(Ilan Ilan, int Uyum);
+public record EslesenMusteri(Musteri Musteri, int Uyum);
+public record PortfoyUretimSonucu(Portfoy Kayit, byte[] Pdf);
+
+/// <summary>İlan iş mantığı. Hatalar Emlak.Data.Hatalar altındaki özel istisnalarla bildirilir.</summary>
+public interface IIlanServisi
+{
+    Task<SayfaliSonuc<Ilan>> ListeleAsync(IlanFiltre filtre, int sayfa = 1, int sayfaBoyutu = 20, CancellationToken ct = default);
+    Task<Ilan> GetirAsync(int id, CancellationToken ct = default);
+    Task<Ilan> OlusturAsync(IlanKaydetDto dto, CancellationToken ct = default);
+    Task<Ilan> GuncelleAsync(int id, IlanKaydetDto dto, CancellationToken ct = default);
+    Task<Ilan> DurumDegistirAsync(int id, IlanDurumu durum, CancellationToken ct = default);
+    /// <summary>İlanı siler; diskten silinmesi gereken fotoğraf yollarını döndürür.</summary>
+    Task<IReadOnlyList<string>> SilAsync(int id, CancellationToken ct = default);
+}
+
+public interface IMusteriServisi
+{
+    Task<List<Musteri>> ListeleAsync(string? arama = null, CancellationToken ct = default);
+    Task<Musteri> GetirAsync(int id, CancellationToken ct = default);
+    Task<Musteri> OlusturAsync(MusteriDto dto, CancellationToken ct = default);
+    Task<Musteri> GuncelleAsync(int id, MusteriDto dto, CancellationToken ct = default);
+    Task SilAsync(int id, CancellationToken ct = default);
+}
+
+public interface IEvSahibiServisi
+{
+    Task<List<EvSahibi>> ListeleAsync(CancellationToken ct = default);
+    Task<EvSahibi> GetirAsync(int id, CancellationToken ct = default);
+    Task<EvSahibi> OlusturAsync(EvSahibiDto dto, CancellationToken ct = default);
+    Task<EvSahibi> GuncelleAsync(int id, EvSahibiDto dto, CancellationToken ct = default);
+    Task SilAsync(int id, CancellationToken ct = default);
+}
+
+public interface IRandevuServisi
+{
+    Task<List<Randevu>> ListeleAsync(RandevuDurumu? durum = null, DateOnly? tarih = null, CancellationToken ct = default);
+    /// <summary>Herkese açık sayfadan gelen talep: geçerli slot olmalı, durum Bekliyor olur.</summary>
+    Task<Randevu> TalepOlusturAsync(string ilanKodu, string ad, string telefon, DateTime baslangic, CancellationToken ct = default);
+    /// <summary>Emlakçının elle eklediği randevu: doğrudan Onaylandi olur. Çakışma -> CakismaHatasi.</summary>
+    Task<Randevu> ElleEkleAsync(RandevuEkleDto dto, CancellationToken ct = default);
+    Task<Randevu> OnaylaAsync(int id, CancellationToken ct = default);
+    Task<Randevu> ReddetAsync(int id, CancellationToken ct = default);
+    Task<Randevu> IptalAsync(int id, CancellationToken ct = default);
+    Task<List<DateTime>> BosSlotlarAsync(DateOnly tarih, CancellationToken ct = default);
+    Task<List<MusaitSaat>> MusaitSaatleriGetirAsync(CancellationToken ct = default);
+    Task MusaitSaatleriKaydetAsync(IEnumerable<MusaitSaatDto> saatler, CancellationToken ct = default);
+}
+
+public interface IPanelServisi
+{
+    Task<PanelDto> GetirAsync(CancellationToken ct = default);
+}
+
+public interface IPortfoyServisi
+{
+    Task<List<EslesenIlan>> EslesenIlanlarAsync(int musteriId, int? minUyum = null, CancellationToken ct = default);
+    Task<List<EslesenMusteri>> EslesenMusterilerAsync(int ilanId, int? minUyum = null, CancellationToken ct = default);
+    Task<PortfoyUretimSonucu> PdfOlusturAsync(PortfoyOlusturDto dto, string emlakciAdi, string genelUrl, CancellationToken ct = default);
+    Task<List<Portfoy>> GecmisAsync(CancellationToken ct = default);
+}

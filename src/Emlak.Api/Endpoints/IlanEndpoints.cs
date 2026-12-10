@@ -1,6 +1,3 @@
-using Emlak.Api.Data;
-using Emlak.Api.Models;
-using Emlak.Api.Services;
 using Emlak.Shared;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -114,7 +111,7 @@ public static class IlanEndpoints
             var foto = new IlanFotografi { IlanId = id, DosyaYolu = goreli, Sira = ilan.Fotograflar.Count == 0 ? 0 : ilan.Fotograflar.Max(f => f.Sira) + 1 };
             db.IlanFotograflari.Add(foto);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/ilanlar/{id}", new FotografDto(foto.Id, Yardimcilar.FotoUrl(foto.DosyaYolu), foto.Sira));
+            return Results.Created($"/api/ilanlar/{id}", new FotografDto(foto.Id, DtoEslemeleri.FotoUrl(foto.DosyaYolu), foto.Sira));
         }).DisableAntiforgery();
 
         g.MapDelete("/{id:int}/fotograf/{fotoId:int}", async (int id, int fotoId, EmlakDbContext db, DosyaDepolama depo) =>

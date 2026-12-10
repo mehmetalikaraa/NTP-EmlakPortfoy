@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Emlak.Shared\Emlak.Shared.csproj" />
+    <ProjectReference Include="..\Emlak.Data\Emlak.Data.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -9,8 +10,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.*" />
     <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="8.*" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.*" />
-    <PackageReference Include="QRCoder" Version="1.9.0" />
-    <PackageReference Include="QuestPDF" Version="2026.9.2" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -20,7 +19,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\..\db\schema.sql" LogicalName="schema.sql" />
   </ItemGroup>
 
 </Project>

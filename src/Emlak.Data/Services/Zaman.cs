@@ -1,4 +1,4 @@
-namespace Emlak.Api.Services;
+namespace Emlak.Data.Services;
 
 /// <summary>Türkiye saati (UTC+3, yaz saati uygulaması yok). tzdata'ya bağımlı olmamak için sabit ofset.</summary>
 public static class Zaman

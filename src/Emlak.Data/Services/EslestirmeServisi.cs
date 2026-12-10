@@ -1,8 +1,8 @@
 using System.Text;
-using Emlak.Api.Models;
+using Emlak.Data.Models;
 using Emlak.Shared;
 
-namespace Emlak.Api.Services;
+namespace Emlak.Data.Services;
 
 /// <summary>
 /// Müşteri kriterleri ile ilan arasındaki uyum puanı (0-100). Saf sınıf: veritabanına dokunmaz.

@@ -1,6 +1,6 @@
-using Emlak.Api.Models;
+using Emlak.Data.Models;
 
-namespace Emlak.Api.Services;
+namespace Emlak.Data.Services;
 
 /// <summary>Çalışma saatlerinden 30 dk'lık slot türetir (saf mantık, veritabanı yok).</summary>
 public static class SlotServisi

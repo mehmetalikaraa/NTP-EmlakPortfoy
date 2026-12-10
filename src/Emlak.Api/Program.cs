@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
-using Emlak.Api.Data;
 using Emlak.Api.Endpoints;
 using Emlak.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -19,7 +18,8 @@ var jwt = cfg.GetSection("Jwt").Get<JwtAyarlari>() ?? new JwtAyarlari();
 if (string.IsNullOrEmpty(jwt.Key) || jwt.Key.Length < 32)
     throw new InvalidOperationException("Jwt:Key en az 32 karakter olmalı (ortam değişkeni Jwt__Key).");
 
-builder.Services.AddDbContext<EmlakDbContext>(o => o.UseNpgsql(baglanti).UseSnakeCaseNamingConvention());
+builder.Services.AddDbContext<EmlakDbContext>(o => EmlakDbAyarlari.Yapilandir(o, baglanti));
+builder.Services.AddEmlakServisleri();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<JwtServisi>();

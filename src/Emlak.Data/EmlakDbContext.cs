@@ -1,9 +1,9 @@
-using Emlak.Api.Models;
+using Emlak.Data.Models;
 using Emlak.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace Emlak.Api.Data;
+namespace Emlak.Data;
 
 /// <summary>Enum değerleri veritabanında küçük harfli metin olarak saklanır ('satilik').</summary>
 public class KucukHarfEnumConverter<T> : ValueConverter<T, string> where T : struct, Enum

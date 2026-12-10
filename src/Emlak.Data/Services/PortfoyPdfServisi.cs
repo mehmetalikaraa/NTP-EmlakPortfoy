@@ -1,12 +1,12 @@
 using System.Globalization;
-using Emlak.Api.Models;
+using Emlak.Data.Models;
 using Emlak.Shared;
 using QRCoder;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
-namespace Emlak.Api.Services;
+namespace Emlak.Data.Services;
 
 public class PortfoyPdfServisi
 {

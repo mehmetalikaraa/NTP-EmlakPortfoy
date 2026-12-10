@@ -1,6 +1,4 @@
-using Emlak.Api.Data;
 using Emlak.Api.Endpoints;
-using Emlak.Api.Models;
 using Emlak.Shared;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -41,9 +39,9 @@ public class IlanModel : PageModel
         }
         FavoriMi = await _db.Favoriler.AnyAsync(f => f.IlanId == ilan.Id && f.ZiyaretciKodu == z);
         FavoriSayisi = await _db.Favoriler.CountAsync(f => f.IlanId == ilan.Id);
-        var bugun = Services.Zaman.YerelTarih(simdi);
+        var bugun = Zaman.YerelTarih(simdi);
         MinTarih = bugun.ToString("yyyy-MM-dd");
-        MaksTarih = bugun.AddDays(Services.SlotServisi.MaksimumGunIleri).ToString("yyyy-MM-dd");
+        MaksTarih = bugun.AddDays(SlotServisi.MaksimumGunIleri).ToString("yyyy-MM-dd");
         return Page();
     }
 }

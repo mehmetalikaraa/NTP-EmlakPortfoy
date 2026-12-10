@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Emlak.Api.Models;
 using Emlak.Shared;
 using Npgsql;
 
@@ -7,31 +6,6 @@ namespace Emlak.Api.Endpoints;
 
 public static class Yardimcilar
 {
-    public static IlanDto ToDto(this Ilan i) => new(
-        i.Id, i.Baslik, i.Aciklama, i.Tur, i.Tip, i.Fiyat, i.Il, i.Ilce, i.Mahalle, i.OdaSayisi, i.Oda, i.M2, i.BinaYasi, i.Kat,
-        i.Durum, i.EvSahibiId, i.OlusturmaTarihi, i.GuncellemeTarihi, i.HerkeseAcikKod, i.GoruntulenmeSayisi,
-        i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).Select(f => new FotografDto(f.Id, FotoUrl(f.DosyaYolu), f.Sira)).ToList());
-
-    public static string FotoUrl(string yol) => "/foto/" + yol.Replace('\\', '/');
-
-    public static MusteriDto ToDto(this Musteri m) => new()
-    {
-        Id = m.Id, AdSoyad = m.AdSoyad, Telefon = m.Telefon, Email = m.Email, Not = m.Not, ArananTur = m.ArananTur,
-        MinFiyat = m.MinFiyat, MaxFiyat = m.MaxFiyat, ArananIl = m.ArananIl, ArananIlce = m.ArananIlce,
-        MinOda = m.MinOda, MaxOda = m.MaxOda, MinM2 = m.MinM2, MaxM2 = m.MaxM2, OlusturmaTarihi = m.OlusturmaTarihi
-    };
-
-    public static void Uygula(this Musteri m, MusteriDto d)
-    {
-        m.AdSoyad = d.AdSoyad.Trim(); m.Telefon = d.Telefon; m.Email = d.Email; m.Not = d.Not; m.ArananTur = d.ArananTur;
-        m.MinFiyat = d.MinFiyat; m.MaxFiyat = d.MaxFiyat; m.ArananIl = d.ArananIl; m.ArananIlce = d.ArananIlce;
-        m.MinOda = d.MinOda; m.MaxOda = d.MaxOda; m.MinM2 = d.MinM2; m.MaxM2 = d.MaxM2;
-    }
-
-    public static RandevuDto ToDto(this Randevu r) => new(
-        r.Id, r.IlanId, r.Ilan?.Baslik, r.MusteriId, r.TalepEdenAd, r.TalepEdenTelefon,
-        DateTime.SpecifyKind(r.Baslangic, DateTimeKind.Utc), DateTime.SpecifyKind(r.Bitis, DateTimeKind.Utc), r.Durum, r.Not, r.OlusturmaTarihi);
-
     /// <summary>Çakışma exclusion constraint'i (SQLSTATE 23P01) ihlali mi?</summary>
     public static bool CakismaMi(Exception e)
     {

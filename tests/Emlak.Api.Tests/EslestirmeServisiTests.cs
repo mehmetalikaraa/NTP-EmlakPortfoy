@@ -1,5 +1,5 @@
-using Emlak.Api.Models;
-using Emlak.Api.Services;
+using Emlak.Data.Models;
+using Emlak.Data.Services;
 using Emlak.Shared;
 
 namespace Emlak.Api.Tests;
