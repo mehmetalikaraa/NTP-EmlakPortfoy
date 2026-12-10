@@ -34,7 +34,7 @@ public sealed class IlanListesiRaporu : XtraReport
     {
         ArgumentNullException.ThrowIfNull(satirlar);
 
-        PaperKind = System.Drawing.Printing.PaperKind.A4;
+        PaperKind = DevExpress.Drawing.Printing.DXPaperKind.A4;
         Landscape = true;
         Margins = new System.Drawing.Printing.Margins(40, 40, 40, 40);
         DataSource = satirlar.ToList();
