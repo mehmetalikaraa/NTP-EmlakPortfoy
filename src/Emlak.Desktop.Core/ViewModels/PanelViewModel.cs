@@ -35,6 +35,7 @@ public class PanelViewModel : SayfaViewModel
     public PanelViewModel(Baglam b) : base(b) { YenileCommand = new AsyncCommand(YukleAsync); }
 
     public override string Baslik => "Panel";
+    public override string Simge => "\uE80A";
     public AsyncCommand YenileCommand { get; }
 
     public int BekleyenRandevuSayisi { get => _bekleyen; private set => Ata(ref _bekleyen, value); }
@@ -51,6 +52,11 @@ public class PanelViewModel : SayfaViewModel
     public double GrafikAlanGenisligi => 14 * CubukAraligi;
     private int _toplamGoruntulenme;
     public int ToplamGoruntulenme { get => _toplamGoruntulenme; private set => Ata(ref _toplamGoruntulenme, value); }
+    private int _grafikMaks;
+    /// <summary>Grafiğin en büyük değeri (Y ekseni etiketi).</summary>
+    public int GrafikMaks { get => _grafikMaks; private set { if (Ata(ref _grafikMaks, value)) OnPropertyChanged(nameof(GrafikOrta)); } }
+    /// <summary>Y ekseni orta çizgi etiketi.</summary>
+    public string GrafikOrta => (GrafikMaks / 2.0).ToString("0.#", Etiketler.Tr);
 
     public override async Task YukleAsync()
     {
@@ -64,6 +70,7 @@ public class PanelViewModel : SayfaViewModel
         Doldur(IlanBasinaIlgi, p.IlanBasinaIlgi.OrderByDescending(i => i.Goruntulenme + i.Favori));
         Doldur(Grafik, GrafikHesapla(p.SonOnDortGun));
         ToplamGoruntulenme = p.SonOnDortGun.Sum(g => g.Sayi);
+        GrafikMaks = p.SonOnDortGun.Count == 0 ? 0 : p.SonOnDortGun.Max(g => g.Sayi);
         OnPropertyChanged(nameof(BugunBosMetni));
     }
 

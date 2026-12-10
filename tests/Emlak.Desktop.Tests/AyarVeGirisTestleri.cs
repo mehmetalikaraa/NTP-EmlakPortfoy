@@ -12,9 +12,9 @@ public class AyarVeGirisTestleri
     {
         using var o = new Ortam(false);
         var depo = new AyarDeposu(Path.Combine(o.Klasor, "alt", "ayarlar.json"));
-        depo.Kaydet(new UygulamaAyarlari { ApiAdresi = "http://10.0.0.5:5235", SonKullanici = "admin" });
+        depo.Kaydet(new UygulamaAyarlari { ApiAdresi = "http://10.0.0.5:5080", SonKullanici = "admin" });
         var a = depo.Yukle();
-        Assert.Equal("http://10.0.0.5:5235", a.ApiAdresi);
+        Assert.Equal("http://10.0.0.5:5080", a.ApiAdresi);
         Assert.Equal("admin", a.SonKullanici);
         Assert.Contains("apiAdresi", File.ReadAllText(depo.DosyaYolu), StringComparison.OrdinalIgnoreCase);
     }
@@ -31,7 +31,7 @@ public class AyarVeGirisTestleri
     }
 
     [Theory]
-    [InlineData("localhost:5235", "http://localhost:5235")]
+    [InlineData("localhost:5080", "http://localhost:5080")]
     [InlineData(" https://emlak.site/ ", "https://emlak.site")]
     [InlineData("", null)]
     [InlineData("ftp://x", null)]

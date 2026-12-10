@@ -6,69 +6,96 @@
   </Grid.Resources>
   <Grid.ColumnDefinitions>
     <ColumnDefinition Width="*"/>
-    <ColumnDefinition Width="380"/>
+    <ColumnDefinition Width="400"/>
   </Grid.ColumnDefinitions>
 
-  <Grid Grid.Column="0" Margin="24,24,12,24">
+  <Grid Grid.Column="0" Margin="28,24,14,24">
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <TextBlock Text="Randevular" Style="{DynamicResource Baslik}"/>
 
-    <Border Grid.Row="1" Style="{DynamicResource KartKenar}" Padding="12,4,12,12" Margin="0,0,0,12">
-      <StackPanel Orientation="Horizontal">
-        <StackPanel Margin="0,0,10,0" Width="140"><TextBlock Text="Durum" Style="{DynamicResource Etiket}"/>
-          <ComboBox ItemsSource="{Binding DurumFiltreleri}" SelectedItem="{Binding FiltreDurum}" DisplayMemberPath="Etiket"/></StackPanel>
-        <StackPanel Margin="0,0,10,0" Width="150"><TextBlock Text="Tarih" Style="{DynamicResource Etiket}"/>
-          <DatePicker SelectedDate="{Binding FiltreTarih}"/></StackPanel>
-        <Button Content="Filtrele" Command="{Binding FiltreleCommand}" VerticalAlignment="Bottom" Margin="0,0,8,0"/>
-        <Button Content="Temizle" Command="{Binding TemizleCommand}" Style="{DynamicResource Ikincil}" VerticalAlignment="Bottom"/>
-        <TextBlock Text="{Binding ToplamMetni}" VerticalAlignment="Bottom" Margin="8,0,0,6" Foreground="{DynamicResource Soluk}"/>
-      </StackPanel>
+    <Border Grid.Row="0" Style="{DynamicResource KartKenar}" Padding="16,4,16,16" Margin="0,0,0,16">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding ToplamMetni}" VerticalAlignment="Bottom" Margin="12,0,0,9" Foreground="{DynamicResource Soluk}" FontSize="13"/>
+        <StackPanel Orientation="Horizontal">
+          <StackPanel Margin="0,0,12,0" Width="160"><TextBlock Text="Durum" Style="{DynamicResource Etiket}"/>
+            <ComboBox ItemsSource="{Binding DurumFiltreleri}" SelectedItem="{Binding FiltreDurum}" DisplayMemberPath="Etiket"/></StackPanel>
+          <StackPanel Margin="0,0,12,0" Width="170"><TextBlock Text="Tarih" Style="{DynamicResource Etiket}"/>
+            <DatePicker SelectedDate="{Binding FiltreTarih}"/></StackPanel>
+          <Button Content="Filtrele" Command="{Binding FiltreleCommand}" VerticalAlignment="Bottom" Margin="0,0,8,0"/>
+          <Button Content="Temizle" Command="{Binding TemizleCommand}" Style="{DynamicResource Ikincil}" VerticalAlignment="Bottom"/>
+        </StackPanel>
+      </DockPanel>
     </Border>
 
-    <DataGrid Grid.Row="2" ItemsSource="{Binding Randevular}" SelectedItem="{Binding Secili, Mode=TwoWay}">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="Tarih / saat" Binding="{Binding Zaman}" Width="130"/>
-        <DataGridTextColumn Header="İlan" Binding="{Binding Ilan}" Width="*"/>
-        <DataGridTextColumn Header="Kişi" Binding="{Binding Kisi}" Width="130"/>
-        <DataGridTextColumn Header="Telefon" Binding="{Binding Telefon}" Width="110"/>
-        <DataGridTextColumn Header="Durum" Binding="{Binding Durum}" Width="85"/>
-        <DataGridTextColumn Header="Not" Binding="{Binding Not}" Width="120"/>
-      </DataGrid.Columns>
-    </DataGrid>
+    <Border Grid.Row="1" Style="{DynamicResource KartKenar}" Padding="0">
+      <Grid>
+        <DataGrid x:Name="randevuGrid" ItemsSource="{Binding Randevular}" SelectedItem="{Binding Secili, Mode=TwoWay}">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Tarih / saat" Binding="{Binding Zaman}" Width="140"/>
+            <DataGridTextColumn Header="İlan" Binding="{Binding Ilan}" Width="*"/>
+            <DataGridTextColumn Header="Kişi" Binding="{Binding Kisi}" Width="140"/>
+            <DataGridTextColumn Header="Telefon" Binding="{Binding Telefon}" Width="120"/>
+            <DataGridTemplateColumn Header="Durum" Width="110">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Border Style="{DynamicResource DurumRozeti}"><TextBlock Text="{Binding Durum}"/></Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Not" Binding="{Binding Not}" Width="140"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Margin="0,40,0,0" FontSize="13" Foreground="{DynamicResource Soluk}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   TextAlignment="Center" IsHitTestVisible="False" Text="Randevu bulunamadı.&#x0a;Filtreleri değiştirin veya sağdaki formdan randevu ekleyin.">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Visibility" Value="Collapsed"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Items.Count, ElementName=randevuGrid}" Value="0">
+                  <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </Grid>
+    </Border>
 
-    <StackPanel Grid.Row="3">
-      <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+    <StackPanel Grid.Row="2">
+      <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
         <Button Content="Onayla" Command="{Binding OnaylaCommand}"/>
         <Button Content="Reddet" Command="{Binding ReddetCommand}" Style="{DynamicResource TehlikeDugme}"/>
-        <TextBlock Text="Yalnızca 'Bekliyor' durumundaki randevular onaylanabilir/reddedilebilir." Foreground="{DynamicResource Soluk}" VerticalAlignment="Center" FontSize="12"/>
+        <TextBlock Text="Yalnızca 'Bekliyor' durumundaki randevular onaylanabilir/reddedilebilir." Foreground="{DynamicResource Soluk}" VerticalAlignment="Center" FontSize="12" Margin="6,0,0,0"/>
       </StackPanel>
-      <ProgressBar IsIndeterminate="True" Height="3" Margin="0,8,0,0" Visibility="{Binding Mesgul, Converter={StaticResource BoolGorunur}}"/>
+      <ProgressBar IsIndeterminate="True" Height="3" Margin="0,10,0,0" Visibility="{Binding Mesgul, Converter={StaticResource BoolGorunur}}"/>
       <TextBlock Text="{Binding DurumMetni}" Style="{DynamicResource Durum}"/>
     </StackPanel>
   </Grid>
 
-  <Border Grid.Column="1" Style="{DynamicResource KartKenar}" Margin="0,24,24,24" VerticalAlignment="Top">
+  <Border Grid.Column="1" Style="{DynamicResource KartKenar}" Margin="0,24,28,24" VerticalAlignment="Top" Padding="22,18,22,22">
     <StackPanel>
-      <TextBlock Text="Randevu ekle" Style="{DynamicResource AltBaslik}"/>
-      <TextBlock Text="İlan" Style="{DynamicResource Etiket}" Margin="0,0,0,3"/>
+      <TextBlock Text="Randevu ekle" Style="{DynamicResource AltBaslik}" FontSize="17"/>
+      <TextBlock Text="İlan" Style="{DynamicResource Etiket}" Margin="0,4,0,5"/>
       <ComboBox ItemsSource="{Binding Ilanlar}" SelectedItem="{Binding YeniIlan}" DisplayMemberPath="Baslik"/>
       <TextBlock Text="Müşteri (isteğe bağlı)" Style="{DynamicResource Etiket}"/>
       <ComboBox ItemsSource="{Binding Musteriler}" SelectedItem="{Binding YeniMusteri}" DisplayMemberPath="Ad"/>
-      <TextBlock Text="Ad soyad" Style="{DynamicResource Etiket}"/>
-      <TextBox Text="{Binding YeniAd}"/>
-      <TextBlock Text="Telefon" Style="{DynamicResource Etiket}"/>
-      <TextBox Text="{Binding YeniTelefon}"/>
       <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel><TextBlock Text="Ad soyad" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding YeniAd}"/></StackPanel>
+        <StackPanel Grid.Column="2"><TextBlock Text="Telefon" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding YeniTelefon}"/></StackPanel>
+      </Grid>
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
         <StackPanel><TextBlock Text="Tarih" Style="{DynamicResource Etiket}"/><DatePicker SelectedDate="{Binding YeniTarih}"/></StackPanel>
         <StackPanel Grid.Column="2"><TextBlock Text="Saat (SS:DD)" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding YeniSaat}"/></StackPanel>
       </Grid>
       <TextBlock Text="Not" Style="{DynamicResource Etiket}"/>
-      <TextBox Text="{Binding YeniNot}" AcceptsReturn="True" TextWrapping="Wrap" Height="60" VerticalScrollBarVisibility="Auto"/>
-      <TextBlock Text="Elle eklenen randevu doğrudan 'Onaylandı' olur. Saatler Türkiye saatidir." Foreground="{DynamicResource Soluk}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
-      <Button Content="Randevu ekle" Command="{Binding EkleCommand}" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+      <TextBox Text="{Binding YeniNot}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" VerticalScrollBarVisibility="Auto"/>
+      <Border Background="{DynamicResource VurguAcik}" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
+        <TextBlock Text="Elle eklenen randevu doğrudan 'Onaylandı' olur. Saatler Türkiye saatidir." Foreground="{DynamicResource VurguKoyu}" FontSize="12" TextWrapping="Wrap"/>
+      </Border>
+      <Button Content="Randevu ekle" Command="{Binding EkleCommand}" HorizontalAlignment="Left" Margin="0,18,0,0"/>
     </StackPanel>
   </Border>
 </Grid>

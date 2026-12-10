@@ -89,7 +89,7 @@ public class ApiIstemci : IApiIstemci
 
     public void AdresAyarla(string adres)
     {
-        Adres = AyarDeposu.AdresDuzelt(adres) ?? throw new ApiHatasi("API adresi geçersiz. Örnek: http://localhost:5235");
+        Adres = AyarDeposu.AdresDuzelt(adres) ?? throw new ApiHatasi("API adresi geçersiz. Örnek: http://localhost:5080");
     }
 
     public void CikisYap() { _token = null; AdSoyad = null; }

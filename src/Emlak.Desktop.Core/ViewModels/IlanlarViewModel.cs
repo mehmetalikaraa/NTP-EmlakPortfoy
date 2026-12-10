@@ -51,6 +51,7 @@ public class IlanlarViewModel : SayfaViewModel
     }
 
     public override string Baslik => "İlanlar";
+    public override string Simge => "\uE80F";
 
     public List<Secenek<IlanDurumu?>> DurumFiltreleri { get; }
     public List<Secenek<IlanTuru?>> TurFiltreleri { get; }

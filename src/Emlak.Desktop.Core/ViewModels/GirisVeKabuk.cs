@@ -29,7 +29,7 @@ public class LoginViewModel : ViewModelBase
     {
         HataMetni = null;
         var adres = AyarDeposu.AdresDuzelt(ApiAdresi);
-        if (adres is null) { HataMetni = "API adresi geçersiz. Örnek: http://localhost:5235"; return; }
+        if (adres is null) { HataMetni = "API adresi geçersiz. Örnek: http://localhost:5080"; return; }
         if (string.IsNullOrWhiteSpace(KullaniciAdi) || string.IsNullOrEmpty(Sifre)) { HataMetni = "Kullanıcı adı ve şifre gerekli."; return; }
         try
         {

@@ -28,8 +28,11 @@ public static class Program
         var pencere = new Window
         {
             Title = "Emlak Portföy ve Randevu Yönetimi",
-            Width = 1280, Height = 800, MinWidth = 1000, MinHeight = 640,
+            Width = 1280, Height = 800, MinWidth = 1100, MinHeight = 680,
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            Background = (System.Windows.Media.Brush)app.Resources["ArkaPlan"],
+            FontFamily = new System.Windows.Media.FontFamily("Segoe UI"),
+            Icon = UygulamaIkonu.Olustur(),
             DataContext = new UygulamaViewModel(baglam)
         };
         var kutu = new GorunumKutusu();

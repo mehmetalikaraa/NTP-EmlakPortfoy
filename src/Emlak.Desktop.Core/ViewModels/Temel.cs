@@ -44,6 +44,8 @@ public abstract class SayfaViewModel : ViewModelBase
 {
     protected SayfaViewModel(Baglam b) : base(b) { }
     public abstract string Baslik { get; }
+    /// <summary>Kenar menüde gösterilen Segoe MDL2 Assets simge karakteri.</summary>
+    public virtual string Simge => "\uE700";
     /// <summary>Sayfa her açıldığında verileri sunucudan tazeler.</summary>
     public abstract Task YukleAsync();
 }

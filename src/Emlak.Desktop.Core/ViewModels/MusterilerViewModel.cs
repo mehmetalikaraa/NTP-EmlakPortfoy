@@ -108,6 +108,7 @@ public class MusterilerViewModel : SayfaViewModel
     }
 
     public override string Baslik => "Müşteriler";
+    public override string Simge => "\uE716";
     public List<Secenek<IlanTuru?>> TurSecenekleri { get; }
     public ObservableCollection<MusteriSatiri> Musteriler { get; } = new();
     public ObservableCollection<EslesenIlanSatiri> Eslesenler { get; } = new();

@@ -17,6 +17,7 @@ public class EvSahipleriViewModel : SayfaViewModel
     }
 
     public override string Baslik => "Ev Sahipleri";
+    public override string Simge => "\uE77B";
     public ObservableCollection<EvSahibiDto> EvSahipleri { get; } = new();
 
     public string AdSoyad { get => _ad; set => Ata(ref _ad, value); }

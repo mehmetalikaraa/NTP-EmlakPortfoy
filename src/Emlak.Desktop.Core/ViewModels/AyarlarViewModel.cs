@@ -26,6 +26,7 @@ public class AyarlarViewModel : SayfaViewModel
     }
 
     public override string Baslik => "Ayarlar";
+    public override string Simge => "\uE713";
     public List<Secenek<int>> Gunler { get; } = Etiketler.Gunler();
     public ObservableCollection<SaatSatiri> Saatler { get; } = new();
     public SaatSatiri? SeciliSatir { get; set; }
@@ -49,7 +50,7 @@ public class AyarlarViewModel : SayfaViewModel
     private void AdresiKaydet()
     {
         var adres = AyarDeposu.AdresDuzelt(ApiAdresi);
-        if (adres is null) { Ui.Hata("API adresi geçersiz. Örnek: http://localhost:5235"); return; }
+        if (adres is null) { Ui.Hata("API adresi geçersiz. Örnek: http://localhost:5080"); return; }
         try
         {
             B.Ayarlar.ApiAdresi = adres;

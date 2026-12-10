@@ -4,20 +4,25 @@
       Background="{DynamicResource ArkaPlan}" TextElement.FontFamily="Segoe UI">
   <Grid.Resources>
     <Style x:Key="MenuListe" TargetType="ListBoxItem">
-      <Setter Property="Foreground" Value="#CBD5E1"/>
+      <Setter Property="Foreground" Value="#9CA3AF"/>
       <Setter Property="FontSize" Value="14"/>
-      <Setter Property="Margin" Value="10,2"/>
+      <Setter Property="Margin" Value="12,2"/>
+      <Setter Property="Padding" Value="0"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="kenar" Background="Transparent" CornerRadius="6" Padding="14,10">
+            <Border x:Name="kenar" Background="Transparent" BorderThickness="0" CornerRadius="8" Padding="14,11">
               <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="kenar" Property="Background" Value="#1E293B"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="kenar" Property="Background" Value="#1F2937"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="kenar" Property="Background" Value="#1D4ED8"/>
+                <Setter TargetName="kenar" Property="Background" Value="#4F46E5"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
@@ -27,22 +32,71 @@
     </Style>
   </Grid.Resources>
   <Grid.ColumnDefinitions>
-    <ColumnDefinition Width="220"/>
+    <ColumnDefinition Width="248"/>
     <ColumnDefinition Width="*"/>
   </Grid.ColumnDefinitions>
 
+  <!-- Sol kenar menü -->
   <DockPanel Background="{DynamicResource Menu}">
-    <StackPanel DockPanel.Dock="Top" Margin="22,24,22,22">
-      <TextBlock Text="Emlak" FontSize="24" FontWeight="Bold" Foreground="White"/>
-      <TextBlock Text="Portföy ve Randevu" FontSize="12" Foreground="#94A3B8"/>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="24,28,24,28">
+      <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource Vurgu}">
+        <TextBlock Text="&#xE80F;" FontFamily="{DynamicResource SimgeYazi}" FontSize="20" Foreground="White"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+        <TextBlock Text="Emlak" FontSize="20" FontWeight="Bold" Foreground="White"/>
+        <TextBlock Text="Portföy ve Randevu" FontSize="11" Foreground="#9CA3AF"/>
+      </StackPanel>
     </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,16">
-      <TextBlock Text="{Binding Kullanici}" Foreground="#94A3B8" FontSize="12" Margin="24,0,12,6" TextTrimming="CharacterEllipsis"/>
-      <Button Content="Çıkış yap" Command="{Binding CikisCommand}" Style="{DynamicResource MenuDugme}"/>
-    </StackPanel>
-    <ListBox ItemsSource="{Binding Sayfalar}" SelectedItem="{Binding Secili, Mode=TwoWay}" DisplayMemberPath="Baslik"
-             ItemContainerStyle="{StaticResource MenuListe}" Background="Transparent" BorderThickness="0"/>
+
+    <Border DockPanel.Dock="Bottom" BorderBrush="#1F2937" BorderThickness="0,1,0,0" Padding="16,14,16,16">
+      <StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="4,0,0,10">
+          <Border Width="34" Height="34" CornerRadius="17" Background="#374151">
+            <TextBlock Text="&#xE77B;" FontFamily="{DynamicResource SimgeYazi}" FontSize="15" Foreground="White"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Kullanici}" Foreground="White" FontSize="13" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+            <TextBlock Text="Emlak danışmanı" Foreground="#9CA3AF" FontSize="11"/>
+          </StackPanel>
+        </StackPanel>
+        <Button Command="{Binding CikisCommand}" Style="{DynamicResource MenuDugme}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE7E8;" FontFamily="{DynamicResource SimgeYazi}" FontSize="14" VerticalAlignment="Center"/>
+            <TextBlock Text="Çıkış yap" Margin="12,0,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+
+    <ListBox ItemsSource="{Binding Sayfalar}" SelectedItem="{Binding Secili, Mode=TwoWay}"
+             ItemContainerStyle="{StaticResource MenuListe}" Background="Transparent" BorderThickness="0"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding Simge}" FontFamily="{DynamicResource SimgeYazi}" FontSize="16" Width="22" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Baslik}" FontWeight="Medium" Margin="12,0,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
   </DockPanel>
 
-  <e:GorunumKutusu Grid.Column="1" Model="{Binding Secili}"/>
+  <!-- Sağ: üst başlık çubuğu + sayfa -->
+  <Grid Grid.Column="1">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <Border Background="White" BorderBrush="{DynamicResource Cerceve}" BorderThickness="0,0,0,1" Padding="28,0" Height="64">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="Emlak Portföy ve Randevu Yönetimi" Style="{DynamicResource AltMetin}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+        <TextBlock Text="{Binding Secili.Baslik}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Metin}" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+    <e:GorunumKutusu Grid.Row="1" Model="{Binding Secili}"/>
+  </Grid>
 </Grid>

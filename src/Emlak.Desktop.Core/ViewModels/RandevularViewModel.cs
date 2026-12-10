@@ -26,6 +26,7 @@ public class RandevularViewModel : SayfaViewModel
     }
 
     public override string Baslik => "Randevular";
+    public override string Simge => "\uE787";
     public List<Secenek<RandevuDurumu?>> DurumFiltreleri { get; }
     public ObservableCollection<RandevuSatiri> Randevular { get; } = new();
     public ObservableCollection<IlanSatiri> Ilanlar { get; } = new();

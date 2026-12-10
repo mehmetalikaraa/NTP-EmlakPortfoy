@@ -14,6 +14,7 @@
     <AssemblyName>Emlak.Desktop</AssemblyName>
     <RootNamespace>Emlak.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
   </PropertyGroup>
 

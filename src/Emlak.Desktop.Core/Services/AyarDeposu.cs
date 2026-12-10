@@ -11,7 +11,7 @@ public class UygulamaAyarlari
 /// <summary>Ayarları kullanıcı klasöründeki (%APPDATA%\Emlak\ayarlar.json) JSON dosyasında saklar.</summary>
 public class AyarDeposu
 {
-    public const string VarsayilanAdres = "http://localhost:5235";
+    public const string VarsayilanAdres = "http://localhost:5080";
     private static readonly JsonSerializerOptions Secenekler = new() { WriteIndented = true };
 
     public string DosyaYolu { get; }

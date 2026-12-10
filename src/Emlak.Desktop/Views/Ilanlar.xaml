@@ -6,76 +6,110 @@
   </Grid.Resources>
   <Grid.ColumnDefinitions>
     <ColumnDefinition Width="*"/>
-    <ColumnDefinition Width="400"/>
+    <ColumnDefinition Width="420"/>
   </Grid.ColumnDefinitions>
 
-  <!-- Sol: filtre + liste -->
-  <Grid Grid.Column="0" Margin="24,24,12,24">
+  <!-- Sol: arama/filtre + liste -->
+  <Grid Grid.Column="0" Margin="28,24,14,24">
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <TextBlock Text="İlanlar" Style="{DynamicResource Baslik}"/>
 
-    <Border Grid.Row="1" Style="{DynamicResource KartKenar}" Padding="12,4,12,12" Margin="0,0,0,12">
+    <Border Grid.Row="0" Style="{DynamicResource KartKenar}" Padding="16,6,16,16" Margin="0,0,0,16">
       <StackPanel>
-        <WrapPanel>
-          <StackPanel Margin="0,0,10,0" Width="120"><TextBlock Text="Durum" Style="{DynamicResource Etiket}"/>
+        <DockPanel Margin="0,10,0,0">
+          <Button DockPanel.Dock="Right" Command="{Binding YeniCommand}" Margin="12,0,0,0" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE710;" FontFamily="{DynamicResource SimgeYazi}" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="Yeni ilan" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <StackPanel>
+            <TextBlock Text="Başlıkta ara" Style="{DynamicResource Etiket}" Margin="0,2,0,5"/>
+            <TextBox Text="{Binding FiltreArama}"/>
+          </StackPanel>
+        </DockPanel>
+        <WrapPanel Margin="0,0,0,0">
+          <StackPanel Margin="0,0,12,0" Width="130"><TextBlock Text="Durum" Style="{DynamicResource Etiket}"/>
             <ComboBox ItemsSource="{Binding DurumFiltreleri}" SelectedItem="{Binding FiltreDurum}" DisplayMemberPath="Etiket"/></StackPanel>
-          <StackPanel Margin="0,0,10,0" Width="110"><TextBlock Text="Tür" Style="{DynamicResource Etiket}"/>
+          <StackPanel Margin="0,0,12,0" Width="120"><TextBlock Text="Tür" Style="{DynamicResource Etiket}"/>
             <ComboBox ItemsSource="{Binding TurFiltreleri}" SelectedItem="{Binding FiltreTur}" DisplayMemberPath="Etiket"/></StackPanel>
-          <StackPanel Margin="0,0,10,0" Width="110"><TextBlock Text="Tip" Style="{DynamicResource Etiket}"/>
+          <StackPanel Margin="0,0,12,0" Width="120"><TextBlock Text="Tip" Style="{DynamicResource Etiket}"/>
             <ComboBox ItemsSource="{Binding TipFiltreleri}" SelectedItem="{Binding FiltreTip}" DisplayMemberPath="Etiket"/></StackPanel>
-          <StackPanel Margin="0,0,10,0" Width="110"><TextBlock Text="İl" Style="{DynamicResource Etiket}"/>
+          <StackPanel Margin="0,0,12,0" Width="110"><TextBlock Text="İl" Style="{DynamicResource Etiket}"/>
             <TextBox Text="{Binding FiltreIl}"/></StackPanel>
-          <StackPanel Margin="0,0,10,0" Width="110"><TextBlock Text="İlçe" Style="{DynamicResource Etiket}"/>
+          <StackPanel Margin="0,0,12,0" Width="110"><TextBlock Text="İlçe" Style="{DynamicResource Etiket}"/>
             <TextBox Text="{Binding FiltreIlce}"/></StackPanel>
-          <StackPanel Margin="0,0,10,0" Width="110"><TextBlock Text="Asgari fiyat" Style="{DynamicResource Etiket}"/>
+          <StackPanel Margin="0,0,12,0" Width="110"><TextBlock Text="Asgari fiyat" Style="{DynamicResource Etiket}"/>
             <TextBox Text="{Binding FiltreMinFiyat}"/></StackPanel>
-          <StackPanel Margin="0,0,10,0" Width="110"><TextBlock Text="Azami fiyat" Style="{DynamicResource Etiket}"/>
+          <StackPanel Margin="0,0,12,0" Width="110"><TextBlock Text="Azami fiyat" Style="{DynamicResource Etiket}"/>
             <TextBox Text="{Binding FiltreMaxFiyat}"/></StackPanel>
-          <StackPanel Margin="0,0,10,0" Width="170"><TextBlock Text="Başlıkta ara" Style="{DynamicResource Etiket}"/>
-            <TextBox Text="{Binding FiltreArama}"/></StackPanel>
         </WrapPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-          <Button Content="Ara / Filtrele" Command="{Binding AraCommand}" IsDefault="False"/>
-          <Button Content="Temizle" Command="{Binding TemizleCommand}" Style="{DynamicResource Ikincil}"/>
-          <TextBlock Text="{Binding ToplamMetni}" VerticalAlignment="Center" Foreground="{DynamicResource Soluk}"/>
-        </StackPanel>
+        <DockPanel Margin="0,14,0,0">
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+            <Button Content="Ara / Filtrele" Command="{Binding AraCommand}" IsDefault="False"/>
+            <Button Content="Temizle" Command="{Binding TemizleCommand}" Style="{DynamicResource Ikincil}"/>
+          </StackPanel>
+          <TextBlock Text="{Binding ToplamMetni}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Soluk}" FontSize="13"/>
+        </DockPanel>
       </StackPanel>
     </Border>
 
-    <DataGrid Grid.Row="2" ItemsSource="{Binding Ilanlar}" SelectedItem="{Binding Secili, Mode=TwoWay}">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="No" Binding="{Binding Id}" Width="50"/>
-        <DataGridTextColumn Header="Başlık" Binding="{Binding Baslik}" Width="*"/>
-        <DataGridTextColumn Header="Tür" Binding="{Binding Tur}" Width="70"/>
-        <DataGridTextColumn Header="Tip" Binding="{Binding Tip}" Width="70"/>
-        <DataGridTextColumn Header="Fiyat" Binding="{Binding Fiyat}" Width="120"/>
-        <DataGridTextColumn Header="Konum" Binding="{Binding Konum}" Width="150"/>
-        <DataGridTextColumn Header="Oda" Binding="{Binding Oda}" Width="50"/>
-        <DataGridTextColumn Header="m²" Binding="{Binding M2}" Width="55"/>
-        <DataGridTextColumn Header="Durum" Binding="{Binding Durum}" Width="80"/>
-        <DataGridTextColumn Header="Gör." Binding="{Binding Goruntulenme}" Width="50"/>
-      </DataGrid.Columns>
-    </DataGrid>
+    <Border Grid.Row="1" Style="{DynamicResource KartKenar}" Padding="0">
+      <Grid>
+        <DataGrid x:Name="ilanGrid" ItemsSource="{Binding Ilanlar}" SelectedItem="{Binding Secili, Mode=TwoWay}">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="No" Binding="{Binding Id}" Width="56"/>
+            <DataGridTextColumn Header="Başlık" Binding="{Binding Baslik}" Width="*"/>
+            <DataGridTextColumn Header="Tür" Binding="{Binding Tur}" Width="80"/>
+            <DataGridTextColumn Header="Tip" Binding="{Binding Tip}" Width="80"/>
+            <DataGridTextColumn Header="Fiyat" Binding="{Binding Fiyat}" Width="120"/>
+            <DataGridTextColumn Header="Konum" Binding="{Binding Konum}" Width="160"/>
+            <DataGridTextColumn Header="Oda" Binding="{Binding Oda}" Width="56"/>
+            <DataGridTextColumn Header="m²" Binding="{Binding M2}" Width="60"/>
+            <DataGridTemplateColumn Header="Durum" Width="110">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Border Style="{DynamicResource DurumRozeti}"><TextBlock Text="{Binding Durum}"/></Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Gör." Binding="{Binding Goruntulenme}" Width="56"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Margin="0,40,0,0" FontSize="13" Foreground="{DynamicResource Soluk}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   TextAlignment="Center" IsHitTestVisible="False" Text="İlan bulunamadı.&#x0a;Filtreleri değiştirin veya &quot;Yeni ilan&quot; ile ekleyin.">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Visibility" Value="Collapsed"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Items.Count, ElementName=ilanGrid}" Value="0">
+                  <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </Grid>
+    </Border>
 
-    <StackPanel Grid.Row="3">
-      <ProgressBar IsIndeterminate="True" Height="3" Margin="0,8,0,0" Visibility="{Binding Mesgul, Converter={StaticResource BoolGorunur}}"/>
+    <StackPanel Grid.Row="2">
+      <ProgressBar IsIndeterminate="True" Height="3" Margin="0,10,0,0" Visibility="{Binding Mesgul, Converter={StaticResource BoolGorunur}}"/>
       <TextBlock Text="{Binding DurumMetni}" Style="{DynamicResource Durum}"/>
     </StackPanel>
   </Grid>
 
   <!-- Sağ: form -->
-  <Border Grid.Column="1" Style="{DynamicResource KartKenar}" Margin="0,24,24,24">
+  <Border Grid.Column="1" Style="{DynamicResource KartKenar}" Margin="0,24,28,24" Padding="0">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="0,0,6,0">
-        <TextBlock Text="{Binding FormBasligi}" Style="{DynamicResource AltBaslik}"/>
+      <StackPanel Margin="22,18,22,22">
+        <TextBlock Text="{Binding FormBasligi}" Style="{DynamicResource AltBaslik}" FontSize="17"/>
 
-        <TextBlock Text="Başlık" Style="{DynamicResource Etiket}" Margin="0,0,0,3"/>
+        <TextBlock Text="Başlık" Style="{DynamicResource Etiket}" Margin="0,4,0,5"/>
         <TextBox Text="{Binding Form.Baslik}"/>
 
         <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
           <StackPanel><TextBlock Text="Tür" Style="{DynamicResource Etiket}"/>
             <ComboBox ItemsSource="{Binding Turler}" DisplayMemberPath="Etiket" SelectedValuePath="Deger" SelectedValue="{Binding Form.Tur}"/></StackPanel>
           <StackPanel Grid.Column="2"><TextBlock Text="Tip" Style="{DynamicResource Etiket}"/>
@@ -86,7 +120,7 @@
         <TextBox Text="{Binding Form.Fiyat}"/>
 
         <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
           <StackPanel><TextBlock Text="İl" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding Form.Il}"/></StackPanel>
           <StackPanel Grid.Column="2"><TextBlock Text="İlçe" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding Form.Ilce}"/></StackPanel>
         </Grid>
@@ -95,12 +129,12 @@
         <TextBox Text="{Binding Form.Mahalle}"/>
 
         <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
           <StackPanel><TextBlock Text="Oda sayısı (3+1)" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding Form.OdaSayisi}"/></StackPanel>
           <StackPanel Grid.Column="2"><TextBlock Text="m²" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding Form.M2}"/></StackPanel>
         </Grid>
         <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
           <StackPanel><TextBlock Text="Bina yaşı" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding Form.BinaYasi}"/></StackPanel>
           <StackPanel Grid.Column="2"><TextBlock Text="Kat" Style="{DynamicResource Etiket}"/><TextBox Text="{Binding Form.Kat}"/></StackPanel>
         </Grid>
@@ -109,28 +143,33 @@
         <ComboBox ItemsSource="{Binding EvSahipleri}" DisplayMemberPath="Ad" SelectedValuePath="Id" SelectedValue="{Binding Form.EvSahibiId}"/>
 
         <TextBlock Text="Açıklama" Style="{DynamicResource Etiket}"/>
-        <TextBox Text="{Binding Form.Aciklama}" AcceptsReturn="True" TextWrapping="Wrap" Height="90" VerticalScrollBarVisibility="Auto"/>
+        <TextBox Text="{Binding Form.Aciklama}" AcceptsReturn="True" TextWrapping="Wrap" Height="96" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
 
-        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
           <Button Content="Kaydet" Command="{Binding KaydetCommand}"/>
           <Button Content="Yeni ilan" Command="{Binding YeniCommand}" Style="{DynamicResource Ikincil}"/>
           <Button Content="Sil" Command="{Binding SilCommand}" Style="{DynamicResource TehlikeDugme}"/>
         </StackPanel>
 
-        <Separator Margin="0,18,0,6"/>
-        <TextBlock Text="Durum değiştir" Style="{DynamicResource Etiket}"/>
+        <Border BorderBrush="{DynamicResource Cerceve}" BorderThickness="0,1,0,0" Margin="0,22,0,0"/>
+        <TextBlock Text="Durum değiştir" Style="{DynamicResource Etiket}" Margin="0,14,0,5"/>
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Uygula" Command="{Binding DurumDegistirCommand}" Style="{DynamicResource Ikincil}" Margin="8,0,0,0"/>
           <ComboBox ItemsSource="{Binding DurumSecenekleri}" SelectedItem="{Binding YeniDurum}" DisplayMemberPath="Etiket"/>
         </DockPanel>
 
-        <Separator Margin="0,18,0,6"/>
-        <TextBlock Text="Herkese açık ilan sayfası" Style="{DynamicResource Etiket}"/>
-        <Button Content="İlan linkini kopyala" Command="{Binding LinkKopyalaCommand}" Style="{DynamicResource Ikincil}" HorizontalAlignment="Left"/>
+        <Border BorderBrush="{DynamicResource Cerceve}" BorderThickness="0,1,0,0" Margin="0,22,0,0"/>
+        <TextBlock Text="Herkese açık ilan sayfası" Style="{DynamicResource Etiket}" Margin="0,14,0,8"/>
+        <Button Command="{Binding LinkKopyalaCommand}" Style="{DynamicResource Ikincil}" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE8C8;" FontFamily="{DynamicResource SimgeYazi}" FontSize="13" VerticalAlignment="Center"/>
+            <TextBlock Text="İlan linkini kopyala" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
 
-        <Separator Margin="0,18,0,6"/>
-        <TextBlock Text="Fotoğraflar" Style="{DynamicResource Etiket}"/>
-        <ListBox ItemsSource="{Binding Fotograflar}" SelectedItem="{Binding SeciliFoto}" Height="96"
+        <Border BorderBrush="{DynamicResource Cerceve}" BorderThickness="0,1,0,0" Margin="0,22,0,0"/>
+        <TextBlock Text="Fotoğraflar" Style="{DynamicResource Etiket}" Margin="0,14,0,8"/>
+        <ListBox ItemsSource="{Binding Fotograflar}" SelectedItem="{Binding SeciliFoto}" Height="104"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
           <ListBox.ItemsPanel>
             <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
@@ -141,7 +180,7 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
           <Button Content="Fotoğraf yükle" Command="{Binding FotografYukleCommand}" Style="{DynamicResource Ikincil}"/>
           <Button Content="Seçiliyi sil" Command="{Binding FotografSilCommand}" Style="{DynamicResource TehlikeDugme}"/>
         </StackPanel>
