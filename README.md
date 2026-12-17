@@ -80,7 +80,7 @@ Tablolar uygulama ilk bağlandığında `db/schema.sql` ile otomatik oluşturulu
 | `EMLAK_DB` | Npgsql bağlantı dizesi, örn. `Host=localhost;Port=5432;Database=emlak;Username=emlak;Password=<parola>`. Tanımlı değilse uygulama açılışta **bağlantı penceresi** gösterir. |
 | `GEMINI_API_KEY` | Yapay zeka özellikleri için [Google AI Studio](https://aistudio.google.com/apikey) anahtarı. Yoksa AI düğmeleri bilgi mesajı verir, uygulama normal çalışır. |
 | `EMLAK_AI_SAGLAYICI` / `ANTHROPIC_API_KEY` / `EMLAK_AI_MODEL` | İsteğe bağlı: sağlayıcıyı `claude`'a çevirme ve model seçimi. |
-| `EMLAK_YUKLEME` | Fotoğrafların klasörü (varsayılan `%LOCALAPPDATA%\Emlak\yuklemeler`). |
+| `EMLAK_YUKLEME` | Fotoğrafların klasörü; API ve masaüstü uygulamaları ortak kullanır (varsayılan `%LOCALAPPDATA%\Emlak\yuklemeler`). |
 | `EMLAK_ORNEK_VERI` | `1` ise ilk kurulumda örnek ilan ve müşteriler eklenir. |
 
 PowerShell örneği:

@@ -102,7 +102,7 @@
     const ozet = [TIP[ilan.tip], ilan.odaSayisi, ilan.m2 ? ilan.m2 + ' m²' : null].filter(Boolean).join(' · ');
     return h('div', { class: 'kart' },
       h('a', { class: 'ilan', href: '#/ilan/' + ilan.id, style: 'text-decoration:none;color:inherit' },
-        ilkFoto ? h('img', { src: ilkFoto, alt: '', loading: 'lazy' }) : h('div', { class: 'resimsiz' }),
+        ilkFoto ? h('img', { src: ilkFoto, alt: '', loading: 'lazy', onerror: (ev) => ev.target.replaceWith(h('div', { class: 'resimsiz' })) }) : h('div', { class: 'resimsiz' }),
         h('div', { class: 'metin' },
           h('h3', null, ilan.baslik),
           h('div', { class: 'fiyat' }, para(ilan.fiyat)),

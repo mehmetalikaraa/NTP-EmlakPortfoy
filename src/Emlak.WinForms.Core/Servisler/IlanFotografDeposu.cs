@@ -15,12 +15,7 @@ public sealed class IlanFotografDeposu
 
     /// <summary>Yükleme klasörünün tam yolunu verir (ServisFabrikasi'na da aynısı verilir).</summary>
     public static string VarsayilanKlasor(Func<string, string?>? ortam = null)
-    {
-        var env = (ortam ?? Environment.GetEnvironmentVariable)("EMLAK_YUKLEME");
-        return !string.IsNullOrWhiteSpace(env)
-            ? env.Trim()
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Emlak", "yuklemeler");
-    }
+        => DepolamaAyarlari.VarsayilanYol(ortam);
 
     public string? TamYol(IlanFotografi foto) => _depo.TamYol(foto.DosyaYolu);
 

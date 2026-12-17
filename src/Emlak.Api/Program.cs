@@ -24,7 +24,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<JwtServisi>();
 builder.Services.AddSingleton<EslestirmeServisi>();
-builder.Services.AddSingleton(new DepolamaAyarlari { Yol = cfg["Depolama:Yol"] ?? Path.Combine(builder.Environment.ContentRootPath, "veri", "yuklemeler") });
+// Fotoğraflar masaüstü uygulamalarıyla aynı klasörde tutulur (EMLAK_YUKLEME ya da %LOCALAPPDATA%\Emlak\yuklemeler).
+var eskiYuklemeKlasoru = Path.Combine(builder.Environment.ContentRootPath, "veri", "yuklemeler");
+builder.Services.AddSingleton(new DepolamaAyarlari { Yol = cfg["Depolama:Yol"] ?? DepolamaAyarlari.VarsayilanYol() });
 builder.Services.AddSingleton<DosyaDepolama>();
 builder.Services.AddSingleton<PortfoyPdfServisi>();
 builder.Services.AddRazorPages();
@@ -95,11 +97,11 @@ app.UseStaticFiles(new StaticFileOptions
         if (ad is "service-worker.js" or "manifest.webmanifest" or "index.html") c.Context.Response.Headers.CacheControl = "no-cache";
     }
 });
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<DosyaDepolama>().Kok),
-    RequestPath = "/foto"
-});
+var fotoKoku = app.Services.GetRequiredService<DosyaDepolama>().Kok;
+app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(fotoKoku), RequestPath = "/foto" });
+// Eski sürümlerin API klasörüne (veri/yuklemeler) yüklediği fotoğraflar da sunulmaya devam eder.
+if (Directory.Exists(eskiYuklemeKlasoru) && !string.Equals(Path.GetFullPath(eskiYuklemeKlasoru), fotoKoku, StringComparison.OrdinalIgnoreCase))
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(Path.GetFullPath(eskiYuklemeKlasoru)), RequestPath = "/foto" });
 // Herkese açık site için 404/5xx sayfaları (yalnızca tarayıcı GET istekleri; API, PWA ve dosyalar etkilenmez).
 app.UseWhen(c => HttpMethods.IsGet(c.Request.Method)
         && !c.Request.Path.StartsWithSegments("/api") && !c.Request.Path.StartsWithSegments("/m")
