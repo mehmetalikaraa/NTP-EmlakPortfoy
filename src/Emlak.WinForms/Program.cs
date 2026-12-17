@@ -35,7 +35,14 @@ internal static class Program
         var baglanti = BaglantiKur(baglantiDeposu, yuklemeKlasoru, out var fabrika, out var ozet);
         if (baglanti is null || fabrika is null) return; // kullanıcı bağlantı penceresinden vazgeçti
 
-        var baglam = new UygulamaBaglami(fabrika, Mesajlar, AiEntegrasyonu.Olustur(), tercihler, tercihDeposu, baglantiDeposu, ozet, yuklemeKlasoru);
+        // Her emlakçı kendi hesabıyla girer; bundan sonra tüm servisler bu emlakçı adına çalışır.
+        var emlakci = GirisYap(fabrika, tercihler, tercihDeposu);
+        if (emlakci is null) return;
+
+        var baglam = new UygulamaBaglami(fabrika, Mesajlar, AiEntegrasyonu.Olustur(), tercihler, tercihDeposu, baglantiDeposu, ozet, yuklemeKlasoru)
+        {
+            Emlakci = emlakci
+        };
         Application.Run(new AnaForm(baglam));
     }
 
@@ -72,6 +79,19 @@ internal static class Program
             // sonraki açılışta EMLAK_DB öncelikli olur.
             dize = form.Ayarlar.BaglantiDizesiOlustur();
         }
+    }
+
+    /// <summary>Giriş/kayıt penceresini gösterir; başarılıysa fabrikayı o emlakçıya bağlar. Vazgeçilirse null.</summary>
+    private static Emlak.Data.Models.Kullanici? GirisYap(ServisFabrikasi fabrika, UygulamaTercihleri tercihler, TercihDeposu tercihDeposu)
+    {
+        using var giris = new GirisFormu(fabrika, tercihler.SonKullaniciAdi);
+        if (giris.ShowDialog() != DialogResult.OK || giris.Emlakci is not { } k) return null;
+        fabrika.AktifEmlakciId = k.Id;
+        // PDF portföylerde emlakçı adı olarak oturum açan emlakçı kullanılır.
+        tercihler.EmlakciAdi = k.AdSoyad;
+        tercihler.SonKullaniciAdi = k.KullaniciAdi;
+        try { tercihDeposu.Kaydet(tercihler); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return k;
     }
 
     private static string? DeneVeHazirla(string dize, string yuklemeKlasoru, out ServisFabrikasi? fabrika)

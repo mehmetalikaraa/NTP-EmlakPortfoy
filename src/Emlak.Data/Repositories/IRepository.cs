@@ -40,8 +40,10 @@ public interface IRandevuRepository : IRepository<Randevu>
     Task<Randevu?> DetayliGetirAsync(int id, CancellationToken ct = default);
     Task<List<Randevu>> FiltreliListeleAsync(RandevuDurumu? durum, DateTime? gunBasUtc, DateTime? gunBitUtc, CancellationToken ct = default);
     /// <summary>Bekleyen/onaylı randevularla [bas, bit) aralığı çakışıyor mu? (haricId: kendi kaydı)</summary>
-    Task<bool> CakisanVarMiAsync(DateTime basUtc, DateTime bitUtc, int? haricId = null, CancellationToken ct = default);
-    Task<List<(DateTime Bas, DateTime Bit)>> MesgulAraliklarAsync(DateTime basUtc, DateTime bitUtc, CancellationToken ct = default);
+    /// <remarks>Çakışma emlakçı bazlıdır: yalnızca <paramref name="emlakciId"/> emlakçısının randevularına bakılır.</remarks>
+    Task<bool> CakisanVarMiAsync(int? emlakciId, DateTime basUtc, DateTime bitUtc, int? haricId = null, CancellationToken ct = default);
+    /// <summary>Emlakçının bekleyen/onaylı randevularının dolu aralıkları (herkese açık slot hesabı için de kullanılır).</summary>
+    Task<List<(DateTime Bas, DateTime Bit)>> MesgulAraliklarAsync(int? emlakciId, DateTime basUtc, DateTime bitUtc, CancellationToken ct = default);
     Task<List<Randevu>> AktifRandevularAsync(DateTime basUtc, DateTime bitUtc, CancellationToken ct = default);
 }
 
@@ -62,4 +64,6 @@ public record IlanFiltre
     public decimal? MaxFiyat { get; init; }
     /// <summary>Başlıkta aranan metin.</summary>
     public string? Metin { get; init; }
+    /// <summary>Doluysa yalnızca bu emlakçının ilanları (İlanlarım).</summary>
+    public int? EmlakciId { get; init; }
 }

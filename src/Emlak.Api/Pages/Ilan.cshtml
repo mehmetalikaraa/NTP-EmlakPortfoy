@@ -73,6 +73,10 @@
       @if (i.Kat != null) {<tr><th scope="row">Bulunduğu kat</th><td>@i.Kat</td></tr>}
       <tr><th scope="row">İlan tarihi</th><td>@VitrinYardimci.Tarih(i.OlusturmaTarihi)</td></tr>
       <tr><th scope="row">İlan no</th><td>@i.HerkeseAcikKod</td></tr>
+      @if (i.Emlakci is { } danisman)
+      {
+       <tr><th scope="row">Emlak danışmanı</th><td>@danisman.AdSoyad@if (!string.IsNullOrWhiteSpace(danisman.Telefon)) {<text> · <a href="tel:@(new string(danisman.Telefon.Where(c => char.IsDigit(c) || c == '+').ToArray()))">@danisman.Telefon</a></text>}</td></tr>
+      }
      </tbody>
     </table>
    </section>

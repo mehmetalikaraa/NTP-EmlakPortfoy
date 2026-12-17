@@ -40,9 +40,13 @@ public sealed class ServisKapsami : IDisposable
     public IRandevuServisi Randevular { get; }
     public IPanelServisi Panel { get; }
     public IPortfoyServisi Portfoy { get; }
+    public HesapServisi Hesaplar { get; }
 
     internal ServisKapsami(EmlakDbContext db, IIlanServisi i, IMusteriServisi m, IEvSahibiServisi e, IRandevuServisi r, IPanelServisi p, IPortfoyServisi pf)
-    { Db = db; Ilanlar = i; Musteriler = m; EvSahipleri = e; Randevular = r; Panel = p; Portfoy = pf; }
+    { Db = db; Ilanlar = i; Musteriler = m; EvSahipleri = e; Randevular = r; Panel = p; Portfoy = pf; Hesaplar = new HesapServisi(db); }
+
+    /// <summary>Bu kapsamın emlakçısı (oturum açılmamışsa null).</summary>
+    public int? AktifEmlakciId => Db.AktifEmlakciId;
 
     public void Dispose() => Db.Dispose();
 }
@@ -59,6 +63,12 @@ public sealed class ServisFabrikasi
 
     public IDbContextFactory<EmlakDbContext> ContextFactory { get; }
 
+    /// <summary>
+    /// Oturum açmış emlakçı. Girişten sonra atanır; bundan sonra üretilen her kapsam yalnızca bu emlakçının
+    /// özel kayıtlarını görür ve başkasının kaydını değiştiremez (bkz. <see cref="EmlakDbContext.AktifEmlakciId"/>).
+    /// </summary>
+    public int? AktifEmlakciId { get; set; }
+
     /// <param name="depolamaYolu">Fotoğrafların bulunduğu kök klasör (PDF için). Boşsa kullanıcı veri klasörü.</param>
     public ServisFabrikasi(string baglanti, string? depolamaYolu = null, TimeProvider? zaman = null)
     {
@@ -73,6 +83,7 @@ public sealed class ServisFabrikasi
     public ServisKapsami Olustur()
     {
         var db = ContextFactory.CreateDbContext();
+        db.AktifEmlakciId = AktifEmlakciId;
         IIlanRepository ilan = new IlanRepository(db);
         IMusteriRepository musteri = new MusteriRepository(db);
         IEvSahibiRepository sahip = new EvSahibiRepository(db);
@@ -110,6 +121,7 @@ public static class EmlakServisKayitlari
         s.AddScoped<IPanelServisi, PanelServisi>();
         s.AddScoped<IPortfoyServisi, PortfoyServisi>();
         s.AddScoped<IVitrinServisi, VitrinServisi>();
+        s.AddScoped<HesapServisi>();
         return s;
     }
 }

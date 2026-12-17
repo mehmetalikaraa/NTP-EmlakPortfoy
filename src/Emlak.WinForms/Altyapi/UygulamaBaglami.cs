@@ -1,4 +1,5 @@
 using Emlak.Data;
+using Emlak.Data.Models;
 using Emlak.Data.Services;
 using Emlak.WinForms.Ai;
 using Emlak.WinForms.Core.Ayarlar;
@@ -41,6 +42,12 @@ public sealed class UygulamaBaglami
     public UygulamaTercihleri Tercihler { get; }
     public TercihDeposu TercihDeposu { get; }
     public IBaglantiAyarDeposu BaglantiDeposu { get; }
+
+    /// <summary>Oturum açmış emlakçı. Kendi ilanlarını ayırt etmek (düzenleme yetkisi, harita rengi) için kullanılır.</summary>
+    public Kullanici Emlakci { get; init; } = new();
+
+    /// <summary>İlan oturum açmış emlakçıya mı ait? (Yalnızca sahibi düzenleyip silebilir.)</summary>
+    public bool BenimMi(Ilan ilan) => ilan.EmlakciId is { } id && id == Emlakci.Id;
 
     /// <summary>Durum çubuğunda gösterilen "sunucu / veritabanı" metni (parola içermez).</summary>
     public string BaglantiOzeti { get; }

@@ -14,7 +14,7 @@ public static class IlanEndpoints
         var g = api.MapGroup("/ilanlar");
 
         g.MapGet("", async (EmlakDbContext db, string? durum, string? tur, string? tip, string? il, string? ilce,
-            decimal? minFiyat, decimal? maxFiyat, string? q, int? sayfa, int? sayfaBoyutu) =>
+            decimal? minFiyat, decimal? maxFiyat, string? q, int? sayfa, int? sayfaBoyutu, bool? benim) =>
         {
             if (!Yardimcilar.EnumCoz(durum, out IlanDurumu? dr) | !Yardimcilar.EnumCoz(tur, out IlanTuru? tr) | !Yardimcilar.EnumCoz(tip, out IlanTipi? tp))
                 return Yardimcilar.Hata(400, "durum, tur veya tip değeri geçersiz.");
@@ -30,20 +30,22 @@ public static class IlanEndpoints
             if (maxFiyat is not null) sorgu = sorgu.Where(i => i.Fiyat <= maxFiyat);
             if (!string.IsNullOrWhiteSpace(q))
                 sorgu = sorgu.Where(i => EF.Functions.ILike(i.Baslik, "%" + EscapeLike(q.Trim()) + "%"));
+            // benim=true: İlanlarım (yalnızca oturum açmış emlakçının ilanları); yoksa tüm emlakçıların ilanları.
+            if (benim == true) sorgu = sorgu.Where(i => i.EmlakciId == db.AktifEmlakciId);
             var toplam = await sorgu.CountAsync();
-            var liste = await sorgu.Include(i => i.Fotograflar).OrderByDescending(i => i.OlusturmaTarihi).ThenByDescending(i => i.Id)
+            var liste = await sorgu.Include(i => i.Fotograflar).Include(i => i.Emlakci).OrderByDescending(i => i.OlusturmaTarihi).ThenByDescending(i => i.Id)
                 .Skip((s - 1) * b).Take(b).ToListAsync();
             return Results.Ok(new SayfaliSonuc<IlanDto>(liste.Select(i => i.ToDto()).ToList(), toplam, s, b));
         });
 
         g.MapGet("/{id:int}", async (int id, EmlakDbContext db) =>
-            await db.Ilanlar.AsNoTracking().Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.Id == id) is { } i
+            await db.Ilanlar.AsNoTracking().Include(i => i.Fotograflar).Include(i => i.Emlakci).FirstOrDefaultAsync(i => i.Id == id) is { } i
                 ? Results.Ok(i.ToDto()) : Yardimcilar.Hata(404, "İlan bulunamadı."));
 
         g.MapPost("", async (IlanKaydetDto d, EmlakDbContext db) =>
         {
             if (await EvSahibiGecersizMi(db, d.EvSahibiId)) return Yardimcilar.Hata(400, "Ev sahibi bulunamadı.");
-            var ilan = new Ilan { Durum = d.Durum ?? IlanDurumu.Aktif };
+            var ilan = new Ilan { Durum = d.Durum ?? IlanDurumu.Aktif, EmlakciId = db.AktifEmlakciId };
             Uygula(ilan, d);
             for (int deneme = 0; ; deneme++)
             {
@@ -60,6 +62,7 @@ public static class IlanEndpoints
         {
             var ilan = await db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.Id == id);
             if (ilan is null) return Yardimcilar.Hata(404, "İlan bulunamadı.");
+            if (Yardimcilar.SahipDegilse(db, ilan) is { } yasak) return yasak;
             if (await EvSahibiGecersizMi(db, d.EvSahibiId)) return Yardimcilar.Hata(400, "Ev sahibi bulunamadı.");
             Uygula(ilan, d);
             if (d.Durum is { } durum) ilan.Durum = durum;
@@ -72,6 +75,7 @@ public static class IlanEndpoints
         {
             var ilan = await db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.Id == id);
             if (ilan is null) return Yardimcilar.Hata(404, "İlan bulunamadı.");
+            if (Yardimcilar.SahipDegilse(db, ilan) is { } yasak) return yasak;
             ilan.Durum = d.Durum;
             ilan.GuncellemeTarihi = DateTime.UtcNow;
             await db.SaveChangesAsync();
@@ -82,6 +86,7 @@ public static class IlanEndpoints
         {
             var ilan = await db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.Id == id);
             if (ilan is null) return Yardimcilar.Hata(404, "İlan bulunamadı.");
+            if (Yardimcilar.SahipDegilse(db, ilan) is { } yasak) return yasak;
             var dosyalar = ilan.Fotograflar.Select(f => f.DosyaYolu).ToList();
             db.Ilanlar.Remove(ilan);
             await db.SaveChangesAsync();
@@ -93,6 +98,7 @@ public static class IlanEndpoints
         {
             var ilan = await db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.Id == id);
             if (ilan is null) return Yardimcilar.Hata(404, "İlan bulunamadı.");
+            if (Yardimcilar.SahipDegilse(db, ilan) is { } yasak) return yasak;
             if (ilan.Fotograflar.Count >= MaksFotoSayisi) return Yardimcilar.Hata(400, $"Bir ilana en fazla {MaksFotoSayisi} fotoğraf eklenebilir.");
             if (dosya.Length == 0 || dosya.Length > MaksFotoBoyut) return Yardimcilar.Hata(400, "Fotoğraf 5 MB'tan küçük olmalı.");
             var baslik = new byte[12];
@@ -116,8 +122,9 @@ public static class IlanEndpoints
 
         g.MapDelete("/{id:int}/fotograf/{fotoId:int}", async (int id, int fotoId, EmlakDbContext db, DosyaDepolama depo) =>
         {
-            var foto = await db.IlanFotograflari.FirstOrDefaultAsync(f => f.Id == fotoId && f.IlanId == id);
+            var foto = await db.IlanFotograflari.Include(f => f.Ilan).FirstOrDefaultAsync(f => f.Id == fotoId && f.IlanId == id);
             if (foto is null) return Yardimcilar.Hata(404, "Fotoğraf bulunamadı.");
+            if (Yardimcilar.SahipDegilse(db, foto.Ilan!) is { } yasak) return yasak;
             db.IlanFotograflari.Remove(foto);
             await db.SaveChangesAsync();
             DosyaSil(depo, foto.DosyaYolu);

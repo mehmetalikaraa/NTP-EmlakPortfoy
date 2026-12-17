@@ -74,10 +74,18 @@ using (var scope = app.Services.CreateScope())
 app.UseExceptionHandler(h => h.Run(async ctx =>
 {
     var hata = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-    var kod = hata is BadHttpRequestException b ? b.StatusCode : StatusCodes.Status500InternalServerError;
+    var (kod, baslik) = hata switch
+    {
+        BadHttpRequestException b => (b.StatusCode, "Geçersiz istek."),
+        // Başka emlakçının kaydına yazma girişimi (EmlakDbContext sahiplik denetimi).
+        Emlak.Data.Hatalar.YetkiHatasi y => (StatusCodes.Status403Forbidden, y.Message),
+        Emlak.Data.Hatalar.DogrulamaHatasi d => (StatusCodes.Status400BadRequest, d.Message),
+        Emlak.Data.Hatalar.KayitBulunamadiHatasi k => (StatusCodes.Status404NotFound, k.Message),
+        Emlak.Data.Hatalar.CakismaHatasi c => (StatusCodes.Status409Conflict, c.Message),
+        _ => (StatusCodes.Status500InternalServerError, "Beklenmeyen bir hata oluştu.")
+    };
     ctx.Response.StatusCode = kod;
-    await Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(ctx.Response,
-        new { title = kod == 500 ? "Beklenmeyen bir hata oluştu." : "Geçersiz istek.", status = kod });
+    await Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(ctx.Response, new { title = baslik, detail = baslik, status = kod });
 }));
 // Telefon paneli (PWA): wwwroot/m altında, /m/ adresinden açılır.
 app.Use(async (ctx, next) =>
@@ -109,6 +117,14 @@ app.UseWhen(c => HttpMethods.IsGet(c.Request.Method)
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+// Oturum açmış emlakçının kimliği bu isteğin DbContext'ine verilir: özel kayıtlar filtrelenir, yazmalar sahiplik denetiminden geçer.
+app.Use(async (ctx, next) =>
+{
+    if (int.TryParse(ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? ctx.User.FindFirst("sub")?.Value, out var emlakciId))
+        ctx.RequestServices.GetRequiredService<EmlakDbContext>().AktifEmlakciId = emlakciId;
+    await next();
+});
 app.UseAuthorization();
 
 app.MapRazorPages().AllowAnonymous();

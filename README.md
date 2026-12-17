@@ -10,6 +10,12 @@ Nesne Tabanlı Programlama dönem projesidir.
 
 ## Özellikler
 
+- **Çok emlakçılı:** her emlakçı kendi hesabıyla girer (masaüstünde giriş / yeni hesap penceresi, API'de `/api/auth/login` ve `/api/auth/kayit`).
+  İlanlar herkese görünür: **Harita**'da sizin ilanlarınız yeşil-mavi, diğer emlakçılarınkiler turuncu iğnedir; başka emlakçının ilanında adı ve telefonu görünür.
+  **İlanlarım** yalnızca kendi ilanlarınızı listeler; yalnızca ilanın sahibi düzenler, siler, fotoğraf ekler. Müşteriler, ev sahipleri, randevular,
+  portföyler ve çalışma saatleri emlakçıya özeldir. Müşterinin sitede aldığı randevu, ilanın sahibine düşer. Yetki denetimi tek noktadadır:
+  `EmlakDbContext` (sorgu filtreleri + kaydederken sahiplik denetimi, ihlalde `YetkiHatasi`).
+  Tek emlakçılı sürümden kalan kayıtlar, açılan **ilk hesaba** otomatik aktarılır.
 - İlan yönetimi: ekle, düzenle, sil, fotoğraf, durum (aktif / satıldı / kiralandı / pasif)
 - Müşteri kriterleri (bölge, bütçe, oda, m²) ve ev sahibi kayıtları
 - Müşteri kriterine göre ilanları **uyum yüzdesiyle** sıralama; yeni ilana uyan müşterileri gösterme

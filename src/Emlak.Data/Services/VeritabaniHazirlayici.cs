@@ -23,6 +23,7 @@ public static class VeritabaniHazirlayici
                 if ((bool)(await kontrol.ExecuteScalarAsync())!)
                 {
                     await KonumKolonlariniEkleAsync(baglanti, log);
+                    await CokluEmlakciKolonlariniEkleAsync(baglanti, log);
                     return;
                 }
             }
@@ -75,6 +76,66 @@ public static class VeritabaniHazirlayici
         log.LogInformation("İlanlara harita konumu kolonları eklendi; {Sayi} ilana yaklaşık konum verildi.", ilanlar.Count);
     }
 
+    /// <summary>Sahibi olan tablolar (emlakci_id kolonu taşıyanlar).</summary>
+    internal static readonly string[] SahipliTablolar = { "ilanlar", "ev_sahipleri", "musteriler", "randevular", "portfoyler", "musait_saatler" };
+
+    /// <summary>
+    /// Şema güncellemesi: tek emlakçılı sürümle kurulmuş veritabanlarına emlakçı sahipliği kolonlarını ekler ve randevu
+    /// çakışma kısıtını emlakçı bazlı yapar. Mevcut kayıtlar sahipsiz (null) kalır; ilk emlakçı hesabı açılınca ona aktarılır.
+    /// </summary>
+    private static async Task CokluEmlakciKolonlariniEkleAsync(System.Data.Common.DbConnection baglanti, ILogger log)
+    {
+        await using (var sorgu = baglanti.CreateCommand())
+        {
+            sorgu.CommandText = "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ilanlar' AND column_name = 'emlakci_id')";
+            if ((bool)(await sorgu.ExecuteScalarAsync())!) return;
+        }
+        var sql = new System.Text.StringBuilder("""
+            ALTER TABLE kullanicilar ADD COLUMN IF NOT EXISTS telefon varchar(30),
+                                     ADD COLUMN IF NOT EXISTS olusturma_tarihi timestamptz NOT NULL DEFAULT now();
+            """);
+        foreach (var t in SahipliTablolar)
+        {
+            var silinince = t == "musait_saatler" ? "CASCADE" : "SET NULL";
+            sql.AppendLine($"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS emlakci_id integer REFERENCES kullanicilar(id) ON DELETE {silinince};");
+        }
+        sql.Append("""
+            CREATE INDEX IF NOT EXISTS ix_ilanlar_emlakci ON ilanlar (emlakci_id);
+            CREATE INDEX IF NOT EXISTS ix_randevular_emlakci ON randevular (emlakci_id);
+            ALTER TABLE randevular DROP CONSTRAINT IF EXISTS ex_randevular_cakisma;
+            ALTER TABLE randevular ADD CONSTRAINT ex_randevular_cakisma
+                EXCLUDE USING gist (emlakci_id WITH =, tstzrange(baslangic, bitis) WITH &&) WHERE (durum IN ('bekliyor','onaylandi'));
+            """);
+        await using var komut = baglanti.CreateCommand();
+        komut.CommandText = sql.ToString();
+        await komut.ExecuteNonQueryAsync();
+        log.LogInformation("Veritabanı çoklu emlakçı yapısına güncellendi.");
+    }
+
+    /// <summary>
+    /// Sahipsiz (emlakci_id boş) kayıtları ilk açılan emlakçı hesabına aktarır. Tek emlakçılı sürümden gelen veriler
+    /// böylece kaybolmaz. Henüz hesap yoksa hiçbir şey yapmaz. Aktarılan kayıt sayısını döndürür.
+    /// </summary>
+    public static async Task<int> SahipsizKayitlariAktarAsync(EmlakDbContext db, CancellationToken ct = default)
+    {
+        var ilk = await db.Kullanicilar.OrderBy(k => k.Id).Select(k => (int?)k.Id).FirstOrDefaultAsync(ct);
+        if (ilk is null) return 0;
+        var toplam = 0;
+        foreach (var t in SahipliTablolar)
+#pragma warning disable EF1002 // tablo adları sabit listeden gelir; kullanıcı girdisi yok
+            toplam += await db.Database.ExecuteSqlRawAsync($"UPDATE {t} SET emlakci_id = {ilk.Value} WHERE emlakci_id IS NULL", ct);
+#pragma warning restore EF1002
+        return toplam;
+    }
+
+    /// <summary>Emlakçının hiç çalışma saati yoksa varsayılanı (Pzt-Cmt 09:00-18:00) ekler. SaveChanges çağırmaz.</summary>
+    public static async Task CalismaSaatleriniTohumlaAsync(EmlakDbContext db, Kullanici emlakci, CancellationToken ct = default)
+    {
+        if (emlakci.Id != 0 && await db.MusaitSaatler.IgnoreQueryFilters().AnyAsync(s => s.EmlakciId == emlakci.Id, ct)) return;
+        for (int gun = 1; gun <= 6; gun++) // Pzt..Cmt
+            db.MusaitSaatler.Add(new MusaitSaat { EmlakciId = emlakci.Id == 0 ? null : emlakci.Id, Baslangic = new TimeOnly(9, 0), Bitis = new TimeOnly(18, 0), GunHaftasi = gun });
+    }
+
     public static async Task TohumlaAsync(EmlakDbContext db, string? adminSifre, bool ornekVeri, ILogger log)
     {
         if (!await db.Kullanicilar.AnyAsync(k => k.KullaniciAdi == "admin"))
@@ -89,17 +150,24 @@ public static class VeritabaniHazirlayici
             }
         }
 
-        if (!await db.MusaitSaatler.AnyAsync())
-            for (int gun = 1; gun <= 6; gun++) // Pzt..Cmt
-                db.MusaitSaatler.Add(new MusaitSaat { GunHaftasi = gun, Baslangic = new TimeOnly(9, 0), Bitis = new TimeOnly(18, 0) });
+        await db.SaveChangesAsync();
+        // Sahipsiz eski kayıtlar ilk emlakçıya geçer; çalışma saati olmayan emlakçılara varsayılan saatler eklenir.
+        var aktarilan = await SahipsizKayitlariAktarAsync(db);
+        if (aktarilan > 0) log.LogInformation("{Sayi} sahipsiz kayıt ilk emlakçı hesabına aktarıldı.", aktarilan);
+        foreach (var k in await db.Kullanicilar.ToListAsync())
+        {
+            if (await db.MusaitSaatler.IgnoreQueryFilters().AnyAsync(s => s.EmlakciId == k.Id)) continue;
+            await CalismaSaatleriniTohumlaAsync(db, k);
+        }
+        var ilkEmlakci = await db.Kullanicilar.OrderBy(k => k.Id).Select(k => (int?)k.Id).FirstOrDefaultAsync();
 
         if (ornekVeri && !await db.Ilanlar.AnyAsync())
         {
             var sahipler = new[]
             {
-                new EvSahibi { AdSoyad = "Mehmet Yıldız", Telefon = "0532 111 22 33", Email = "mehmet@example.com" },
-                new EvSahibi { AdSoyad = "Ayşe Kaya", Telefon = "0533 222 33 44" },
-                new EvSahibi { AdSoyad = "Hasan Demir", Telefon = "0535 333 44 55", Not = "Sadece hafta içi aranabilir." },
+                new EvSahibi { EmlakciId = ilkEmlakci, AdSoyad = "Mehmet Yıldız", Telefon = "0532 111 22 33", Email = "mehmet@example.com" },
+                new EvSahibi { EmlakciId = ilkEmlakci, AdSoyad = "Ayşe Kaya", Telefon = "0533 222 33 44" },
+                new EvSahibi { EmlakciId = ilkEmlakci, AdSoyad = "Hasan Demir", Telefon = "0535 333 44 55", Not = "Sadece hafta içi aranabilir." },
             };
             db.EvSahipleri.AddRange(sahipler);
 
@@ -107,7 +175,7 @@ public static class VeritabaniHazirlayici
             Ilan I(string baslik, IlanTuru tur, IlanTipi tip, decimal fiyat, string il, string ilce, string mah, string? oda, int m2, int yas, int? kat, IlanDurumu durum = IlanDurumu.Aktif, int sahip = 0) =>
                 new()
                 {
-                    Baslik = baslik, Tur = tur, Tip = tip, Fiyat = fiyat, Il = il, Ilce = ilce, Mahalle = mah, OdaSayisi = oda,
+                    EmlakciId = ilkEmlakci, Baslik = baslik, Tur = tur, Tip = tip, Fiyat = fiyat, Il = il, Ilce = ilce, Mahalle = mah, OdaSayisi = oda,
                     Oda = IlanKodUretici.OdaToplam(oda), M2 = m2, BinaYasi = yas, Kat = kat, Durum = durum,
                     Aciklama = $"{baslik}. Merkezi konumda, bakımlı ve yatırıma uygun. Detaylar için randevu alabilirsiniz.",
                     EvSahibi = sahipler[sahip % 3], HerkeseAcikKod = IlanKodUretici.Uret(),
@@ -131,11 +199,11 @@ public static class VeritabaniHazirlayici
                 I("Yenimahalle'de Pasif 2+1", IlanTuru.Satilik, IlanTipi.Daire, 2_950_000, "Ankara", "Yenimahalle", "Batıkent", "2+1", 100, 11, 5, IlanDurumu.Pasif, 2));
 
             db.Musteriler.AddRange(
-                new Musteri { AdSoyad = "Ali Veli", Telefon = "0541 100 10 10", ArananTur = IlanTuru.Satilik, MinFiyat = 5_000_000, MaxFiyat = 7_000_000, ArananIl = "İstanbul", ArananIlce = "Kadıköy", MinOda = 3, MaxOda = 4, MinM2 = 120 },
-                new Musteri { AdSoyad = "Zeynep Arslan", Telefon = "0542 200 20 20", ArananTur = IlanTuru.Kiralik, MaxFiyat = 30_000, ArananIl = "İstanbul", MinOda = 2, MaxOda = 3 },
-                new Musteri { AdSoyad = "Can Öztürk", Telefon = "0543 300 30 30", ArananTur = IlanTuru.Satilik, MaxFiyat = 3_000_000, ArananIl = "Ankara", MinOda = 3, MaxOda = 3, MinM2 = 90 },
-                new Musteri { AdSoyad = "Elif Şahin", Telefon = "0544 400 40 40", Email = "elif@example.com", ArananTur = IlanTuru.Satilik, MinFiyat = 10_000_000, ArananIl = "İzmir", ArananIlce = "Çeşme", MinOda = 4 },
-                new Musteri { AdSoyad = "Burak Çelik", Telefon = "0545 500 50 50", ArananTur = IlanTuru.Kiralik, ArananIl = "İzmir", MaxFiyat = 25_000, MinOda = 2, MaxOda = 3, MinM2 = 80 });
+                new Musteri { EmlakciId = ilkEmlakci, AdSoyad = "Ali Veli", Telefon = "0541 100 10 10", ArananTur = IlanTuru.Satilik, MinFiyat = 5_000_000, MaxFiyat = 7_000_000, ArananIl = "İstanbul", ArananIlce = "Kadıköy", MinOda = 3, MaxOda = 4, MinM2 = 120 },
+                new Musteri { EmlakciId = ilkEmlakci, AdSoyad = "Zeynep Arslan", Telefon = "0542 200 20 20", ArananTur = IlanTuru.Kiralik, MaxFiyat = 30_000, ArananIl = "İstanbul", MinOda = 2, MaxOda = 3 },
+                new Musteri { EmlakciId = ilkEmlakci, AdSoyad = "Can Öztürk", Telefon = "0543 300 30 30", ArananTur = IlanTuru.Satilik, MaxFiyat = 3_000_000, ArananIl = "Ankara", MinOda = 3, MaxOda = 3, MinM2 = 90 },
+                new Musteri { EmlakciId = ilkEmlakci, AdSoyad = "Elif Şahin", Telefon = "0544 400 40 40", Email = "elif@example.com", ArananTur = IlanTuru.Satilik, MinFiyat = 10_000_000, ArananIl = "İzmir", ArananIlce = "Çeşme", MinOda = 4 },
+                new Musteri { EmlakciId = ilkEmlakci, AdSoyad = "Burak Çelik", Telefon = "0545 500 50 50", ArananTur = IlanTuru.Kiralik, ArananIl = "İzmir", MaxFiyat = 25_000, MinOda = 2, MaxOda = 3, MinM2 = 80 });
         }
         await db.SaveChangesAsync();
     }
