@@ -12,8 +12,8 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 
-var baglanti = cfg.GetConnectionString("Default")
-    ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil (ortam değişkeni ConnectionStrings__Default veya appsettings).");
+var baglanti = BaglantiDizesi.Duzelt(cfg.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil (ortam değişkeni ConnectionStrings__Default veya appsettings)."));
 var jwt = cfg.GetSection("Jwt").Get<JwtAyarlari>() ?? new JwtAyarlari();
 if (string.IsNullOrEmpty(jwt.Key) || jwt.Key.Length < 32)
     throw new InvalidOperationException("Jwt:Key en az 32 karakter olmalı (ortam değişkeni Jwt__Key).");

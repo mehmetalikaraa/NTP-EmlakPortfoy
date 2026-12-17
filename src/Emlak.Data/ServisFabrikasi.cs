@@ -16,6 +16,40 @@ public static class EmlakDbAyarlari
         b.UseNpgsql(baglanti).UseSnakeCaseNamingConvention();
 }
 
+/// <summary>
+/// Bağlantı dizesini Npgsql biçimine getirir. Neon/Supabase gibi bulut sağlayıcıların verdiği
+/// "postgresql://kullanici:parola@sunucu/veritabani?sslmode=require" adresleri de kabul edilir.
+/// </summary>
+public static class BaglantiDizesi
+{
+    public static string Duzelt(string baglanti)
+    {
+        var b = baglanti.Trim();
+        if (!b.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) && !b.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+            return b;
+        var uri = new Uri(b);
+        var kullanici = uri.UserInfo.Split(':', 2);
+        var n = new Npgsql.NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.IsDefaultPort || uri.Port <= 0 ? 5432 : uri.Port,
+            Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+            Username = Uri.UnescapeDataString(kullanici[0]),
+            Password = kullanici.Length > 1 ? Uri.UnescapeDataString(kullanici[1]) : null,
+            // Bulut veritabanları şifreli bağlantı ister.
+            SslMode = Npgsql.SslMode.Require,
+        };
+        foreach (var parca in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = parca.Split('=', 2);
+            if (kv.Length == 2 && kv[0].Equals("sslmode", StringComparison.OrdinalIgnoreCase)
+                && Enum.TryParse<Npgsql.SslMode>(kv[1].Replace("-", ""), true, out var mod))
+                n.SslMode = mod;
+        }
+        return n.ConnectionString;
+    }
+}
+
 /// <summary>Bağlantı dizesinden her çağrıda yeni EmlakDbContext üreten IDbContextFactory.</summary>
 public sealed class EmlakDbContextFactory : IDbContextFactory<EmlakDbContext>
 {
@@ -24,7 +58,7 @@ public sealed class EmlakDbContextFactory : IDbContextFactory<EmlakDbContext>
     public EmlakDbContextFactory(string baglanti)
     {
         if (string.IsNullOrWhiteSpace(baglanti)) throw new ArgumentException("Bağlantı dizesi boş olamaz.", nameof(baglanti));
-        _opsiyon = EmlakDbAyarlari.Olustur(baglanti).Options;
+        _opsiyon = EmlakDbAyarlari.Olustur(BaglantiDizesi.Duzelt(baglanti)).Options;
     }
 
     public EmlakDbContext CreateDbContext() => new(_opsiyon);
@@ -76,7 +110,7 @@ public sealed class ServisFabrikasi
     public ServisFabrikasi(string baglanti, string? depolamaYolu = null, TimeProvider? zaman = null)
     {
         ContextFactory = new EmlakDbContextFactory(baglanti);
-        Baglanti = baglanti;
+        Baglanti = BaglantiDizesi.Duzelt(baglanti);
         _zaman = zaman ?? TimeProvider.System;
         var yol = string.IsNullOrWhiteSpace(depolamaYolu)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Emlak", "yuklemeler")

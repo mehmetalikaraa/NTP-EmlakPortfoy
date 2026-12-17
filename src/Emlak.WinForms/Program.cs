@@ -30,7 +30,11 @@ internal static class Program
         TemaUygula(tercihler.Tema);
         TurkceYerellestirme.Uygula();
 
-        IBaglantiAyarDeposu baglantiDeposu = new BaglantiAyarDeposu();
+        // Yayınlanan exe'nin içinde bulut.json varsa (bkz. yayinla.ps1) bulut veritabanına ve sitesine kendiliğinden bağlanılır.
+        var bulut = BulutAyarlari.Yukle(typeof(Program).Assembly);
+        if (!string.IsNullOrWhiteSpace(bulut?.SiteAdresi) && tercihler.GenelUrl == UygulamaTercihleri.VarsayilanGenelUrl)
+            tercihler.GenelUrl = bulut.SiteAdresi.Trim().TrimEnd('/');
+        IBaglantiAyarDeposu baglantiDeposu = new BaglantiAyarDeposu(gomuluBaglanti: () => string.IsNullOrWhiteSpace(bulut?.Veritabani) ? null : BaglantiDizesi.Duzelt(bulut.Veritabani));
         var yuklemeKlasoru = IlanFotografDeposu.VarsayilanKlasor();
         var baglanti = BaglantiKur(baglantiDeposu, yuklemeKlasoru, out var fabrika, out var ozet);
         if (baglanti is null || fabrika is null) return; // kullanıcı bağlantı penceresinden vazgeçti

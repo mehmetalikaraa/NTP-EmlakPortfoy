@@ -109,6 +109,22 @@ dotnet run --project src/Emlak.Api
 ```
 Tarayıcıda `http://localhost:5235/` (`dotnet run` varsayılanı; `launchSettings.json`). Müşteri tarafından alınan randevular aynı veritabanına yazıldığı için masaüstü uygulamasında hemen görünür.
 
+### 5. Bulut kurulumu (birden çok emlakçı, hiçbir şey kurmadan)
+
+Masaüstü uygulaması doğrudan buluttaki PostgreSQL'e bağlanır; müşteri sitesi ve telefon paneli (API) Docker ile yayınlanır.
+Fotoğraflar da veritabanında tutulur (`ilan_fotograf_verileri`), böylece her bilgisayar ve site aynı fotoğrafları görür.
+
+1. **Veritabanı (Neon, ücretsiz):** [neon.com](https://neon.com) → proje oluşturun → *Connect* → bağlantı adresini kopyalayın
+   (`postgresql://...neon.tech/neondb?sslmode=require`). Bu adres Npgsql biçimine kendiliğinden çevrilir.
+2. **Site + API (Render, ücretsiz):** [render.com](https://render.com) → *New → Blueprint* → bu repoyu seçin (`render.yaml`).
+   `ConnectionStrings__Default` için Neon adresini, `Uygulama__GenelUrl` için Render'ın verdiği adresi girin. `Jwt__Key` otomatik üretilir.
+   Ücretsiz planda servis boştayken uyur; ilk istek yarım dakika kadar sürebilir.
+3. **Masaüstü exe:** `src/Emlak.WinForms/bulut.example.json` dosyasını `bulut.json` adıyla kopyalayıp Neon adresini ve site adresini yazın,
+   sonra Windows'ta `.\yayinla.ps1`. Çıkan `yayin\EmlakPortfoy.exe` .NET ve DevExpress'i içinde taşır; emlakçılar yalnızca bu dosyayı çalıştırır,
+   açılışta kendi hesaplarını oluşturur. `bulut.json` parola içerir, repoya eklenmez (`.gitignore`).
+
+> Not: veritabanı parolası exe'nin içindedir; yetki denetimi uygulamada yapılır. Dönem projesi için yeterli, gerçek kullanımda masaüstünün de API üzerinden çalışması gerekir.
+
 ### Testler
 ```bash
 dotnet test Emlak.sln
