@@ -1,6 +1,7 @@
 using System.Globalization;
 using Emlak.Data.Models;
 using Emlak.Data.Repositories;
+using Emlak.Data.Services;
 using Emlak.Data.YapayZeka;
 using Emlak.Shared;
 
@@ -57,6 +58,12 @@ public sealed class AiEntegrasyonu
 
     public Task<string> PortfoyNotuUretAsync(Musteri musteri, IReadOnlyList<Ilan> ilanlar, CancellationToken ct = default) =>
         EtkinServis().PortfoyNotuUretAsync(musteri, ilanlar, ct);
+
+    public Task<string> EslesmeGerekcesiUretAsync(Musteri musteri, Ilan ilan, int uyum, EslesmeNedenleri nedenler, CancellationToken ct = default) =>
+        EtkinServis().EslesmeGerekcesiUretAsync(musteri, ilan, uyum, nedenler, ct);
+
+    public Task<string> IlanAnaliziYorumlaAsync(IlanAnalizi analiz, CancellationToken ct = default) =>
+        EtkinServis().IlanAnaliziYorumlaAsync(analiz, ct);
 
     // ---- Kriter yardımcıları (Emlak.Data.YapayZeka uzantılarını sarar) ----
 
