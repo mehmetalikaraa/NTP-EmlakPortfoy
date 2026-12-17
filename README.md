@@ -10,6 +10,12 @@ Nesne Tabanlı Programlama dönem projesidir.
 
 ## Özellikler
 
+- **Çok emlakçılı:** her emlakçı kendi hesabıyla girer (masaüstünde giriş / yeni hesap penceresi, API'de `/api/auth/login` ve `/api/auth/kayit`).
+  İlanlar herkese görünür: **Harita**'da sizin ilanlarınız yeşil-mavi, diğer emlakçılarınkiler turuncu iğnedir; başka emlakçının ilanında adı ve telefonu görünür.
+  **İlanlarım** yalnızca kendi ilanlarınızı listeler; yalnızca ilanın sahibi düzenler, siler, fotoğraf ekler. Müşteriler, ev sahipleri, randevular,
+  portföyler ve çalışma saatleri emlakçıya özeldir. Müşterinin sitede aldığı randevu, ilanın sahibine düşer. Yetki denetimi tek noktadadır:
+  `EmlakDbContext` (sorgu filtreleri + kaydederken sahiplik denetimi, ihlalde `YetkiHatasi`).
+  Tek emlakçılı sürümden kalan kayıtlar, açılan **ilk hesaba** otomatik aktarılır.
 - İlan yönetimi: ekle, düzenle, sil, fotoğraf, durum (aktif / satıldı / kiralandı / pasif)
 - Müşteri kriterleri (bölge, bütçe, oda, m²) ve ev sahibi kayıtları
 - Müşteri kriterine göre ilanları **uyum yüzdesiyle** sıralama; yeni ilana uyan müşterileri gösterme
@@ -102,6 +108,22 @@ export Seed__AdminSifre="<emlakci-giris-parolasi>"
 dotnet run --project src/Emlak.Api
 ```
 Tarayıcıda `http://localhost:5235/` (`dotnet run` varsayılanı; `launchSettings.json`). Müşteri tarafından alınan randevular aynı veritabanına yazıldığı için masaüstü uygulamasında hemen görünür.
+
+### 5. Bulut kurulumu (birden çok emlakçı, hiçbir şey kurmadan)
+
+Masaüstü uygulaması doğrudan buluttaki PostgreSQL'e bağlanır; müşteri sitesi ve telefon paneli (API) Docker ile yayınlanır.
+Fotoğraflar da veritabanında tutulur (`ilan_fotograf_verileri`), böylece her bilgisayar ve site aynı fotoğrafları görür.
+
+1. **Veritabanı (Neon, ücretsiz):** [neon.com](https://neon.com) → proje oluşturun → *Connect* → bağlantı adresini kopyalayın
+   (`postgresql://...neon.tech/neondb?sslmode=require`). Bu adres Npgsql biçimine kendiliğinden çevrilir.
+2. **Site + API (Render, ücretsiz):** [render.com](https://render.com) → *New → Blueprint* → bu repoyu seçin (`render.yaml`).
+   `ConnectionStrings__Default` için Neon adresini, `Uygulama__GenelUrl` için Render'ın verdiği adresi girin. `Jwt__Key` otomatik üretilir.
+   Ücretsiz planda servis boştayken uyur; ilk istek yarım dakika kadar sürebilir.
+3. **Masaüstü exe:** `src/Emlak.WinForms/bulut.example.json` dosyasını `bulut.json` adıyla kopyalayıp Neon adresini ve site adresini yazın,
+   sonra Windows'ta `.\yayinla.ps1`. Çıkan `yayin\EmlakPortfoy.exe` .NET ve DevExpress'i içinde taşır; emlakçılar yalnızca bu dosyayı çalıştırır,
+   açılışta kendi hesaplarını oluşturur. `bulut.json` parola içerir, repoya eklenmez (`.gitignore`).
+
+> Not: veritabanı parolası exe'nin içindedir; yetki denetimi uygulamada yapılır. Dönem projesi için yeterli, gerçek kullanımda masaüstünün de API üzerinden çalışması gerekir.
 
 ### Testler
 ```bash

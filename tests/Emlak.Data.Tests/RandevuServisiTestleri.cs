@@ -59,12 +59,12 @@ public class RandevuServisiTestleri : VeritabaniTestiTabani
         var r = await Kapsam.Randevular.ElleEkleAsync(Ekle(ilan.Id, bas));
         var repo = new RandevuRepository(Kapsam.Db);
 
-        Assert.True(await repo.CakisanVarMiAsync(bas, bas.AddMinutes(30)));
-        Assert.False(await repo.CakisanVarMiAsync(bas, bas.AddMinutes(30), r.Id));
-        Assert.False(await repo.CakisanVarMiAsync(bas.AddMinutes(30), bas.AddMinutes(60)));
+        Assert.True(await repo.CakisanVarMiAsync(ilan.EmlakciId, bas, bas.AddMinutes(30)));
+        Assert.False(await repo.CakisanVarMiAsync(ilan.EmlakciId, bas, bas.AddMinutes(30), r.Id));
+        Assert.False(await repo.CakisanVarMiAsync(ilan.EmlakciId, bas.AddMinutes(30), bas.AddMinutes(60)));
 
         await Kapsam.Randevular.IptalAsync(r.Id);
-        Assert.False(await repo.CakisanVarMiAsync(bas, bas.AddMinutes(30)));
+        Assert.False(await repo.CakisanVarMiAsync(ilan.EmlakciId, bas, bas.AddMinutes(30)));
     }
 
     [Fact]

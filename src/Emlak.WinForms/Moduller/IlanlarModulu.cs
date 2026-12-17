@@ -47,7 +47,7 @@ public sealed class IlanlarModulu : ModulKontrolu
     private Dictionary<int, string?> _kapakYollari = new();
     private bool _filtreGuncelleniyor;
 
-    public IlanlarModulu(UygulamaBaglami baglam) : base(baglam, "İlanlar")
+    public IlanlarModulu(UygulamaBaglami baglam) : base(baglam, "İlanlarım")
     {
         _grid = UiYardimcisi.GridOlustur(out _view);
         GridiKur();
@@ -426,7 +426,8 @@ public sealed class IlanlarModulu : ModulKontrolu
     {
         var (ilanlar, sahipler) = await Baglam.Servisler.CalistirAsync(async (k, ct) =>
         {
-            var i = await IlanYukleyici.TumunuGetirAsync(k.Ilanlar, new IlanFiltre(), ct);
+            // İlanlarım: yalnızca oturum açan emlakçının ilanları. Diğer emlakçıların ilanları Harita'da görünür.
+            var i = await IlanYukleyici.TumunuGetirAsync(k.Ilanlar, new IlanFiltre { EmlakciId = k.AktifEmlakciId }, ct);
             var s = await k.EvSahipleri.ListeleAsync(ct);
             return (i, s);
         });

@@ -20,6 +20,11 @@
     <PackageReference Include="DevExpress.Win.Charts" Version="$(DevExpressVersion)" />
   </ItemGroup>
 
+  <!-- Bulut ayarları (veritabanı bağlantısı ve site adresi) yayında exe'nin içine gömülür. Dosya parola içerir, repoya konmaz. -->
+  <ItemGroup>
+    <EmbeddedResource Include="bulut.json" LogicalName="bulut.json" Condition="Exists('bulut.json')" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Emlak.Data\Emlak.Data.csproj" />
     <ProjectReference Include="..\Emlak.WinForms.Core\Emlak.WinForms.Core.csproj" />

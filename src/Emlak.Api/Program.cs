@@ -12,8 +12,8 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 
-var baglanti = cfg.GetConnectionString("Default")
-    ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil (ortam değişkeni ConnectionStrings__Default veya appsettings).");
+var baglanti = BaglantiDizesi.Duzelt(cfg.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil (ortam değişkeni ConnectionStrings__Default veya appsettings)."));
 var jwt = cfg.GetSection("Jwt").Get<JwtAyarlari>() ?? new JwtAyarlari();
 if (string.IsNullOrEmpty(jwt.Key) || jwt.Key.Length < 32)
     throw new InvalidOperationException("Jwt:Key en az 32 karakter olmalı (ortam değişkeni Jwt__Key).");
@@ -25,7 +25,7 @@ builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<JwtServisi>();
 builder.Services.AddSingleton<EslestirmeServisi>();
 builder.Services.AddSingleton(new DepolamaAyarlari { Yol = cfg["Depolama:Yol"] ?? Path.Combine(builder.Environment.ContentRootPath, "veri", "yuklemeler") });
-builder.Services.AddSingleton<DosyaDepolama>();
+builder.Services.AddSingleton(sp => new DosyaDepolama(sp.GetRequiredService<DepolamaAyarlari>()).VeritabanindanOku(baglanti));
 builder.Services.AddSingleton<PortfoyPdfServisi>();
 builder.Services.AddRazorPages();
 // Razor çıktısında Türkçe karakterler &#x131; gibi kaçışlanmasın.
@@ -74,10 +74,18 @@ using (var scope = app.Services.CreateScope())
 app.UseExceptionHandler(h => h.Run(async ctx =>
 {
     var hata = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-    var kod = hata is BadHttpRequestException b ? b.StatusCode : StatusCodes.Status500InternalServerError;
+    var (kod, baslik) = hata switch
+    {
+        BadHttpRequestException b => (b.StatusCode, "Geçersiz istek."),
+        // Başka emlakçının kaydına yazma girişimi (EmlakDbContext sahiplik denetimi).
+        Emlak.Data.Hatalar.YetkiHatasi y => (StatusCodes.Status403Forbidden, y.Message),
+        Emlak.Data.Hatalar.DogrulamaHatasi d => (StatusCodes.Status400BadRequest, d.Message),
+        Emlak.Data.Hatalar.KayitBulunamadiHatasi k => (StatusCodes.Status404NotFound, k.Message),
+        Emlak.Data.Hatalar.CakismaHatasi c => (StatusCodes.Status409Conflict, c.Message),
+        _ => (StatusCodes.Status500InternalServerError, "Beklenmeyen bir hata oluştu.")
+    };
     ctx.Response.StatusCode = kod;
-    await Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(ctx.Response,
-        new { title = kod == 500 ? "Beklenmeyen bir hata oluştu." : "Geçersiz istek.", status = kod });
+    await Microsoft.AspNetCore.Http.HttpResponseJsonExtensions.WriteAsJsonAsync(ctx.Response, new { title = baslik, detail = baslik, status = kod });
 }));
 // Telefon paneli (PWA): wwwroot/m altında, /m/ adresinden açılır.
 app.Use(async (ctx, next) =>
@@ -95,11 +103,15 @@ app.UseStaticFiles(new StaticFileOptions
         if (ad is "service-worker.js" or "manifest.webmanifest" or "index.html") c.Context.Response.Headers.CacheControl = "no-cache";
     }
 });
-app.UseStaticFiles(new StaticFileOptions
+// Fotoğraflar: yerel önbellekte yoksa veritabanından okunur (bkz. DosyaDepolama). Yol deseni dışındakiler 404.
+app.MapGet("/foto/{**yol}", (string yol, DosyaDepolama depo, HttpContext http) =>
 {
-    FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<DosyaDepolama>().Kok),
-    RequestPath = "/foto"
-});
+    if (VitrinYardimci.FotoUrl(yol) is null || depo.TamYol(yol) is not { } tam || !File.Exists(tam)) return Results.NotFound();
+    var tur = Path.GetExtension(tam).ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", _ => "image/jpeg" };
+    // Dosya adları benzersiz (guid) ve değişmez; tarayıcı uzun süre önbelleğe alabilir.
+    http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    return Results.File(tam, tur);
+}).AllowAnonymous();
 // Herkese açık site için 404/5xx sayfaları (yalnızca tarayıcı GET istekleri; API, PWA ve dosyalar etkilenmez).
 app.UseWhen(c => HttpMethods.IsGet(c.Request.Method)
         && !c.Request.Path.StartsWithSegments("/api") && !c.Request.Path.StartsWithSegments("/m")
@@ -109,6 +121,14 @@ app.UseWhen(c => HttpMethods.IsGet(c.Request.Method)
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+// Oturum açmış emlakçının kimliği bu isteğin DbContext'ine verilir: özel kayıtlar filtrelenir, yazmalar sahiplik denetiminden geçer.
+app.Use(async (ctx, next) =>
+{
+    if (int.TryParse(ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? ctx.User.FindFirst("sub")?.Value, out var emlakciId))
+        ctx.RequestServices.GetRequiredService<EmlakDbContext>().AktifEmlakciId = emlakciId;
+    await next();
+});
 app.UseAuthorization();
 
 app.MapRazorPages().AllowAnonymous();

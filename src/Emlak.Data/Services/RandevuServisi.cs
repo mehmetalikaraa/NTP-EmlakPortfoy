@@ -36,14 +36,15 @@ public class RandevuServisi : IRandevuServisi
         var simdi = _zaman.GetUtcNow().UtcDateTime;
         var bas = Zaman.UtcDuzelt(baslangic);
         var yerelTarih = Zaman.YerelTarih(bas);
-        var saatler = await _db.MusaitSaatler.AsNoTracking().ToListAsync(ct);
+        // Randevu ilanın sahibi olan emlakçıya gider; geçerli saatler onun çalışma saatlerinden hesaplanır.
+        var saatler = await CalismaSaatleriAsync(ilan.EmlakciId, ct);
         var gecerli = SlotServisi.BosSlotlar(yerelTarih, saatler, Array.Empty<(DateTime, DateTime)>(), simdi);
         if (!gecerli.Contains(bas) || yerelTarih > Zaman.YerelTarih(simdi).AddDays(SlotServisi.MaksimumGunIleri))
             throw new DogrulamaHatasi("Seçilen saat geçerli bir randevu saati değil.");
 
         var r = new Randevu
         {
-            IlanId = ilan.Id, TalepEdenAd = ad.Trim(), TalepEdenTelefon = telefon.Trim(),
+            EmlakciId = ilan.EmlakciId, IlanId = ilan.Id, TalepEdenAd = ad.Trim(), TalepEdenTelefon = telefon.Trim(),
             Baslangic = bas, Bitis = bas + SlotServisi.SlotSuresi, Durum = RandevuDurumu.Bekliyor
         };
         await KaydetAsync(r, "Seçtiğiniz saat az önce başka biri tarafından alındı. Lütfen başka bir saat seçin.", ct);
@@ -53,17 +54,19 @@ public class RandevuServisi : IRandevuServisi
     public async Task<Randevu> ElleEkleAsync(RandevuEkleDto dto, CancellationToken ct = default)
     {
         Dogrulayici.Dogrula(dto);
-        if (!await _ilanlar.VarMiAsync(i => i.Id == dto.IlanId, ct)) throw new DogrulamaHatasi("İlan bulunamadı.");
+        var ilan = await _ilanlar.GetirAsync(dto.IlanId, ct) ?? throw new DogrulamaHatasi("İlan bulunamadı.");
+        if (_db.AktifEmlakciId is { } ben && ilan.EmlakciId != ben)
+            throw new YetkiHatasi("Bu ilan başka bir emlakçıya ait; randevu için ilan sahibiyle iletişime geçin.");
         if (dto.MusteriId is { } mid && !await _musteriler.VarMiAsync(m => m.Id == mid, ct)) throw new DogrulamaHatasi("Müşteri bulunamadı.");
         var bas = Zaman.UtcDuzelt(dto.Baslangic);
         var bit = Zaman.UtcDuzelt(dto.Bitis ?? bas + SlotServisi.SlotSuresi);
         if (bit <= bas) throw new DogrulamaHatasi("Bitiş, başlangıçtan sonra olmalı.");
         const string cakisma = "Bu saat aralığında başka bir randevu var.";
-        if (await _randevular.CakisanVarMiAsync(bas, bit, null, ct)) throw new CakismaHatasi(cakisma);
+        if (await _randevular.CakisanVarMiAsync(ilan.EmlakciId, bas, bit, null, ct)) throw new CakismaHatasi(cakisma);
 
         var r = new Randevu
         {
-            IlanId = dto.IlanId, MusteriId = dto.MusteriId, TalepEdenAd = dto.TalepEdenAd.Trim(), TalepEdenTelefon = dto.TalepEdenTelefon.Trim(),
+            EmlakciId = ilan.EmlakciId, IlanId = dto.IlanId, MusteriId = dto.MusteriId, TalepEdenAd = dto.TalepEdenAd.Trim(), TalepEdenTelefon = dto.TalepEdenTelefon.Trim(),
             Baslangic = bas, Bitis = bit, Durum = RandevuDurumu.Onaylandi, Not = dto.Not
         };
         await KaydetAsync(r, cakisma, ct);
@@ -83,13 +86,21 @@ public class RandevuServisi : IRandevuServisi
         return r;
     }
 
-    public async Task<List<DateTime>> BosSlotlarAsync(DateOnly tarih, CancellationToken ct = default)
+    /// <summary>Oturum açmış emlakçının o günkü boş slotları.</summary>
+    public Task<List<DateTime>> BosSlotlarAsync(DateOnly tarih, CancellationToken ct = default) =>
+        EmlakciBosSlotlariAsync(_db.AktifEmlakciId, tarih, ct);
+
+    /// <summary>Belirli bir emlakçının (ör. ilan sahibinin) o günkü boş slotları.</summary>
+    public async Task<List<DateTime>> EmlakciBosSlotlariAsync(int? emlakciId, DateOnly tarih, CancellationToken ct = default)
     {
-        var saatler = await _db.MusaitSaatler.AsNoTracking().ToListAsync(ct);
+        var saatler = await CalismaSaatleriAsync(emlakciId, ct);
         var bas = Zaman.UtcYap(tarih, TimeOnly.MinValue);
-        var mesgul = await _randevular.MesgulAraliklarAsync(bas, bas.AddDays(1), ct);
+        var mesgul = await _randevular.MesgulAraliklarAsync(emlakciId, bas, bas.AddDays(1), ct);
         return SlotServisi.BosSlotlar(tarih, saatler, mesgul, _zaman.GetUtcNow().UtcDateTime);
     }
+
+    private Task<List<MusaitSaat>> CalismaSaatleriAsync(int? emlakciId, CancellationToken ct) =>
+        _db.MusaitSaatler.AsNoTracking().IgnoreQueryFilters().Where(s => s.EmlakciId == emlakciId).ToListAsync(ct);
 
     public Task<List<MusaitSaat>> MusaitSaatleriGetirAsync(CancellationToken ct = default) =>
         _db.MusaitSaatler.AsNoTracking().OrderBy(s => s.GunHaftasi).ThenBy(s => s.Baslangic).ToListAsync(ct);
@@ -105,9 +116,10 @@ public class RandevuServisi : IRandevuServisi
             for (int i = 1; i < sirali.Count; i++)
                 if (sirali[i].Baslangic < sirali[i - 1].Bitis) throw new DogrulamaHatasi("Aynı gün içindeki çalışma aralıkları çakışamaz.");
         }
+        if (_db.AktifEmlakciId is not { } ben) throw new YetkiHatasi("Çalışma saatlerini kaydetmek için oturum açın.");
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         _db.MusaitSaatler.RemoveRange(_db.MusaitSaatler);
-        _db.MusaitSaatler.AddRange(liste.Select(s => new MusaitSaat { GunHaftasi = s.GunHaftasi, Baslangic = s.Baslangic, Bitis = s.Bitis }));
+        _db.MusaitSaatler.AddRange(liste.Select(s => new MusaitSaat { EmlakciId = ben, GunHaftasi = s.GunHaftasi, Baslangic = s.Baslangic, Bitis = s.Bitis }));
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }

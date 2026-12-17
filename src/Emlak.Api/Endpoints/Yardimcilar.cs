@@ -25,6 +25,12 @@ public static class Yardimcilar
 
     public static IResult Hata(int kod, string mesaj) => Results.Problem(detail: mesaj, statusCode: kod, title: mesaj);
 
+    public const string BaskasininIlani = "Bu ilan başka bir emlakçıya ait; yalnızca görüntüleyebilirsiniz.";
+
+    /// <summary>İlan oturum açmış emlakçıya ait değilse 403 yanıtı, aitse null.</summary>
+    public static IResult? SahipDegilse(EmlakDbContext db, Ilan ilan) =>
+        db.AktifEmlakciId is { } ben && ilan.EmlakciId == ben ? null : Hata(StatusCodes.Status403Forbidden, BaskasininIlani);
+
     /// <summary>DataAnnotations doğrulaması yapan endpoint filtresi (minimal API'de varsayılan yok).</summary>
     public static RouteHandlerBuilder Dogrula(this RouteHandlerBuilder b) => b.AddEndpointFilter(async (ctx, next) =>
     {

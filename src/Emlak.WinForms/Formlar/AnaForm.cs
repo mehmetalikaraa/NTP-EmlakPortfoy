@@ -74,7 +74,7 @@ public sealed class AnaForm : XtraForm
 
         _menu.Elements.Add(Grup("Genel", ("panel", "Panel")));
         _menu.Elements.Add(Grup("Kayıtlar",
-            ("ilanlar", "İlanlar"), ("harita", "Harita"), ("musteriler", "Müşteriler"), ("evsahipleri", "Ev Sahipleri"), ("randevular", "Randevular")));
+            ("ilanlar", "İlanlarım"), ("harita", "Harita"), ("musteriler", "Müşteriler"), ("evsahipleri", "Ev Sahipleri"), ("randevular", "Randevular")));
         _menu.Elements.Add(Grup("Araçlar",
             ("portfoy", "Portföy PDF"), ("ai", "Yapay Zeka Asistanı"), ("raporlar", "Raporlar")));
         _menu.Elements.Add(Grup("Sistem", ("ayarlar", "Ayarlar")));
@@ -87,7 +87,7 @@ public sealed class AnaForm : XtraForm
 
     private PanelControl DurumCubuguOlustur()
     {
-        var baglanti = new LabelControl { Text = "●  Bağlı: " + _baglam.BaglantiOzeti, Dock = DockStyle.Left, AutoSizeMode = LabelAutoSizeMode.Default };
+        var baglanti = new LabelControl { Text = "●  Bağlı: " + _baglam.BaglantiOzeti + "   ·   Emlakçı: " + _baglam.Emlakci.AdSoyad, Dock = DockStyle.Left, AutoSizeMode = LabelAutoSizeMode.Default };
         baglanti.Appearance.ForeColor = Color.FromArgb(21, 128, 61);
 
         var ai = new LabelControl { Text = _baglam.Ai.Etkin ? "Yapay zeka: etkin" : "Yapay zeka: kapalı (GEMINI_API_KEY tanımlı değil)", Dock = DockStyle.Right, AutoSizeMode = LabelAutoSizeMode.Default };

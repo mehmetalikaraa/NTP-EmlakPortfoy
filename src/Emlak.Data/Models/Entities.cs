@@ -8,23 +8,38 @@ public abstract class BaseEntity
     public int Id { get; set; }
 }
 
+/// <summary>Bir emlakçının (kullanıcı hesabının) kendisine ait kayıtları. Kayıt sahibi <see cref="EmlakciId"/> ile belirlenir.</summary>
+public interface IEmlakciyaAit
+{
+    /// <summary>Kaydın sahibi olan emlakçı (kullanicilar.id). Eski, sahipsiz kayıtlarda null.</summary>
+    int? EmlakciId { get; set; }
+}
+
+/// <summary>Emlakçı hesabı. Her emlakçı kendi ilanlarını, müşterilerini ve randevularını yönetir.</summary>
 public class Kullanici : BaseEntity
 {
     public string KullaniciAdi { get; set; } = "";
     public string SifreHash { get; set; } = "";
     public string AdSoyad { get; set; } = "";
+    /// <summary>Diğer emlakçıların ve müşterilerin göreceği iletişim telefonu.</summary>
+    public string? Telefon { get; set; }
+    public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
 }
 
-public class EvSahibi : BaseEntity
+public class EvSahibi : BaseEntity, IEmlakciyaAit
 {
+    public int? EmlakciId { get; set; }
     public string AdSoyad { get; set; } = "";
     public string? Telefon { get; set; }
     public string? Email { get; set; }
     public string? Not { get; set; }
 }
 
-public class Ilan : BaseEntity
+/// <summary>İlan herkese görünür (ortak harita); yalnızca sahibi olan emlakçı düzenleyip silebilir.</summary>
+public class Ilan : BaseEntity, IEmlakciyaAit
 {
+    public int? EmlakciId { get; set; }
+    public Kullanici? Emlakci { get; set; }
     public string Baslik { get; set; } = "";
     public string? Aciklama { get; set; }
     public IlanTuru Tur { get; set; }
@@ -59,8 +74,20 @@ public class IlanFotografi : BaseEntity
     public int Sira { get; set; }
 }
 
-public class Musteri : BaseEntity
+/// <summary>
+/// Fotoğrafın baytları (bulut veritabanında). Ayrı tabloda tutulur ki ilan listeleri fotoğraf içeriğini taşımasın;
+/// her bilgisayar ihtiyaç duyduğu fotoğrafı buradan indirip yerel klasörde önbelleğe alır.
+/// </summary>
+public class IlanFotografVerisi
 {
+    public int FotoId { get; set; }
+    public IlanFotografi? Foto { get; set; }
+    public byte[] Veri { get; set; } = Array.Empty<byte>();
+}
+
+public class Musteri : BaseEntity, IEmlakciyaAit
+{
+    public int? EmlakciId { get; set; }
     public string AdSoyad { get; set; } = "";
     public string? Telefon { get; set; }
     public string? Email { get; set; }
@@ -91,8 +118,9 @@ public class Goruntulenme : BaseEntity
     public DateTime Tarih { get; set; } = DateTime.UtcNow;
 }
 
-public class Randevu : BaseEntity
+public class Randevu : BaseEntity, IEmlakciyaAit
 {
+    public int? EmlakciId { get; set; }
     public int IlanId { get; set; }
     public Ilan? Ilan { get; set; }
     public int? MusteriId { get; set; }
@@ -105,8 +133,9 @@ public class Randevu : BaseEntity
     public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
 }
 
-public class Portfoy : BaseEntity
+public class Portfoy : BaseEntity, IEmlakciyaAit
 {
+    public int? EmlakciId { get; set; }
     public int? MusteriId { get; set; }
     public Musteri? Musteri { get; set; }
     public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
@@ -120,8 +149,9 @@ public class PortfoyIlani
     public int IlanId { get; set; }
 }
 
-public class MusaitSaat : BaseEntity
+public class MusaitSaat : BaseEntity, IEmlakciyaAit
 {
+    public int? EmlakciId { get; set; }
     public int GunHaftasi { get; set; }
     public TimeOnly Baslangic { get; set; }
     public TimeOnly Bitis { get; set; }

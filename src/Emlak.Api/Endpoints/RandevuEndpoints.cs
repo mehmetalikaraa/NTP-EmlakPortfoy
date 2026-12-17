@@ -26,14 +26,17 @@ public static class RandevuEndpoints
 
         g.MapPost("", async (RandevuEkleDto d, EmlakDbContext db) =>
         {
-            if (!await db.Ilanlar.AnyAsync(i => i.Id == d.IlanId)) return Yardimcilar.Hata(400, "İlan bulunamadı.");
+            var ilan = await db.Ilanlar.AsNoTracking().FirstOrDefaultAsync(i => i.Id == d.IlanId);
+            if (ilan is null) return Yardimcilar.Hata(400, "İlan bulunamadı.");
+            if (ilan.EmlakciId != db.AktifEmlakciId)
+                return Yardimcilar.Hata(403, "Bu ilan başka bir emlakçıya ait; randevu için ilan sahibiyle iletişime geçin.");
             if (d.MusteriId is not null && !await db.Musteriler.AnyAsync(m => m.Id == d.MusteriId)) return Yardimcilar.Hata(400, "Müşteri bulunamadı.");
             var bas = Zaman.UtcDuzelt(d.Baslangic);
             var bit = Zaman.UtcDuzelt(d.Bitis ?? bas + SlotServisi.SlotSuresi);
             if (bit <= bas) return Yardimcilar.Hata(400, "Bitiş, başlangıçtan sonra olmalı.");
             var r = new Randevu
             {
-                IlanId = d.IlanId, MusteriId = d.MusteriId, TalepEdenAd = d.TalepEdenAd.Trim(), TalepEdenTelefon = d.TalepEdenTelefon.Trim(),
+                EmlakciId = ilan.EmlakciId, IlanId = d.IlanId, MusteriId = d.MusteriId, TalepEdenAd = d.TalepEdenAd.Trim(), TalepEdenTelefon = d.TalepEdenTelefon.Trim(),
                 Baslangic = bas, Bitis = bit, Durum = RandevuDurumu.Onaylandi, Not = d.Not
             };
             db.Randevular.Add(r);
@@ -65,7 +68,7 @@ public static class RandevuEndpoints
             }
             await using var tx = await db.Database.BeginTransactionAsync();
             db.MusaitSaatler.RemoveRange(db.MusaitSaatler);
-            db.MusaitSaatler.AddRange(liste.Select(s => new MusaitSaat { GunHaftasi = s.GunHaftasi, Baslangic = s.Baslangic, Bitis = s.Bitis }));
+            db.MusaitSaatler.AddRange(liste.Select(s => new MusaitSaat { EmlakciId = db.AktifEmlakciId, GunHaftasi = s.GunHaftasi, Baslangic = s.Baslangic, Bitis = s.Bitis }));
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return Results.Ok(liste);

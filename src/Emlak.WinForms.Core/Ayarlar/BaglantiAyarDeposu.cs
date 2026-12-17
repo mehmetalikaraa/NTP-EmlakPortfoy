@@ -21,23 +21,31 @@ public sealed class BaglantiAyarDeposu : IBaglantiAyarDeposu
     private static readonly JsonSerializerOptions JsonSecenekleri = new() { WriteIndented = true };
 
     private readonly Func<string, string?> _ortam;
+    private readonly Func<string?> _gomulu;
 
     public string DosyaYolu { get; }
 
-    public BaglantiAyarDeposu(string? dosyaYolu = null, Func<string, string?>? ortamOkuyucu = null)
+    /// <param name="gomuluBaglanti">Uygulamanın içine paketlenmiş bulut veritabanı bağlantısı (yoksa null döner).</param>
+    public BaglantiAyarDeposu(string? dosyaYolu = null, Func<string, string?>? ortamOkuyucu = null, Func<string?>? gomuluBaglanti = null)
     {
         DosyaYolu = dosyaYolu ?? VarsayilanDosyaYolu();
         _ortam = ortamOkuyucu ?? Environment.GetEnvironmentVariable;
+        _gomulu = gomuluBaglanti ?? (() => null);
     }
 
     public static string VarsayilanDosyaYolu() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Emlak", "winforms.json");
 
-    /// <summary>EMLAK_DB doluysa o; yoksa dosyadaki ayarlardan üretilen dize; ikisi de yoksa null.</summary>
+    /// <summary>
+    /// Sıra: EMLAK_DB ortam değişkeni; uygulamaya paketlenmiş bulut bağlantısı (emlakçının hiçbir şey kurmasına gerek
+    /// kalmaz); dosyadaki ayarlardan üretilen dize. Hiçbiri yoksa null.
+    /// </summary>
     public string? BaglantiDizesiniCoz()
     {
         var env = _ortam(OrtamDegiskeni);
         if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
+        var gomulu = _gomulu();
+        if (!string.IsNullOrWhiteSpace(gomulu)) return gomulu.Trim();
         var ayar = Yukle();
         if (ayar is null || ayar.Dogrula().Count > 0) return null;
         return ayar.BaglantiDizesiOlustur();

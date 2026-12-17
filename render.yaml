@@ -1,0 +1,15 @@
+# Render "Blueprint": Render panelinde New > Blueprint ile bu repo seçilince web servisi kendiliğinden kurulur.
+services:
+  - type: web
+    name: emlak-portfoy
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /
+    envVars:
+      - key: ConnectionStrings__Default
+        sync: false          # Neon'dan kopyalanan bağlantı adresi, kurulumda elle girilir
+      - key: Jwt__Key
+        generateValue: true  # Render rastgele güçlü bir anahtar üretir
+      - key: Uygulama__GenelUrl
+        sync: false          # örn. https://emlak-portfoy.onrender.com (PDF/QR bağlantıları için; boşsa istekten alınır)

@@ -26,8 +26,8 @@ public class IlanModel : PageModel
     public async Task<IActionResult> OnGetAsync(string kod)
     {
         // Yalnızca aktif ilanlar yayındadır; satıldı/kiralandı/pasif ve olmayan kodlar aynı 404'ü verir.
-        // EvSahibi bilerek Include edilmez; sayfa yalnızca ilan alanlarını ve fotoğrafları kullanır.
-        var ilan = await _db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.HerkeseAcikKod == kod && i.Durum == IlanDurumu.Aktif);
+        // EvSahibi bilerek Include edilmez; sayfa ilan alanlarını, fotoğrafları ve ilanın emlakçısının adını/telefonunu kullanır.
+        var ilan = await _db.Ilanlar.Include(i => i.Fotograflar).Include(i => i.Emlakci).FirstOrDefaultAsync(i => i.HerkeseAcikKod == kod && i.Durum == IlanDurumu.Aktif);
         if (ilan is null) return NotFound();
         Ilan = ilan;
         Fotolar = ilan.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).Select(f => VitrinYardimci.FotoUrl(f.DosyaYolu)).OfType<string>().ToList();

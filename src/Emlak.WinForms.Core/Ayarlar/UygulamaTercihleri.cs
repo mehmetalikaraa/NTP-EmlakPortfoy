@@ -11,6 +11,8 @@ public sealed class UygulamaTercihleri
     public string GenelUrl { get; set; } = VarsayilanGenelUrl;
     public string EmlakciAdi { get; set; } = "Emlak Danışmanı";
     public string Tema { get; set; } = VarsayilanTema;
+    /// <summary>Giriş penceresinde hazır gelen, en son giriş yapan emlakçının kullanıcı adı.</summary>
+    public string? SonKullaniciAdi { get; set; }
 
     public string IlanAdresi(string herkeseAcikKod) => $"{GenelUrl.TrimEnd('/')}/i/{herkeseAcikKod}";
 }

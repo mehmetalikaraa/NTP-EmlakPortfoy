@@ -49,6 +49,7 @@ public interface IRandevuServisi
     Task<Randevu> ReddetAsync(int id, CancellationToken ct = default);
     Task<Randevu> IptalAsync(int id, CancellationToken ct = default);
     Task<List<DateTime>> BosSlotlarAsync(DateOnly tarih, CancellationToken ct = default);
+    Task<List<DateTime>> EmlakciBosSlotlariAsync(int? emlakciId, DateOnly tarih, CancellationToken ct = default);
     Task<List<MusaitSaat>> MusaitSaatleriGetirAsync(CancellationToken ct = default);
     Task MusaitSaatleriKaydetAsync(IEnumerable<MusaitSaatDto> saatler, CancellationToken ct = default);
 }

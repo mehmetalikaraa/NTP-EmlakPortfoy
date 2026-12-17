@@ -37,7 +37,7 @@ public class RandevuTests
         using var scope = _f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<EmlakDbContext>();
         Randevu R(DateTime b, int dk = 30, RandevuDurumu d = RandevuDurumu.Bekliyor) => new()
-        { IlanId = ilan.Id, TalepEdenAd = "A", TalepEdenTelefon = "1234567", Baslangic = b, Bitis = b.AddMinutes(dk), Durum = d };
+        { EmlakciId = ilan.EmlakciId, IlanId = ilan.Id, TalepEdenAd = "A", TalepEdenTelefon = "1234567", Baslangic = b, Bitis = b.AddMinutes(dk), Durum = d };
 
         var ilk = R(bas); db.Randevular.Add(ilk); await db.SaveChangesAsync();
 

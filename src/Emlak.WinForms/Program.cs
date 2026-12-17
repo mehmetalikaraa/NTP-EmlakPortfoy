@@ -1,3 +1,4 @@
+using System.IO;
 using System.Globalization;
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
@@ -30,12 +31,33 @@ internal static class Program
         TemaUygula(tercihler.Tema);
         TurkceYerellestirme.Uygula();
 
-        IBaglantiAyarDeposu baglantiDeposu = new BaglantiAyarDeposu();
+        // Yayınlanan exe'nin içinde bulut.json varsa (bkz. yayinla.ps1) bulut veritabanına ve sitesine kendiliğinden bağlanılır.
+        var bulut = BulutAyarlari.Yukle(typeof(Program).Assembly);
+        if (!string.IsNullOrWhiteSpace(bulut?.SiteAdresi) && tercihler.GenelUrl == UygulamaTercihleri.VarsayilanGenelUrl)
+            tercihler.GenelUrl = bulut.SiteAdresi.Trim().TrimEnd('/');
+        IBaglantiAyarDeposu baglantiDeposu = new BaglantiAyarDeposu(gomuluBaglanti: () => string.IsNullOrWhiteSpace(bulut?.Veritabani) ? null : BaglantiDizesi.Duzelt(bulut.Veritabani));
         var yuklemeKlasoru = IlanFotografDeposu.VarsayilanKlasor();
         var baglanti = BaglantiKur(baglantiDeposu, yuklemeKlasoru, out var fabrika, out var ozet);
         if (baglanti is null || fabrika is null) return; // kullanıcı bağlantı penceresinden vazgeçti
 
-        var baglam = new UygulamaBaglami(fabrika, Mesajlar, AiEntegrasyonu.Olustur(), tercihler, tercihDeposu, baglantiDeposu, ozet, yuklemeKlasoru);
+        // Her emlakçı kendi hesabıyla girer; bundan sonra tüm servisler bu emlakçı adına çalışır.
+        var emlakci = GirisYap(fabrika, tercihler, tercihDeposu);
+        if (emlakci is null) return;
+
+        var baglam = new UygulamaBaglami(fabrika, Mesajlar, AiEntegrasyonu.Olustur(), tercihler, tercihDeposu, baglantiDeposu, ozet, yuklemeKlasoru)
+        {
+            Emlakci = emlakci
+        };
+        // Eski sürümde yalnızca bu bilgisayarın diskine yazılmış fotoğraflar arka planda veritabanına (buluta) yüklenir.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await using var db = fabrika.ContextFactory.CreateDbContext();
+                await Emlak.Data.Services.FotografVerileri.EksikleriYukleAsync(db, baglam.Depolama);
+            }
+            catch (Exception) { /* bir sonraki açılışta yeniden denenir */ }
+        });
         Application.Run(new AnaForm(baglam));
     }
 
@@ -72,6 +94,19 @@ internal static class Program
             // sonraki açılışta EMLAK_DB öncelikli olur.
             dize = form.Ayarlar.BaglantiDizesiOlustur();
         }
+    }
+
+    /// <summary>Giriş/kayıt penceresini gösterir; başarılıysa fabrikayı o emlakçıya bağlar. Vazgeçilirse null.</summary>
+    private static Emlak.Data.Models.Kullanici? GirisYap(ServisFabrikasi fabrika, UygulamaTercihleri tercihler, TercihDeposu tercihDeposu)
+    {
+        using var giris = new GirisFormu(fabrika, tercihler.SonKullaniciAdi);
+        if (giris.ShowDialog() != DialogResult.OK || giris.Emlakci is not { } k) return null;
+        fabrika.AktifEmlakciId = k.Id;
+        // PDF portföylerde emlakçı adı olarak oturum açan emlakçı kullanılır.
+        tercihler.EmlakciAdi = k.AdSoyad;
+        tercihler.SonKullaniciAdi = k.KullaniciAdi;
+        try { tercihDeposu.Kaydet(tercihler); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return k;
     }
 
     private static string? DeneVeHazirla(string dize, string yuklemeKlasoru, out ServisFabrikasi? fabrika)

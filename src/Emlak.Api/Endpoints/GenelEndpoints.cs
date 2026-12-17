@@ -47,8 +47,9 @@ public static class GenelEndpoints
             var bugun = Zaman.YerelTarih(simdi);
             if (t < bugun || t > bugun.AddDays(SlotServisi.MaksimumGunIleri))
                 return Yardimcilar.Hata(400, $"Tarih bugün ile {SlotServisi.MaksimumGunIleri} gün sonrası arasında olmalı.");
-            if (!await db.Ilanlar.AnyAsync(i => i.HerkeseAcikKod == kod && i.Durum == IlanDurumu.Aktif)) return Yardimcilar.Hata(404, "İlan bulunamadı.");
-            var slotlar = await BosSlotlarAsync(db, t, simdi);
+            var ilan = await db.Ilanlar.AsNoTracking().FirstOrDefaultAsync(i => i.HerkeseAcikKod == kod && i.Durum == IlanDurumu.Aktif);
+            if (ilan is null) return Yardimcilar.Hata(404, "İlan bulunamadı.");
+            var slotlar = await BosSlotlarAsync(db, ilan.EmlakciId, t, simdi);
             return Results.Ok(slotlar.Select(s => new SlotDto(s, Zaman.YerelDen(s).ToString("HH:mm", CultureInfo.InvariantCulture))));
         });
 
@@ -82,7 +83,7 @@ public static class GenelEndpoints
             // Aynı telefondan çok sayıda bekleyen talep (spam) engellenir.
             var sonEk = rakamlar.Length > 10 ? rakamlar[^10..] : rakamlar;
             // Telefonlar farklı biçimlerde (boşluklu/tireli) saklanabildiği için rakamlar bellekte karşılaştırılır.
-            var bekleyenTelefonlar = await db.Randevular.AsNoTracking().Where(r => r.Durum == RandevuDurumu.Bekliyor).Select(r => r.TalepEdenTelefon).ToListAsync();
+            var bekleyenTelefonlar = await db.Randevular.AsNoTracking().IgnoreQueryFilters().Where(r => r.Durum == RandevuDurumu.Bekliyor).Select(r => r.TalepEdenTelefon).ToListAsync();
             var bekleyenler = bekleyenTelefonlar.Count(t => { var x = new string(t.Where(char.IsDigit).ToArray()); return x.Length > 0 && (x.EndsWith(sonEk) || sonEk.EndsWith(x)); });
             if (bekleyenler >= cfg.GetValue("RateLimit:bekleyenTalep", MaksBekleyenTalep))
                 return Yardimcilar.Hata(429, "Bu telefon numarasıyla bekleyen çok sayıda talep var. Danışmanımız dönüş yapana kadar lütfen bekleyin.");
@@ -91,13 +92,14 @@ public static class GenelEndpoints
             var bas = Zaman.UtcDuzelt(d.Baslangic);
             var yerelTarih = Zaman.YerelTarih(bas);
             // Geçerli (çalışma saati içinde, hizalı, gelecekte) bir slot mu?
-            var saatler = await db.MusaitSaatler.AsNoTracking().ToListAsync();
+            var saatler = await db.MusaitSaatler.AsNoTracking().IgnoreQueryFilters().Where(s => s.EmlakciId == ilan.EmlakciId).ToListAsync();
             var gecerli = SlotServisi.BosSlotlar(yerelTarih, saatler, Array.Empty<(DateTime, DateTime)>(), simdi);
             if (!gecerli.Contains(bas) || yerelTarih > Zaman.YerelTarih(simdi).AddDays(SlotServisi.MaksimumGunIleri))
                 return Yardimcilar.Hata(400, "Seçilen saat geçerli bir randevu saati değil.");
 
             var r = new Randevu
             {
+                EmlakciId = ilan.EmlakciId, // talep ilanın sahibi olan emlakçıya gider
                 IlanId = ilan.Id, TalepEdenAd = d.Ad.Trim(), TalepEdenTelefon = telefon,
                 Not = string.IsNullOrWhiteSpace(d.Not) ? null : d.Not.Trim(),
                 Baslangic = bas, Bitis = bas + SlotServisi.SlotSuresi, Durum = RandevuDurumu.Bekliyor
@@ -110,13 +112,14 @@ public static class GenelEndpoints
         }).Dogrula().RequireRateLimiting("randevu");
     }
 
-    public static async Task<List<DateTime>> BosSlotlarAsync(EmlakDbContext db, DateOnly tarih, DateTime simdi)
+    /// <summary>İlan sahibinin (emlakçının) çalışma saatlerinden, kendi dolu randevularını çıkararak boş slotlar.</summary>
+    public static async Task<List<DateTime>> BosSlotlarAsync(EmlakDbContext db, int? emlakciId, DateOnly tarih, DateTime simdi)
     {
-        var saatler = await db.MusaitSaatler.AsNoTracking().ToListAsync();
+        var saatler = await db.MusaitSaatler.AsNoTracking().IgnoreQueryFilters().Where(s => s.EmlakciId == emlakciId).ToListAsync();
         var bas = Zaman.UtcYap(tarih, TimeOnly.MinValue);
         var bit = bas.AddDays(1);
-        var mesgul = await db.Randevular.AsNoTracking()
-            .Where(r => (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi) && r.Baslangic < bit && r.Bitis > bas)
+        var mesgul = await db.Randevular.AsNoTracking().IgnoreQueryFilters()
+            .Where(r => r.EmlakciId == emlakciId && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi) && r.Baslangic < bit && r.Bitis > bas)
             .Select(r => new { r.Baslangic, r.Bitis }).ToListAsync();
         return SlotServisi.BosSlotlar(tarih, saatler, mesgul.Select(m => (m.Baslangic, m.Bitis)), simdi);
     }
