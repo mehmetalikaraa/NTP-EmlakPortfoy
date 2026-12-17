@@ -9,34 +9,38 @@ namespace Emlak.WinForms.Altyapi;
 /// </summary>
 public static class HaritaYardimcisi
 {
-    /// <summary>OSM karo kullanım kuralı uygulamanın kendini tanıtan bir User-Agent göndermesini ister.</summary>
-    private const string KullaniciAjani = "EmlakPortfoy-Masaustu/1.0 (ders projesi)";
+    /// <summary>Bu yakınlıkta Türkiye'nin tamamı harita alanına sığar.</summary>
+    public const double TurkiyeYakinligi = 5.3;
 
     public static MapControl Olustur(out MapItemStorage igneler, out VectorItemsLayer katman)
     {
         var harita = new MapControl
         {
             Dock = DockStyle.Fill,
-            MinZoomLevel = 5,
+            MinZoomLevel = 4,
             MaxZoomLevel = 18,
-            ZoomLevel = 6,
+            ZoomLevel = TurkiyeYakinligi,
             CenterPoint = new GeoPoint(KonumRehberi.TurkiyeEnlem, KonumRehberi.TurkiyeBoylam),
             ShowToolTips = true,
         };
         harita.NavigationPanelOptions.Visible = false;
 
-        // Karolar CARTO'nun OpenStreetMap verisiyle çizdiği "Voyager" haritasından gelir (tile.openstreetmap.org
-        // masaüstü kütüphanelerinin isteklerini engelliyor). Kalıp string.Format ile doldurulur:
-        // {0} alt alan adı (a/b/c), {1} x, {2} y, {3} yakınlık düzeyi.
-        var osm = new OpenStreetMapDataProvider { TileUriTemplate = "https://{0}.basemaps.cartocdn.com/rastertiles/voyager/{3}/{1}/{2}.png" };
-        osm.WebRequest += (_, e) => e.UserAgent = KullaniciAjani;
-        // İndirilen karolar diskte saklanır: aynı bölge ikinci açılışta internetsiz/hızlı gelir.
-        osm.CacheOptions.DiskFolder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Emlak", "harita-onbellek");
+        // Karolar OpenStreetMap'ten, uygulama içi aracı üzerinden gelir (bkz. OsmKaroSunucusu).
+        var osm = new OpenStreetMapDataProvider { TileUriTemplate = OsmKaroSunucusu.KaroKalibi };
         harita.Layers.Add(new ImageLayer { DataProvider = osm });
 
         igneler = new MapItemStorage();
         katman = new VectorItemsLayer { Data = igneler, ToolTipPattern = "{Baslik}" };
         harita.Layers.Add(katman);
+
+        // OSM lisansı gereği harita verisinin kaynağı görünür yazılır.
+        var kaynak = new DevExpress.XtraEditors.LabelControl { Text = "© OpenStreetMap katkıcıları", AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Default };
+        kaynak.Appearance.BackColor = Color.FromArgb(220, Color.White);
+        kaynak.Padding = new System.Windows.Forms.Padding(4, 1, 4, 1);
+        harita.Controls.Add(kaynak);
+        void Yerlestir() => kaynak.Location = new Point(harita.Width - kaynak.Width - 2, harita.Height - kaynak.Height - 2);
+        harita.Resize += (_, _) => Yerlestir();
+        kaynak.SizeChanged += (_, _) => Yerlestir();
         return harita;
     }
 

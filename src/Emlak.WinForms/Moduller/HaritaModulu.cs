@@ -143,7 +143,7 @@ public sealed class HaritaModulu : ModulKontrolu
 
     private Task TurkiyeyiGosterAsync()
     {
-        _harita.ZoomLevel = 6;
+        _harita.ZoomLevel = HaritaYardimcisi.TurkiyeYakinligi;
         _harita.CenterPoint = new GeoPoint(KonumRehberi.TurkiyeEnlem, KonumRehberi.TurkiyeBoylam);
         return Task.CompletedTask;
     }
