@@ -25,7 +25,10 @@ public static class HaritaYardimcisi
         };
         harita.NavigationPanelOptions.Visible = false;
 
-        var osm = new OpenStreetMapDataProvider { TileUriTemplate = "https://tile.openstreetmap.org/{zoom}/{x}/{y}.png" };
+        // Karolar CARTO'nun OpenStreetMap verisiyle çizdiği "Voyager" haritasından gelir (tile.openstreetmap.org
+        // masaüstü kütüphanelerinin isteklerini engelliyor). Kalıp string.Format ile doldurulur:
+        // {0} alt alan adı (a/b/c), {1} x, {2} y, {3} yakınlık düzeyi.
+        var osm = new OpenStreetMapDataProvider { TileUriTemplate = "https://{0}.basemaps.cartocdn.com/rastertiles/voyager/{3}/{1}/{2}.png" };
         osm.WebRequest += (_, e) => e.UserAgent = KullaniciAjani;
         // İndirilen karolar diskte saklanır: aynı bölge ikinci açılışta internetsiz/hızlı gelir.
         osm.CacheOptions.DiskFolder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Emlak", "harita-onbellek");
