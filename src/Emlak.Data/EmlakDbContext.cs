@@ -27,6 +27,7 @@ public class EmlakDbContext : DbContext
     public DbSet<EvSahibi> EvSahipleri => Set<EvSahibi>();
     public DbSet<Ilan> Ilanlar => Set<Ilan>();
     public DbSet<IlanFotografi> IlanFotograflari => Set<IlanFotografi>();
+    public DbSet<IlanFotografVerisi> IlanFotografVerileri => Set<IlanFotografVerisi>();
     public DbSet<Musteri> Musteriler => Set<Musteri>();
     public DbSet<Favori> Favoriler => Set<Favori>();
     public DbSet<Goruntulenme> Goruntulenmeler => Set<Goruntulenme>();
@@ -46,6 +47,8 @@ public class EmlakDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder m)
     {
         m.Entity<Kullanici>().HasIndex(x => x.KullaniciAdi).IsUnique();
+        m.Entity<IlanFotografVerisi>().HasKey(x => x.FotoId);
+        m.Entity<IlanFotografVerisi>().HasOne(x => x.Foto).WithOne().HasForeignKey<IlanFotografVerisi>(x => x.FotoId).OnDelete(DeleteBehavior.Cascade);
         m.Entity<Ilan>().HasOne(x => x.Emlakci).WithMany().HasForeignKey(x => x.EmlakciId).OnDelete(DeleteBehavior.SetNull);
         // Emlakçıya özel kayıtlar: oturum açılmışsa yalnızca kendi kayıtları görünür (ilanlar herkese açıktır, filtrelenmez).
         m.Entity<Musteri>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);

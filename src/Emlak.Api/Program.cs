@@ -25,7 +25,7 @@ builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<JwtServisi>();
 builder.Services.AddSingleton<EslestirmeServisi>();
 builder.Services.AddSingleton(new DepolamaAyarlari { Yol = cfg["Depolama:Yol"] ?? Path.Combine(builder.Environment.ContentRootPath, "veri", "yuklemeler") });
-builder.Services.AddSingleton<DosyaDepolama>();
+builder.Services.AddSingleton(sp => new DosyaDepolama(sp.GetRequiredService<DepolamaAyarlari>()).VeritabanindanOku(baglanti));
 builder.Services.AddSingleton<PortfoyPdfServisi>();
 builder.Services.AddRazorPages();
 // Razor çıktısında Türkçe karakterler &#x131; gibi kaçışlanmasın.
@@ -103,11 +103,15 @@ app.UseStaticFiles(new StaticFileOptions
         if (ad is "service-worker.js" or "manifest.webmanifest" or "index.html") c.Context.Response.Headers.CacheControl = "no-cache";
     }
 });
-app.UseStaticFiles(new StaticFileOptions
+// Fotoğraflar: yerel önbellekte yoksa veritabanından okunur (bkz. DosyaDepolama). Yol deseni dışındakiler 404.
+app.MapGet("/foto/{**yol}", (string yol, DosyaDepolama depo, HttpContext http) =>
 {
-    FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<DosyaDepolama>().Kok),
-    RequestPath = "/foto"
-});
+    if (VitrinYardimci.FotoUrl(yol) is null || depo.TamYol(yol) is not { } tam || !File.Exists(tam)) return Results.NotFound();
+    var tur = Path.GetExtension(tam).ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", _ => "image/jpeg" };
+    // Dosya adları benzersiz (guid) ve değişmez; tarayıcı uzun süre önbelleğe alabilir.
+    http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    return Results.File(tam, tur);
+}).AllowAnonymous();
 // Herkese açık site için 404/5xx sayfaları (yalnızca tarayıcı GET istekleri; API, PWA ve dosyalar etkilenmez).
 app.UseWhen(c => HttpMethods.IsGet(c.Request.Method)
         && !c.Request.Path.StartsWithSegments("/api") && !c.Request.Path.StartsWithSegments("/m")

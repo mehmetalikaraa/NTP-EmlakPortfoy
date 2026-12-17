@@ -43,6 +43,16 @@ internal static class Program
         {
             Emlakci = emlakci
         };
+        // Eski sürümde yalnızca bu bilgisayarın diskine yazılmış fotoğraflar arka planda veritabanına (buluta) yüklenir.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await using var db = fabrika.ContextFactory.CreateDbContext();
+                await Emlak.Data.Services.FotografVerileri.EksikleriYukleAsync(db, baglam.Depolama);
+            }
+            catch (Exception) { /* bir sonraki açılışta yeniden denenir */ }
+        });
         Application.Run(new AnaForm(baglam));
     }
 

@@ -107,15 +107,13 @@ public static class IlanEndpoints
             var uzanti = UzantiBul(baslik.AsSpan(0, okunan));
             if (uzanti is null) return Yardimcilar.Hata(400, "Yalnızca JPEG, PNG veya WebP yüklenebilir.");
             var goreli = $"{id}/{Guid.NewGuid():N}{uzanti}";
-            var tam = depo.TamYol(goreli)!;
-            Directory.CreateDirectory(Path.GetDirectoryName(tam)!);
-            await using (var cikis = File.Create(tam))
-            {
-                await cikis.WriteAsync(baslik.AsMemory(0, okunan));
-                await akis.CopyToAsync(cikis);
-            }
+            // Fotoğraf veritabanına yazılır (sunucunun diski kalıcı olmayabilir; masaüstü de buradan okur).
+            using var bellek = new MemoryStream();
+            await bellek.WriteAsync(baslik.AsMemory(0, okunan));
+            await akis.CopyToAsync(bellek);
             var foto = new IlanFotografi { IlanId = id, DosyaYolu = goreli, Sira = ilan.Fotograflar.Count == 0 ? 0 : ilan.Fotograflar.Max(f => f.Sira) + 1 };
             db.IlanFotograflari.Add(foto);
+            db.IlanFotografVerileri.Add(new IlanFotografVerisi { Foto = foto, Veri = bellek.ToArray() });
             await db.SaveChangesAsync();
             return Results.Created($"/api/ilanlar/{id}", new FotografDto(foto.Id, DtoEslemeleri.FotoUrl(foto.DosyaYolu), foto.Sira));
         }).DisableAntiforgery();

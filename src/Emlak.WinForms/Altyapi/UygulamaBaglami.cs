@@ -31,10 +31,13 @@ public sealed class UygulamaBaglami
         TercihDeposu = tercihDeposu;
         BaglantiDeposu = baglantiDeposu;
         BaglantiOzeti = baglantiOzeti;
-        Fotograflar = new IlanFotografDeposu(new DosyaDepolama(new DepolamaAyarlari { Yol = yuklemeKlasoru }));
+        // Yerel klasör önbellektir; burada olmayan fotoğraf (başka bilgisayarda yüklenmiş) veritabanından indirilir.
+        Depolama = new DosyaDepolama(new DepolamaAyarlari { Yol = yuklemeKlasoru }).VeritabanindanOku(fabrika.Baglanti);
+        Fotograflar = new IlanFotografDeposu(Depolama);
     }
 
     public ServisFabrikasi Fabrika { get; }
+    public DosyaDepolama Depolama { get; }
     public IServisCalistirici Servisler { get; }
     public IKullaniciMesajlari Mesajlar { get; }
     public AiEntegrasyonu Ai { get; }

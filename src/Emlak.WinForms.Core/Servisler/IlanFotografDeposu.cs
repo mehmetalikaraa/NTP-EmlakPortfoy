@@ -6,7 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Emlak.WinForms.Core.Servisler;
 
-/// <summary>Fotoğrafları diske (DosyaDepolama kökü) yazar ve ilan_fotograflari tablosuna kaydeder.</summary>
+/// <summary>
+/// Fotoğrafları veritabanına (ilan_fotograf_verileri; bulutta herkes görür) ve yerel önbellek klasörüne yazar,
+/// kaydı ilan_fotograflari tablosuna ekler.
+/// </summary>
 public sealed class IlanFotografDeposu
 {
     private readonly DosyaDepolama _depo;
@@ -47,6 +50,7 @@ public sealed class IlanFotografDeposu
         try
         {
             db.IlanFotograflari.Add(foto);
+            db.IlanFotografVerileri.Add(new IlanFotografVerisi { Foto = foto, Veri = await File.ReadAllBytesAsync(tam, ct) });
             await db.SaveChangesAsync(ct);
         }
         catch

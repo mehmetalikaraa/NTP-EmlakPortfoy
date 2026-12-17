@@ -100,6 +100,9 @@ public static class VeritabaniHazirlayici
             sql.AppendLine($"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS emlakci_id integer REFERENCES kullanicilar(id) ON DELETE {silinince};");
         }
         sql.Append("""
+            CREATE TABLE IF NOT EXISTS ilan_fotograf_verileri (
+                foto_id integer PRIMARY KEY REFERENCES ilan_fotograflari(id) ON DELETE CASCADE,
+                veri    bytea NOT NULL);
             CREATE INDEX IF NOT EXISTS ix_ilanlar_emlakci ON ilanlar (emlakci_id);
             CREATE INDEX IF NOT EXISTS ix_randevular_emlakci ON randevular (emlakci_id);
             ALTER TABLE randevular DROP CONSTRAINT IF EXISTS ex_randevular_cakisma;

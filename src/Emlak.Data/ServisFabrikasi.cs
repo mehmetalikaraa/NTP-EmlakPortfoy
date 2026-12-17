@@ -63,6 +63,9 @@ public sealed class ServisFabrikasi
 
     public IDbContextFactory<EmlakDbContext> ContextFactory { get; }
 
+    /// <summary>Bağlantı dizesi (fotoğrafları veritabanından okuyan depolama için).</summary>
+    public string Baglanti { get; }
+
     /// <summary>
     /// Oturum açmış emlakçı. Girişten sonra atanır; bundan sonra üretilen her kapsam yalnızca bu emlakçının
     /// özel kayıtlarını görür ve başkasının kaydını değiştiremez (bkz. <see cref="EmlakDbContext.AktifEmlakciId"/>).
@@ -73,11 +76,12 @@ public sealed class ServisFabrikasi
     public ServisFabrikasi(string baglanti, string? depolamaYolu = null, TimeProvider? zaman = null)
     {
         ContextFactory = new EmlakDbContextFactory(baglanti);
+        Baglanti = baglanti;
         _zaman = zaman ?? TimeProvider.System;
         var yol = string.IsNullOrWhiteSpace(depolamaYolu)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Emlak", "yuklemeler")
             : depolamaYolu;
-        _pdf = new PortfoyPdfServisi(new DosyaDepolama(new DepolamaAyarlari { Yol = yol }));
+        _pdf = new PortfoyPdfServisi(new DosyaDepolama(new DepolamaAyarlari { Yol = yol }).VeritabanindanOku(baglanti));
     }
 
     public ServisKapsami Olustur()

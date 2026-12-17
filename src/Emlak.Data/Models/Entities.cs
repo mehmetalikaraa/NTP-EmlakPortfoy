@@ -74,6 +74,17 @@ public class IlanFotografi : BaseEntity
     public int Sira { get; set; }
 }
 
+/// <summary>
+/// Fotoğrafın baytları (bulut veritabanında). Ayrı tabloda tutulur ki ilan listeleri fotoğraf içeriğini taşımasın;
+/// her bilgisayar ihtiyaç duyduğu fotoğrafı buradan indirip yerel klasörde önbelleğe alır.
+/// </summary>
+public class IlanFotografVerisi
+{
+    public int FotoId { get; set; }
+    public IlanFotografi? Foto { get; set; }
+    public byte[] Veri { get; set; } = Array.Empty<byte>();
+}
+
 public class Musteri : BaseEntity, IEmlakciyaAit
 {
     public int? EmlakciId { get; set; }
