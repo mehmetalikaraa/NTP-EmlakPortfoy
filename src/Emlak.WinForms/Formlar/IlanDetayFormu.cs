@@ -39,6 +39,8 @@ public sealed class IlanDetayFormu : XtraForm
 
     private readonly SimpleButton _randevu;
     private readonly SimpleButton _pdf;
+    private readonly SimpleButton _duzenle;
+    private readonly SimpleButton _fotograflar;
 
     /// <summary>Pencere açıkken ilan ya da fotoğrafları değiştiyse true (liste yenilenir).</summary>
     public bool Degisti { get; private set; }
@@ -105,8 +107,8 @@ public sealed class IlanDetayFormu : XtraForm
         // ---- Düğmeler ----
         _randevu = UiYardimcisi.Dugme("Randevu ver", RandevuVerAsync, 130, birincil: true);
         _pdf = UiYardimcisi.Dugme("Müşteri için PDF", PdfAsync, 150);
-        var duzenle = UiYardimcisi.Dugme("Düzenle", DuzenleAsync, 110);
-        var fotograflar = UiYardimcisi.Dugme("Fotoğraflar", FotograflarAsync, 120);
+        var duzenle = _duzenle = UiYardimcisi.Dugme("Düzenle", DuzenleAsync, 110);
+        var fotograflar = _fotograflar = UiYardimcisi.Dugme("Fotoğraflar", FotograflarAsync, 120);
         var kapat = new SimpleButton { Text = "Kapat", Width = 100, Height = 32, DialogResult = DialogResult.Cancel };
 
         var akis = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
@@ -175,6 +177,10 @@ public sealed class IlanDetayFormu : XtraForm
     private void Doldur(Ilan i, string? sahipAdi)
     {
         Text = $"İlan detayı - {i.Baslik}";
+        // Başka emlakçının ilanı yalnızca görüntülenir: düzenleme, fotoğraf ve randevu sahibine aittir.
+        var benim = _baglam.BenimMi(i);
+        _duzenle.Visible = _fotograflar.Visible = _randevu.Visible = benim;
+        var emlakci = benim ? "Siz" : string.Join(" · ", new[] { i.Emlakci?.AdSoyad, i.Emlakci?.Telefon }.Where(s => !string.IsNullOrWhiteSpace(s)));
         _baslik.Text = i.Baslik;
         _fiyat.Text = i.Fiyat.ToString("#,##0", Bicimlendirici.Tr) + " TL";
         _konum.Text = string.Join(" / ", new[] { i.Il, i.Ilce, i.Mahalle }.Where(s => !string.IsNullOrWhiteSpace(s)));
@@ -191,6 +197,7 @@ public sealed class IlanDetayFormu : XtraForm
             ("Metrekare", Bicimlendirici.Metrekare(i.M2)),
             ("Bina yaşı", i.BinaYasi?.ToString() ?? "-"),
             ("Kat", i.Kat?.ToString() ?? "-"),
+            ("Emlakçı", Bicimlendirici.Bos(emlakci)),
             ("Ev sahibi", Bicimlendirici.Bos(sahipAdi)),
             ("İlan tarihi", Bicimlendirici.Tarih(i.OlusturmaTarihi)),
             ("Görüntülenme", i.GoruntulenmeSayisi.ToString("N0", Bicimlendirici.Tr)),

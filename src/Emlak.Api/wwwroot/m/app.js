@@ -1,7 +1,7 @@
 'use strict';
 /* Emlak Paneli (PWA). Framework yok. Kullanıcı verisi asla innerHTML'e yazılmaz: yalnızca h() ile textContent kullanılır. */
 (function () {
-  const TOKEN_ANAHTARI = 'emlak_token', AD_ANAHTARI = 'emlak_ad', BITIS_ANAHTARI = 'emlak_bitis';
+  const TOKEN_ANAHTARI = 'emlak_token', AD_ANAHTARI = 'emlak_ad', BITIS_ANAHTARI = 'emlak_bitis', ID_ANAHTARI = 'emlak_id';
   const TUR = { satilik: 'Satılık', kiralik: 'Kiralık' };
   const TIP = { daire: 'Daire', villa: 'Villa', arsa: 'Arsa', isyeri: 'İşyeri' };
   const DURUM = { aktif: 'Aktif', satildi: 'Satıldı', kiralandi: 'Kiralandı', pasif: 'Pasif' };
@@ -54,7 +54,7 @@
     return !!localStorage.getItem(TOKEN_ANAHTARI);
   }
   function oturumuKapat() {
-    [TOKEN_ANAHTARI, AD_ANAHTARI, BITIS_ANAHTARI].forEach((k) => localStorage.removeItem(k));
+    [TOKEN_ANAHTARI, AD_ANAHTARI, BITIS_ANAHTARI, ID_ANAHTARI].forEach((k) => localStorage.removeItem(k));
   }
   async function istek(yol, { method = 'GET', govde, form, blob } = {}) {
     const basliklar = {};
@@ -138,7 +138,7 @@
       try {
         const t = await istek('/auth/login', { method: 'POST', govde: { kullaniciAdi: kullanici.value.trim(), sifre: sifre.value } });
         localStorage.setItem(TOKEN_ANAHTARI, t.token); localStorage.setItem(AD_ANAHTARI, t.adSoyad || '');
-        localStorage.setItem(BITIS_ANAHTARI, t.bitisUtc);
+        localStorage.setItem(BITIS_ANAHTARI, t.bitisUtc); localStorage.setItem(ID_ANAHTARI, String(t.emlakciId || ''));
         location.hash = '#/panel';
       } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); } finally { dugme.disabled = false; }
     } },
@@ -180,7 +180,8 @@
     const sayfalama = h('div', { class: 'dugme-sirasi' });
     async function yukle() {
       filtre.q = arama.value.trim(); filtre.durum = durum.value; filtre.tur = tur.value; filtre.tip = tip.value;
-      const qs = new URLSearchParams({ sayfa: filtre.sayfa, sayfaBoyutu: 20 });
+      // Bu sayfa İlanlarım'dır: yalnızca oturum açan emlakçının ilanları (düzenlenip silinebilenler).
+      const qs = new URLSearchParams({ sayfa: filtre.sayfa, sayfaBoyutu: 20, benim: 'true' });
       for (const k of ['q', 'durum', 'tur', 'tip']) if (filtre[k]) qs.set(k, filtre[k]);
       liste.replaceChildren(yukleniyor());
       try {
@@ -204,6 +205,8 @@
   async function ilanDetayEkrani(id) {
     const ilan = await istek('/ilanlar/' + id);
     const link = ilanLinki(ilan.herkeseAcikKod);
+    // Başka emlakçının ilanı yalnızca görüntülenir; sahibinin adı ve telefonu gösterilir.
+    const benim = String(ilan.emlakciId) === localStorage.getItem(ID_ANAHTARI);
     const durum = h('select', { onchange: async (ev) => {
       try { await istek('/ilanlar/' + id + '/durum', { method: 'PATCH', govde: { durum: ev.target.value } }); bildir('Durum güncellendi'); }
       catch (e) { bildir(e.message); ev.target.value = ilan.durum; }
@@ -222,14 +225,15 @@
         h('div', { class: 'soluk' }, ilan.goruntulenmeSayisi + ' görüntülenme'),
         h('div', { style: 'margin-top:8px' }, detaylar.map(([k, v]) => h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, k), h('span', null, String(v))))),
         ilan.aciklama ? h('p', { style: 'white-space:pre-wrap' }, ilan.aciklama) : null,
-        alan('Durum', durum)),
+        benim ? alan('Durum', durum) : h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, 'Emlakçı'),
+          h('span', null, ilan.emlakciAdi || '-', ilan.emlakciTelefon ? h('a', { href: 'tel:' + ilan.emlakciTelefon.replace(/[^\d+]/g, ''), style: 'margin-left:6px' }, ilan.emlakciTelefon) : null))),
       h('div', { class: 'kart' }, h('h3', null, 'Herkese açık bağlantı'), h('div', { class: 'soluk', style: 'word-break:break-all' }, link),
         h('div', { class: 'dugme-sirasi' },
           h('button', { onclick: () => paylas(ilan.baslik, link) }, 'Paylaş'),
           h('button', { class: 'ikincil', onclick: () => kopyala(link) }, 'Kopyala'),
           h('a', { class: 'dugme ikincil', href: link, target: '_blank', rel: 'noopener' }, 'Aç'))),
       h('div', { class: 'kart' }, h('h3', null, 'Uyan müşteriler'), eslesenYeri),
-      h('div', { class: 'dugme-sirasi' },
+      benim && h('div', { class: 'dugme-sirasi' },
         h('a', { class: 'dugme', href: '#/ilan-duzenle/' + id }, 'Düzenle'),
         h('button', { class: 'tehlike', onclick: async () => {
           if (!confirm('Bu ilan ve fotoğrafları silinsin mi?')) return;
@@ -464,7 +468,7 @@
   // ---------- yönlendirme ----------
   const YOLLAR = [
     [/^#\/panel$/, 'panel', 'Panel', () => panelEkrani()],
-    [/^#\/ilanlar$/, 'ilanlar', 'İlanlar', () => ilanlarEkrani()],
+    [/^#\/ilanlar$/, 'ilanlar', 'İlanlarım', () => ilanlarEkrani()],
     [/^#\/ilan-yeni$/, 'ilanlar', 'Yeni ilan', () => ilanFormEkrani(null)],
     [/^#\/ilan-duzenle\/(\d+)$/, 'ilanlar', 'İlanı düzenle', (m) => ilanFormEkrani(+m[1])],
     [/^#\/ilan\/(\d+)$/, 'ilanlar', 'İlan', (m) => ilanDetayEkrani(+m[1])],

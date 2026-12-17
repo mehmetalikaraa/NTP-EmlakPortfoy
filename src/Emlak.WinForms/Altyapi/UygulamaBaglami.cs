@@ -1,4 +1,5 @@
 using Emlak.Data;
+using Emlak.Data.Models;
 using Emlak.Data.Services;
 using Emlak.WinForms.Ai;
 using Emlak.WinForms.Core.Ayarlar;
@@ -30,10 +31,13 @@ public sealed class UygulamaBaglami
         TercihDeposu = tercihDeposu;
         BaglantiDeposu = baglantiDeposu;
         BaglantiOzeti = baglantiOzeti;
-        Fotograflar = new IlanFotografDeposu(new DosyaDepolama(new DepolamaAyarlari { Yol = yuklemeKlasoru }));
+        // Yerel klasör önbellektir; burada olmayan fotoğraf (başka bilgisayarda yüklenmiş) veritabanından indirilir.
+        Depolama = new DosyaDepolama(new DepolamaAyarlari { Yol = yuklemeKlasoru }).VeritabanindanOku(fabrika.Baglanti);
+        Fotograflar = new IlanFotografDeposu(Depolama);
     }
 
     public ServisFabrikasi Fabrika { get; }
+    public DosyaDepolama Depolama { get; }
     public IServisCalistirici Servisler { get; }
     public IKullaniciMesajlari Mesajlar { get; }
     public AiEntegrasyonu Ai { get; }
@@ -41,6 +45,12 @@ public sealed class UygulamaBaglami
     public UygulamaTercihleri Tercihler { get; }
     public TercihDeposu TercihDeposu { get; }
     public IBaglantiAyarDeposu BaglantiDeposu { get; }
+
+    /// <summary>Oturum açmış emlakçı. Kendi ilanlarını ayırt etmek (düzenleme yetkisi, harita rengi) için kullanılır.</summary>
+    public Kullanici Emlakci { get; init; } = new();
+
+    /// <summary>İlan oturum açmış emlakçıya mı ait? (Yalnızca sahibi düzenleyip silebilir.)</summary>
+    public bool BenimMi(Ilan ilan) => ilan.EmlakciId is { } id && id == Emlakci.Id;
 
     /// <summary>Durum çubuğunda gösterilen "sunucu / veritabanı" metni (parola içermez).</summary>
     public string BaglantiOzeti { get; }

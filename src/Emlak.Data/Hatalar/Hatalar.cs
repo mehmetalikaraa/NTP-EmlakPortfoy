@@ -43,6 +43,12 @@ public class GecersizIslemHatasi : EmlakHatasi
     public GecersizIslemHatasi(string mesaj) : base(mesaj) { }
 }
 
+/// <summary>Kayıt başka bir emlakçıya ait ya da oturum açılmamış: işlem yapılamaz.</summary>
+public class YetkiHatasi : EmlakHatasi
+{
+    public YetkiHatasi(string mesaj = "Bu kayıt başka bir emlakçıya ait; yalnızca görüntüleyebilirsiniz.") : base(mesaj) { }
+}
+
 /// <summary>DataAnnotations tabanlı ortak doğrulayıcı.</summary>
 public static class Dogrulayici
 {

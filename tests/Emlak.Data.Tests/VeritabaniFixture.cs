@@ -37,13 +37,26 @@ public class VeritabaniFixture : IDisposable
         VeritabaniHazirlayici.SemaUygulaAsync(db, NullLogger.Instance).GetAwaiter().GetResult();
     }
 
-    /// <summary>Tüm tabloları boşaltır ve varsayılan çalışma saatlerini (Pzt-Cmt 09-18) yeniden ekler.</summary>
+    /// <summary>
+    /// Tüm tabloları boşaltır, bir test emlakçısı açar (varsayılan çalışma saatleri Pzt-Cmt 09-18 ile) ve fabrikayı
+    /// bu emlakçı adına oturum açmış hale getirir.
+    /// </summary>
     public async Task SifirlaAsync()
     {
+        Fabrika.AktifEmlakciId = null;
         await using var db = Fabrika.ContextFactory.CreateDbContext();
         await db.Database.ExecuteSqlRawAsync(
             "TRUNCATE kullanicilar, ev_sahipleri, ilanlar, ilan_fotograflari, musteriler, favoriler, goruntulenmeler, randevular, portfoyler, portfoy_ilanlari, musait_saatler RESTART IDENTITY CASCADE");
         await VeritabaniHazirlayici.TohumlaAsync(db, null, false, NullLogger.Instance);
+        Fabrika.AktifEmlakciId = (await EmlakciAcAsync("emlakci1", "Birinci Emlakçı")).Id;
+    }
+
+    /// <summary>Yeni bir emlakçı hesabı açar (oturum değiştirmez).</summary>
+    public async Task<Emlak.Data.Models.Kullanici> EmlakciAcAsync(string kullaniciAdi, string adSoyad)
+    {
+        await using var db = Fabrika.ContextFactory.CreateDbContext();
+        return await new HesapServisi(db).KayitOlAsync(new Emlak.Shared.KayitDto
+        { KullaniciAdi = kullaniciAdi, Sifre = "sifre123", AdSoyad = adSoyad, Telefon = "0532 000 00 0" + kullaniciAdi[^1] });
     }
 
     private static string TabanBaglantiBul()

@@ -24,15 +24,16 @@ public class IlanRepository : Repository<Ilan>, IIlanRepository
         if (f.MinFiyat is { } mn) s = s.Where(i => i.Fiyat >= mn);
         if (f.MaxFiyat is { } mx) s = s.Where(i => i.Fiyat <= mx);
         if (!string.IsNullOrWhiteSpace(f.Metin)) { var kalip = "%" + KacisLike(f.Metin.Trim()) + "%"; s = s.Where(i => EF.Functions.ILike(i.Baslik, kalip)); }
+        if (f.EmlakciId is { } e) s = s.Where(i => i.EmlakciId == e);
         var toplam = await s.CountAsync(ct);
-        var liste = await s.Include(i => i.Fotograflar).OrderByDescending(i => i.OlusturmaTarihi).ThenByDescending(i => i.Id)
+        var liste = await s.Include(i => i.Fotograflar).Include(i => i.Emlakci).OrderByDescending(i => i.OlusturmaTarihi).ThenByDescending(i => i.Id)
             .Skip((sayfa - 1) * sayfaBoyutu).Take(sayfaBoyutu).ToListAsync(ct);
         return new SayfaliSonuc<Ilan>(liste, toplam, sayfa, sayfaBoyutu);
     }
 
     public Task<Ilan?> DetayliGetirAsync(int id, bool izle = false, CancellationToken ct = default)
     {
-        IQueryable<Ilan> s = Db.Ilanlar.Include(i => i.Fotograflar);
+        IQueryable<Ilan> s = Db.Ilanlar.Include(i => i.Fotograflar).Include(i => i.Emlakci);
         if (!izle) s = s.AsNoTracking();
         return s.FirstOrDefaultAsync(i => i.Id == id, ct);
     }
@@ -41,11 +42,11 @@ public class IlanRepository : Repository<Ilan>, IIlanRepository
         Db.Ilanlar.AsNoTracking().FirstOrDefaultAsync(i => i.HerkeseAcikKod == kod, ct);
 
     public Task<List<Ilan>> AktifIlanlarAsync(IlanTuru? tur, CancellationToken ct = default) =>
-        Db.Ilanlar.AsNoTracking().Include(i => i.Fotograflar).Where(i => i.Durum == IlanDurumu.Aktif)
+        Db.Ilanlar.AsNoTracking().Include(i => i.Fotograflar).Include(i => i.Emlakci).Where(i => i.Durum == IlanDurumu.Aktif)
             .Where(i => tur == null || i.Tur == tur).ToListAsync(ct);
 
     public Task<List<Ilan>> DetayliListeleAsync(IReadOnlyCollection<int> idler, CancellationToken ct = default) =>
-        Db.Ilanlar.Include(i => i.Fotograflar).Where(i => idler.Contains(i.Id)).ToListAsync(ct);
+        Db.Ilanlar.Include(i => i.Fotograflar).Include(i => i.Emlakci).Where(i => idler.Contains(i.Id)).ToListAsync(ct);
 
     public async Task KodlaEkleAsync(Ilan ilan, CancellationToken ct = default)
     {
@@ -98,14 +99,14 @@ public class RandevuRepository : Repository<Randevu>, IRandevuRepository
         return s.OrderBy(r => r.Baslangic).ToListAsync(ct);
     }
 
-    public Task<bool> CakisanVarMiAsync(DateTime basUtc, DateTime bitUtc, int? haricId = null, CancellationToken ct = default) =>
-        Db.Randevular.AnyAsync(r => (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi)
+    public Task<bool> CakisanVarMiAsync(int? emlakciId, DateTime basUtc, DateTime bitUtc, int? haricId = null, CancellationToken ct = default) =>
+        Db.Randevular.IgnoreQueryFilters().AnyAsync(r => r.EmlakciId == emlakciId && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi)
             && r.Baslangic < bitUtc && r.Bitis > basUtc && (haricId == null || r.Id != haricId), ct);
 
-    public async Task<List<(DateTime Bas, DateTime Bit)>> MesgulAraliklarAsync(DateTime basUtc, DateTime bitUtc, CancellationToken ct = default)
+    public async Task<List<(DateTime Bas, DateTime Bit)>> MesgulAraliklarAsync(int? emlakciId, DateTime basUtc, DateTime bitUtc, CancellationToken ct = default)
     {
-        var l = await Db.Randevular.AsNoTracking()
-            .Where(r => (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi) && r.Baslangic < bitUtc && r.Bitis > basUtc)
+        var l = await Db.Randevular.AsNoTracking().IgnoreQueryFilters()
+            .Where(r => r.EmlakciId == emlakciId && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi) && r.Baslangic < bitUtc && r.Bitis > basUtc)
             .Select(r => new { r.Baslangic, r.Bitis }).ToListAsync(ct);
         return l.Select(x => (x.Baslangic, x.Bitis)).ToList();
     }

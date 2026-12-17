@@ -58,7 +58,7 @@ public sealed class RaporlarModulu : ModulKontrolu
 
     protected override async Task VeriYukleAsync()
     {
-        var filtre = new IlanFiltre { Durum = UiYardimcisi.SecimOku<IlanDurumu?>(_durumFiltresi) };
+        var filtre = new IlanFiltre { Durum = UiYardimcisi.SecimOku<IlanDurumu?>(_durumFiltresi), EmlakciId = Baglam.Emlakci.Id };
         var ilanlar = await Baglam.Servisler.CalistirAsync((k, ct) => IlanYukleyici.TumunuGetirAsync(k.Ilanlar, filtre, ct));
         _grid.DataSource = IlanSatiri.Listele(ilanlar);
     }

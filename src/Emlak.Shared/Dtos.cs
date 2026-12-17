@@ -6,7 +6,21 @@ public record GirisDto(
     [property: Required(ErrorMessage = "Kullanıcı adı gerekli.")] string KullaniciAdi,
     [property: Required(ErrorMessage = "Şifre gerekli.")] string Sifre);
 
-public record TokenDto(string Token, DateTime BitisUtc, string AdSoyad);
+/// <summary>Giriş sonucu. EmlakciId ile istemci kendi ilanlarını diğer emlakçılarınkinden ayırır.</summary>
+public record TokenDto(string Token, DateTime BitisUtc, string AdSoyad, int EmlakciId = 0, string? Telefon = null);
+
+/// <summary>Yeni emlakçı hesabı.</summary>
+public record KayitDto
+{
+    [Required(ErrorMessage = "Kullanıcı adı gerekli."), StringLength(50, MinimumLength = 3, ErrorMessage = "Kullanıcı adı 3-50 karakter olmalı.")]
+    [RegularExpression(@"^\s*[A-Za-z0-9._-]+\s*$", ErrorMessage = "Kullanıcı adında yalnızca İngilizce harf, rakam, nokta, tire ve alt çizgi olabilir.")]
+    public string KullaniciAdi { get; init; } = "";
+    [Required(ErrorMessage = "Şifre gerekli."), StringLength(100, MinimumLength = 6, ErrorMessage = "Şifre en az 6 karakter olmalı.")]
+    public string Sifre { get; init; } = "";
+    [Required(ErrorMessage = "Ad soyad gerekli."), StringLength(150)] public string AdSoyad { get; init; } = "";
+    [Required(ErrorMessage = "Telefon gerekli; diğer emlakçılar ilanlarınız için size bu numaradan ulaşır."), StringLength(30)]
+    public string Telefon { get; init; } = "";
+}
 
 public record FotografDto(int Id, string Url, int Sira);
 
@@ -14,7 +28,8 @@ public record IlanDto(
     int Id, string Baslik, string? Aciklama, IlanTuru Tur, IlanTipi Tip, decimal Fiyat,
     string Il, string Ilce, string? Mahalle, string? OdaSayisi, int? Oda, int? M2, int? BinaYasi, int? Kat,
     IlanDurumu Durum, int? EvSahibiId, DateTime OlusturmaTarihi, DateTime GuncellemeTarihi,
-    string HerkeseAcikKod, int GoruntulenmeSayisi, List<FotografDto> Fotograflar, double? Enlem = null, double? Boylam = null);
+    string HerkeseAcikKod, int GoruntulenmeSayisi, List<FotografDto> Fotograflar, double? Enlem = null, double? Boylam = null,
+    int? EmlakciId = null, string? EmlakciAdi = null, string? EmlakciTelefon = null);
 
 public record IlanKaydetDto
 {

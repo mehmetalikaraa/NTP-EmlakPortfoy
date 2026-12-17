@@ -73,7 +73,7 @@ public abstract class ModulKontrolu : XtraUserControl, IModul
     private static string AltBaslikBul(string baslik) => baslik switch
     {
         "Panel" => "Portföyünüzün ve randevularınızın bugünkü özeti",
-        "İlanlar" => "Satılık ve kiralık ilanlarınızı fotoğraflarıyla görün, filtreleyin, yönetin",
+        "İlanlarım" => "Satılık ve kiralık ilanlarınızı fotoğraflarıyla görün, filtreleyin, yönetin",
         "Harita" => "İlanlarınızı Türkiye haritası üzerinde keşfedin",
         "Müşteriler" => "Müşteri kayıtları, arama kriterleri ve eşleşen ilanlar",
         "Ev Sahipleri" => "Portföyünüzdeki ev sahiplerinin iletişim bilgileri",

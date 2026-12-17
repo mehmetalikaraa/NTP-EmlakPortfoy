@@ -10,7 +10,7 @@ public static class DtoEslemeleri
         i.Id, i.Baslik, i.Aciklama, i.Tur, i.Tip, i.Fiyat, i.Il, i.Ilce, i.Mahalle, i.OdaSayisi, i.Oda, i.M2, i.BinaYasi, i.Kat,
         i.Durum, i.EvSahibiId, i.OlusturmaTarihi, i.GuncellemeTarihi, i.HerkeseAcikKod, i.GoruntulenmeSayisi,
         i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).Select(f => new FotografDto(f.Id, FotoUrl(f.DosyaYolu), f.Sira)).ToList(),
-        i.Enlem, i.Boylam);
+        i.Enlem, i.Boylam, i.EmlakciId, i.Emlakci?.AdSoyad, i.Emlakci?.Telefon);
 
     public static string FotoUrl(string yol) => "/foto/" + yol.Replace('\\', '/');
 

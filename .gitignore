@@ -9,3 +9,7 @@ src/Emlak.Api/veri/
 *.log
 .env
 artifacts/
+
+# Bulut bağlantısı (parola içerir)
+src/Emlak.WinForms/bulut.json
+yayin/

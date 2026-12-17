@@ -72,7 +72,7 @@ public sealed class RandevuEkleFormu : KayitDuzenleFormu<RandevuEklemeModeli>
     {
         var (ilanlar, musteriler) = await Baglam.Servisler.CalistirAsync(async (k, ct) =>
         {
-            var i = await IlanYukleyici.TumunuGetirAsync(k.Ilanlar, new IlanFiltre { Durum = IlanDurumu.Aktif }, ct);
+            var i = await IlanYukleyici.TumunuGetirAsync(k.Ilanlar, new IlanFiltre { Durum = IlanDurumu.Aktif, EmlakciId = k.AktifEmlakciId }, ct);
             var m = await k.Musteriler.ListeleAsync(null, ct);
             return (i, m);
         });

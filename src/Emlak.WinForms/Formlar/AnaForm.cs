@@ -89,7 +89,7 @@ public sealed class AnaForm : XtraForm
         Etiket("Genel");
         Oge("panel", "Panel", Tasarim.IkPanel);
         Etiket("Kayıtlar");
-        Oge("ilanlar", "İlanlar", Tasarim.IkEv);
+        Oge("ilanlar", "İlanlarım", Tasarim.IkEv);
         Oge("harita", "Harita", Tasarim.IkHarita);
         Oge("musteriler", "Müşteriler", Tasarim.IkKisiler);
         Oge("evsahipleri", "Ev Sahipleri", Tasarim.IkKisi);
@@ -124,10 +124,10 @@ public sealed class AnaForm : XtraForm
         _menu.Controls.Add(marka);
 
         var kullanici = new Panel { Dock = DockStyle.Bottom, Height = 72, BackColor = Tasarim.MenuZemin, Padding = new Padding(22, 0, 0, 0) };
-        var avatar = new Avatar(_baglam.Tercihler.EmlakciAdi) { Location = new Point(22, 17) };
+        var avatar = new Avatar(_baglam.Emlakci.AdSoyad) { Location = new Point(22, 17) };
         var ad = new Label
         {
-            Text = _baglam.Tercihler.EmlakciAdi,
+            Text = _baglam.Emlakci.AdSoyad,
             Location = new Point(70, 16),
             Size = new Size(165, 22),
             ForeColor = Color.White,
@@ -151,7 +151,7 @@ public sealed class AnaForm : XtraForm
     {
         var baglanti = new Label
         {
-            Text = "●  Bağlı: " + _baglam.BaglantiOzeti,
+            Text = "●  Bağlı: " + _baglam.BaglantiOzeti + "   ·   Emlakçı: " + _baglam.Emlakci.AdSoyad,
             Dock = DockStyle.Left,
             AutoSize = true,
             ForeColor = Tasarim.Yesil,

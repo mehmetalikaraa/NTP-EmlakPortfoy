@@ -1,0 +1,4 @@
+{
+  "veritabani": "postgresql://KULLANICI:PAROLA@SUNUCU.neon.tech/neondb?sslmode=require",
+  "siteAdresi": "https://emlak-portfoy.onrender.com"
+}

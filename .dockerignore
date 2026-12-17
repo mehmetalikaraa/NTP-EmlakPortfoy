@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.git/
+tests/
+docs/
+yayin/
+src/Emlak.WinForms*/
+src/Emlak.Desktop*/
+**/appsettings.Development.json
+**/bulut.json
