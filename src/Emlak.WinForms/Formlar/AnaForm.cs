@@ -1,3 +1,4 @@
+using Emlak.Data.Services;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using Emlak.WinForms.Altyapi;
@@ -110,6 +111,23 @@ public sealed class AnaForm : XtraForm
         base.OnShown(e);
         if (_menuOgeleri.TryGetValue("panel", out var ilk)) _menu.SelectedElement = ilk;
         await SayfayaGecAsync("panel");
+        await GunlukOzetiGosterAsync();
+    }
+
+    /// <summary>Açılışta bugün onaylı randevu varsa kısa özet gösterir (bekleyen talep sayısı + bugünkü saatler).</summary>
+    private async Task GunlukOzetiGosterAsync()
+    {
+        try
+        {
+            var randevular = await _baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.ListeleAsync(null, null, ct));
+            var satirlar = randevular.Select(r => new Emlak.WinForms.Core.Modeller.RandevuSatiri(r.ToDto())).ToList();
+            var ozet = Emlak.WinForms.Core.Bicim.GunlukOzet.Olustur(satirlar, DateTime.Now);
+            if (ozet is not null) _baglam.Mesajlar.Bilgi(ozet, "Bugünün randevu özeti");
+        }
+        catch
+        {
+            // Özet yardımcı bir bilgidir; alınamazsa uygulamanın açılışını engellemez.
+        }
     }
 
     protected override async void OnKeyDown(KeyEventArgs e)

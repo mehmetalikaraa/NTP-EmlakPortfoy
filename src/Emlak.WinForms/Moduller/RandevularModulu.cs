@@ -1,6 +1,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraTab;
 using Emlak.Data.Services;
 using Emlak.Shared;
 using Emlak.WinForms.Altyapi;
@@ -12,46 +13,35 @@ using Padding = System.Windows.Forms.Padding;
 
 namespace Emlak.WinForms.Moduller;
 
-/// <summary>Randevular: durum/tarih filtresi, bekleyenleri onayla/reddet, iptal, elle ekle ve çakışma uyarısı.</summary>
+/// <summary>Randevular: bekleyen talepler / onaylı randevular / geçmiş sekmeleri, tarih filtresi, bekleyenleri onayla/reddet, iptal, elle ekle ve çakışma uyarısı.</summary>
 public sealed class RandevularModulu : ModulKontrolu
 {
-    private readonly GridControl _grid;
-    private readonly GridView _view;
-    private readonly ComboBoxEdit _durumFiltresi = UiYardimcisi.SecenekKutusu(Etiketler.RandevuDurumFiltreleri());
+    private sealed class Sekme
+    {
+        public required GridControl Grid { get; init; }
+        public required GridView View { get; init; }
+        public required XtraTabPage Sayfa { get; init; }
+        public required string Baslik { get; init; }
+    }
+
+    private readonly XtraTabControl _sekmeler = new() { Dock = DockStyle.Fill };
+    private readonly Sekme _bekleyen;
+    private readonly Sekme _onayli;
+    private readonly Sekme _gecmis;
     private readonly CheckEdit _tarihFiltresiAktif = new() { Text = "Tarih:" };
     private readonly DateEdit _tarih = new();
     private readonly LabelControl _uyari = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.Vertical };
+    private readonly System.Windows.Forms.Timer _kalanSayaci = new() { Interval = 60_000 };
 
     public RandevularModulu(UygulamaBaglami baglam) : base(baglam, "Randevular")
     {
-        _grid = UiYardimcisi.GridOlustur(out _view);
-        UiYardimcisi.GizliIdKolonu(_view);
-        var bas = UiYardimcisi.TarihKolonu(_view, nameof(RandevuSatiri.Baslangic), "Başlangıç", "dd.MM.yyyy HH:mm", 120);
-        UiYardimcisi.TarihKolonu(_view, nameof(RandevuSatiri.Bitis), "Bitiş", "HH:mm", 60);
-        UiYardimcisi.Kolon(_view, nameof(RandevuSatiri.IlanBaslik), "İlan", 260);
-        UiYardimcisi.Kolon(_view, nameof(RandevuSatiri.TalepEden), "Talep eden", 140);
-        UiYardimcisi.Kolon(_view, nameof(RandevuSatiri.Telefon), "Telefon", 110);
-        UiYardimcisi.Kolon(_view, nameof(RandevuSatiri.Durum), "Durum", 85);
-        UiYardimcisi.Kolon(_view, nameof(RandevuSatiri.Uyari), "Uyarı", 70);
-        UiYardimcisi.Kolon(_view, nameof(RandevuSatiri.Not), "Not", 200);
-        UiYardimcisi.KayitSayisiGoster(_view, bas);
-        _view.SortInfo.Add(bas, DevExpress.Data.ColumnSortOrder.Ascending);
-
-        UiYardimcisi.SatirRengi<RandevuSatiri>(_view, r => r.DurumDeger switch
-        {
-            RandevuDurumu.Bekliyor => UiYardimcisi.DurumSari,
-            RandevuDurumu.Onaylandi => UiYardimcisi.DurumYesil,
-            _ => UiYardimcisi.DurumGri
-        });
-        _view.RowCellStyle += (_, e) =>
-        {
-            if (e.RowHandle >= 0 && e.Column.FieldName == nameof(RandevuSatiri.Uyari)
-                && _view.GetRow(e.RowHandle) is RandevuSatiri { Uyari.Length: > 0 })
-            {
-                e.Appearance.ForeColor = Color.FromArgb(185, 28, 28);
-                e.Appearance.Font = new Font(e.Appearance.Font, FontStyle.Bold);
-            }
-        };
+        // Bekleyen talepler ve onaylı randevular ayrı sekmelerde; reddedilen/iptal edilenler geçmişte.
+        _bekleyen = SekmeOlustur("Bekleyen talepler", onayli: false);
+        _onayli = SekmeOlustur("Onaylı randevular", onayli: true);
+        _gecmis = SekmeOlustur("Geçmiş (reddedilen / iptal)", onayli: false);
+        _sekmeler.TabPages.Add(_bekleyen.Sayfa);
+        _sekmeler.TabPages.Add(_onayli.Sayfa);
+        _sekmeler.TabPages.Add(_gecmis.Sayfa);
 
         var arac = UiYardimcisi.AracCubugu(
             ("Onayla", OnaylaAsync),
@@ -60,43 +50,96 @@ public sealed class RandevularModulu : ModulKontrolu
             ("Elle randevu ekle", EkleAsync),
             ("Yenile", YenileAsync));
         var akis = UiYardimcisi.AkisPaneli(arac);
-        _durumFiltresi.Width = 130;
-        _durumFiltresi.Margin = new Padding(12, 5, 0, 0);
-        _durumFiltresi.SelectedIndexChanged += async (_, _) => await YenileAsync();
         _tarihFiltresiAktif.Margin = new Padding(12, 7, 0, 0);
         _tarihFiltresiAktif.CheckedChanged += async (_, _) => await YenileAsync();
         _tarih.DateTime = DateTime.Today;
         _tarih.Width = 120;
         _tarih.Margin = new Padding(0, 5, 0, 0);
         _tarih.EditValueChanged += async (_, _) => { if (_tarihFiltresiAktif.Checked) await YenileAsync(); };
-        akis.Controls.Add(new LabelControl { Text = "Durum:", Margin = new Padding(12, 10, 4, 0), AutoSizeMode = LabelAutoSizeMode.Default });
-        akis.Controls.Add(_durumFiltresi);
         akis.Controls.Add(_tarihFiltresiAktif);
         akis.Controls.Add(_tarih);
 
         _uyari.Appearance.ForeColor = Color.FromArgb(185, 28, 28);
-        IcerikAlani.Controls.Add(_grid);
+        IcerikAlani.Controls.Add(_sekmeler);
         IcerikAlani.Controls.Add(_uyari);
         IcerikAlani.Controls.Add(arac);
-        _grid.BringToFront();
+        _sekmeler.BringToFront();
+
+        // "2 gün 3 saat kaldı" metinleri dakikada bir tazelenir.
+        _kalanSayaci.Tick += (_, _) => { if (Visible) _onayli.View.RefreshData(); };
+        _kalanSayaci.Start();
     }
 
-    private RandevuSatiri? Secili => UiYardimcisi.Secili<RandevuSatiri>(_view);
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _kalanSayaci.Dispose();
+        base.Dispose(disposing);
+    }
+
+    private static Sekme SekmeOlustur(string baslik, bool onayli)
+    {
+        var grid = UiYardimcisi.GridOlustur(out var view);
+        UiYardimcisi.GizliIdKolonu(view);
+        var bas = UiYardimcisi.TarihKolonu(view, nameof(RandevuSatiri.Baslangic), "Tarih / saat", "dd.MM.yyyy HH:mm", 120);
+        UiYardimcisi.TarihKolonu(view, nameof(RandevuSatiri.Bitis), "Bitiş", "HH:mm", 60);
+        if (onayli) UiYardimcisi.Kolon(view, nameof(RandevuSatiri.Kalan), "Kalan süre", 130);
+        UiYardimcisi.Kolon(view, nameof(RandevuSatiri.IlanBaslik), "İlan", 260);
+        UiYardimcisi.Kolon(view, nameof(RandevuSatiri.TalepEden), "Talep eden", 140);
+        UiYardimcisi.Kolon(view, nameof(RandevuSatiri.Telefon), "Telefon", 110);
+        UiYardimcisi.Kolon(view, nameof(RandevuSatiri.Durum), "Durum", 85);
+        UiYardimcisi.Kolon(view, nameof(RandevuSatiri.Uyari), "Uyarı", 70);
+        UiYardimcisi.Kolon(view, nameof(RandevuSatiri.Not), "Not", 200);
+        UiYardimcisi.KayitSayisiGoster(view, bas);
+        view.SortInfo.Add(bas, DevExpress.Data.ColumnSortOrder.Ascending);
+
+        UiYardimcisi.SatirRengi<RandevuSatiri>(view, r => r.DurumDeger switch
+        {
+            RandevuDurumu.Bekliyor => UiYardimcisi.DurumSari,
+            RandevuDurumu.Onaylandi => UiYardimcisi.DurumYesil,
+            _ => UiYardimcisi.DurumGri
+        });
+        view.RowCellStyle += (_, e) =>
+        {
+            if (e.RowHandle >= 0 && e.Column.FieldName == nameof(RandevuSatiri.Uyari)
+                && view.GetRow(e.RowHandle) is RandevuSatiri { Uyari.Length: > 0 })
+            {
+                e.Appearance.ForeColor = Color.FromArgb(185, 28, 28);
+                e.Appearance.Font = new Font(e.Appearance.Font, FontStyle.Bold);
+            }
+        };
+
+        var sayfa = new XtraTabPage { Text = baslik };
+        sayfa.Controls.Add(grid);
+        return new Sekme { Grid = grid, View = view, Sayfa = sayfa, Baslik = baslik };
+    }
+
+    private Sekme AktifSekme => _sekmeler.SelectedTabPage == _onayli.Sayfa ? _onayli
+        : _sekmeler.SelectedTabPage == _gecmis.Sayfa ? _gecmis : _bekleyen;
+
+    private RandevuSatiri? Secili => UiYardimcisi.Secili<RandevuSatiri>(AktifSekme.View);
 
     protected override async Task VeriYukleAsync()
     {
         var odak = Secili?.Id;
-        var durum = UiYardimcisi.SecimOku<RandevuDurumu?>(_durumFiltresi);
         DateOnly? tarih = _tarihFiltresiAktif.Checked ? DateOnly.FromDateTime(_tarih.DateTime) : null;
 
-        var randevular = await Baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.ListeleAsync(durum, tarih, ct));
+        var randevular = await Baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.ListeleAsync(null, tarih, ct));
         var satirlar = randevular.Select(r => new RandevuSatiri(r.ToDto())).ToList();
         var cakisan = RandevuCakismaBulucu.Isaretle(satirlar);
         _uyari.Text = cakisan > 0
             ? $"Uyarı: {cakisan} randevunun saati başka bir bekleyen/onaylı randevuyla çakışıyor. Birini reddedin veya iptal edin."
             : "";
-        _grid.DataSource = satirlar;
-        UiYardimcisi.IdyeOdaklan(_view, odak);
+
+        var bekleyenler = satirlar.Where(r => r.DurumDeger == RandevuDurumu.Bekliyor).ToList();
+        var onaylilar = satirlar.Where(r => r.DurumDeger == RandevuDurumu.Onaylandi).ToList();
+        var digerleri = satirlar.Where(r => r.DurumDeger is not (RandevuDurumu.Bekliyor or RandevuDurumu.Onaylandi)).ToList();
+        _bekleyen.Grid.DataSource = bekleyenler;
+        _onayli.Grid.DataSource = onaylilar;
+        _gecmis.Grid.DataSource = digerleri;
+        _bekleyen.Sayfa.Text = $"Bekleyen talepler ({bekleyenler.Count})";
+        _onayli.Sayfa.Text = $"Onaylı randevular ({onaylilar.Count})";
+        _gecmis.Sayfa.Text = $"Geçmiş (reddedilen / iptal) ({digerleri.Count})";
+        UiYardimcisi.IdyeOdaklan(AktifSekme.View, odak);
     }
 
     private RandevuSatiri? SeciliyiZorunluKil()
