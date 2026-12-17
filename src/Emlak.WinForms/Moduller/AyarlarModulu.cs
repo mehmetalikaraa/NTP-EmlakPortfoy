@@ -20,6 +20,9 @@ public sealed class AyarlarModulu : ModulKontrolu
     {
         var yerlesim = new LayoutControl { Dock = DockStyle.Fill };
         yerlesim.BeginUpdate();
+        yerlesim.BackColor = Color.White;
+        yerlesim.Appearance.Control.BackColor = Color.White;
+        yerlesim.Appearance.Control.Options.UseBackColor = true;
 
         var baglanti = new LabelControl { Text = $"Bağlı veritabanı: {baglam.BaglantiOzeti}", AutoSizeMode = LabelAutoSizeMode.Vertical };
         yerlesim.AddItem("", baglanti).TextVisible = false;
@@ -46,7 +49,7 @@ public sealed class AyarlarModulu : ModulKontrolu
         yerlesim.AddItem("Emlakçı adı (PDF kapağı)", _emlakci);
         _genelUrl.Text = baglam.Tercihler.GenelUrl;
         yerlesim.AddItem("İlan sayfası adresi", _genelUrl);
-        yerlesim.AddItem("", UiYardimcisi.Dugme("Tercihleri kaydet", KaydetAsync, 180)).TextVisible = false;
+        yerlesim.AddItem("", UiYardimcisi.Dugme("Tercihleri kaydet", KaydetAsync, 190, birincil: true)).TextVisible = false;
 
         var ai = new LabelControl { Text = "Yapay zeka: " + baglam.Ai.DurumMetni, AutoSizeMode = LabelAutoSizeMode.Vertical };
         yerlesim.AddItem("", ai).TextVisible = false;
@@ -58,7 +61,9 @@ public sealed class AyarlarModulu : ModulKontrolu
         yerlesim.AddItem("", klasor).TextVisible = false;
         yerlesim.EndUpdate();
 
-        IcerikAlani.Controls.Add(yerlesim);
+        var kart = new KartPaneli("Tercihler", 10) { Dock = DockStyle.Left, Width = 820 };
+        kart.Controls.Add(yerlesim);
+        IcerikAlani.Controls.Add(kart);
     }
 
     protected override Task VeriYukleAsync() => Task.CompletedTask;

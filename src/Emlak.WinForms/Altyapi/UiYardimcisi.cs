@@ -29,19 +29,55 @@ public static class UiYardimcisi
 
         view.OptionsBehavior.Editable = false;
         view.OptionsBehavior.AutoPopulateColumns = false;
-        view.OptionsView.ShowGroupPanel = true;
-        view.OptionsView.ShowAutoFilterRow = true;
+        view.OptionsView.ShowGroupPanel = false;
+        view.OptionsView.ShowAutoFilterRow = false;
+        view.OptionsView.ShowIndicator = false;
+        view.OptionsView.ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False;
         view.OptionsView.ColumnAutoWidth = true;
-        view.OptionsView.EnableAppearanceEvenRow = true;
-        view.OptionsFind.AlwaysVisible = false;
-        view.OptionsFind.ShowCloseButton = true;
+        view.OptionsView.EnableAppearanceEvenRow = false;
+        view.OptionsFind.AlwaysVisible = true;
+        view.OptionsFind.ShowCloseButton = false;
         view.OptionsSelection.EnableAppearanceFocusedCell = false;
+        GridGorunumuUygula(view);
         if (cokluSecim)
         {
             view.OptionsSelection.MultiSelect = true;
             view.OptionsSelection.MultiSelectMode = GridMultiSelectMode.CheckBoxRowSelect;
         }
         return grid;
+    }
+
+    /// <summary>Tüm gridlerde ortak modern görünüm: ferah satırlar, hafif başlık, teal odak satırı.</summary>
+    public static void GridGorunumuUygula(GridView view)
+    {
+        view.RowHeight = 40;
+        view.ColumnPanelRowHeight = 40;
+        view.Appearance.HeaderPanel.BackColor = Color.FromArgb(248, 250, 252);
+        view.Appearance.HeaderPanel.ForeColor = Tasarim.YaziSoluk;
+        view.Appearance.HeaderPanel.Font = Tasarim.Yari(9.5f);
+        view.Appearance.HeaderPanel.Options.UseBackColor = true;
+        view.Appearance.HeaderPanel.Options.UseForeColor = true;
+        view.Appearance.HeaderPanel.Options.UseFont = true;
+        view.Appearance.Row.Font = Tasarim.Font(10f);
+        view.Appearance.Row.ForeColor = Tasarim.Yazi;
+        view.Appearance.Row.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
+        view.Appearance.Row.Options.UseFont = true;
+        view.Appearance.Row.Options.UseForeColor = true;
+        view.Appearance.Row.Options.UseTextOptions = true;
+        view.Appearance.FocusedRow.BackColor = Tasarim.BirincilAcik;
+        view.Appearance.FocusedRow.ForeColor = Tasarim.Yazi;
+        view.Appearance.FocusedRow.Options.UseBackColor = true;
+        view.Appearance.FocusedRow.Options.UseForeColor = true;
+        view.Appearance.HideSelectionRow.BackColor = Color.FromArgb(240, 247, 246);
+        view.Appearance.HideSelectionRow.ForeColor = Tasarim.Yazi;
+        view.Appearance.HideSelectionRow.Options.UseBackColor = true;
+        view.Appearance.HideSelectionRow.Options.UseForeColor = true;
+        view.Appearance.HorzLine.BackColor = Color.FromArgb(238, 242, 246);
+        view.Appearance.HorzLine.Options.UseBackColor = true;
+        view.Appearance.FooterPanel.Font = Tasarim.Yari(9.5f);
+        view.Appearance.FooterPanel.ForeColor = Tasarim.YaziSoluk;
+        view.Appearance.FooterPanel.Options.UseFont = true;
+        view.Appearance.FooterPanel.Options.UseForeColor = true;
     }
 
     /// <summary>Grid'e sütun ekler. alan: satır modelindeki özellik adı.</summary>
@@ -140,8 +176,8 @@ public static class UiYardimcisi
 
     // ---------- Araç çubuğu ----------
 
-    /// <summary>Üstte duran, düğmelerden oluşan basit araç çubuğu. eylem hataları çağıranın sarmalayıcısıyla yönetilir.</summary>
-    public static PanelControl AracCubugu(params (string Metin, Func<Task> Eylem)[] dugmeler)
+    /// <summary>Üstte duran, düğmelerden oluşan araç çubuğu. "Yeni…" ile başlayan düğme vurgulu (teal) çizilir.</summary>
+    public static Panel AracCubugu(params (string Metin, Func<Task> Eylem)[] dugmeler)
     {
         var akis = new FlowLayoutPanel
         {
@@ -151,28 +187,81 @@ public static class UiYardimcisi
             BackColor = Color.Transparent
         };
         foreach (var (metin, eylem) in dugmeler)
-            akis.Controls.Add(Dugme(metin, eylem));
-        var panel = new PanelControl
+            akis.Controls.Add(Dugme(metin, eylem, 0, metin.StartsWith("Yeni ", StringComparison.Ordinal)));
+        var panel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 46,
-            BorderStyle = BorderStyles.NoBorder,
-            Padding = new Padding(0, 4, 0, 4)
+            Height = 54,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 4, 0, 10)
         };
         panel.Controls.Add(akis);
         return panel;
     }
 
     /// <summary>Araç çubuğuna ek kontrol (filtre kutusu gibi) eklemek için panelin içindeki akış paneli.</summary>
-    public static FlowLayoutPanel AkisPaneli(PanelControl aracCubugu) => (FlowLayoutPanel)aracCubugu.Controls[0];
+    public static FlowLayoutPanel AkisPaneli(Panel aracCubugu) => (FlowLayoutPanel)aracCubugu.Controls[0];
 
-    public static SimpleButton Dugme(string metin, Func<Task> eylem, int genislik = 0)
+    private static string? DugmeIkonu(string metin)
     {
-        var d = new SimpleButton { Text = metin, Height = 32, Margin = new Padding(0, 0, 8, 0) };
-        d.Width = genislik > 0 ? genislik : Math.Max(96, TextRenderer.MeasureText(metin, SystemFonts.DefaultFont).Width + 32);
+        var ilk = metin.Split(' ', 2)[0].TrimEnd('…');
+        return ilk switch
+        {
+            "Yeni" => Tasarim.IkArti,
+            "Düzenle" => Tasarim.IkDuzenle,
+            "Sil" => Tasarim.IkSil,
+            "Yenile" => Tasarim.IkYenile,
+            "Detay" => Tasarim.IkGoz,
+            "Fotoğraflar" or "Fotoğraf" => Tasarim.IkResim,
+            "İlan" => Tasarim.IkKopyala,
+            "Randevu" => Tasarim.IkTakvim,
+            "Müşteri" or "Portföy" => Tasarim.IkBelge,
+            _ => null
+        };
+    }
+
+    public static SimpleButton Dugme(string metin, Func<Task> eylem, int genislik = 0, bool birincil = false)
+    {
+        var d = new SimpleButton { Text = metin, Height = 36, Margin = new Padding(0, 0, 8, 0) };
+        var ikon = DugmeIkonu(metin);
+        d.Width = genislik > 0 ? genislik : Math.Max(96, TextRenderer.MeasureText(metin, Tasarim.Font(10f)).Width + (ikon is null ? 36 : 56));
+        DugmeStili(d, birincil, ikon);
         // async void yalnızca olay işleyicide kabul edilir; hata yönetimi eylemin içindeki sarmalayıcıdadır.
         d.Click += async (_, _) => await eylem();
         return d;
+    }
+
+    /// <summary>Düz (flat) düğme: vurgulu olan teal dolgulu, diğerleri beyaz zeminli ince kenarlı.</summary>
+    public static void DugmeStili(SimpleButton d, bool birincil, string? ikon = null)
+    {
+        d.LookAndFeel.UseDefaultLookAndFeel = false;
+        d.LookAndFeel.Style = DevExpress.LookAndFeel.LookAndFeelStyle.UltraFlat;
+        d.Cursor = Cursors.Hand;
+        var zemin = birincil ? Tasarim.Birincil : Color.White;
+        var yazi = birincil ? Color.White : Tasarim.Yazi;
+        var ust = birincil ? Tasarim.BirincilKoyu : Tasarim.BirincilAcik;
+        foreach (var a in new[] { d.Appearance, d.AppearanceHovered, d.AppearancePressed, d.AppearanceDisabled })
+        {
+            a.Font = Tasarim.Yari(10f);
+            a.Options.UseFont = true;
+            a.Options.UseBackColor = true;
+            a.Options.UseForeColor = true;
+            a.Options.UseBorderColor = true;
+            a.BackColor = zemin;
+            a.ForeColor = yazi;
+            a.BorderColor = birincil ? Tasarim.Birincil : Color.FromArgb(203, 213, 225);
+        }
+        d.AppearanceHovered.BackColor = ust;
+        d.AppearanceHovered.ForeColor = birincil ? Color.White : Tasarim.BirincilKoyu;
+        d.AppearanceHovered.BorderColor = birincil ? Tasarim.BirincilKoyu : Tasarim.Birincil;
+        d.AppearancePressed.BackColor = birincil ? Tasarim.BirincilKoyu : Color.FromArgb(204, 232, 228);
+        d.AppearanceDisabled.BackColor = Color.FromArgb(241, 245, 249);
+        d.AppearanceDisabled.ForeColor = Color.FromArgb(148, 163, 184);
+        if (ikon is not null)
+        {
+            d.ImageOptions.Image = Tasarim.IkonResmi(ikon, 18, birincil ? Color.White : Tasarim.Birincil);
+            d.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
+        }
     }
 
     // ---------- Seçenek kutuları ----------

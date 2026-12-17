@@ -83,9 +83,11 @@ public sealed class HaritaModulu : ModulKontrolu
             akis.Controls.Add(kutu);
         }
 
-        IcerikAlani.Controls.Add(bolme);
+        var kart = new KartPaneli(ic: 8) { Dock = DockStyle.Fill };
+        kart.Controls.Add(bolme);
+        IcerikAlani.Controls.Add(kart);
         IcerikAlani.Controls.Add(arac);
-        bolme.BringToFront();
+        kart.BringToFront();
     }
 
     protected override async Task VeriYukleAsync()

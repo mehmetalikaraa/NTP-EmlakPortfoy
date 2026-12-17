@@ -22,37 +22,68 @@ public abstract class ModulKontrolu : XtraUserControl, IModul
         Baslik = baslik;
         Dock = DockStyle.Fill;
 
+        BackColor = Tasarim.Zemin;
+
         IcerikAlani = new PanelControl
         {
             Dock = DockStyle.Fill,
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Padding = new Padding(16, 8, 16, 16)
+            Padding = new Padding(28, 4, 28, 24)
         };
+        IcerikAlani.Appearance.BackColor = Tasarim.Zemin;
+        IcerikAlani.Appearance.Options.UseBackColor = true;
 
-        _baslikEtiketi = new LabelControl { Text = baslik, AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Fill };
-        _baslikEtiketi.Appearance.Font = new Font(Font.FontFamily, 16f, FontStyle.Bold);
+        _baslikEtiketi = new LabelControl { Text = baslik, AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Top, Height = 40 };
+        _baslikEtiketi.Appearance.Font = Tasarim.Font(21f, FontStyle.Bold);
+        _baslikEtiketi.Appearance.ForeColor = Tasarim.Yazi;
         _baslikEtiketi.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
 
+        var alt = new LabelControl { Text = AltBaslikBul(baslik), AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Fill };
+        alt.Appearance.Font = Tasarim.Font(10.25f);
+        alt.Appearance.ForeColor = Tasarim.YaziSoluk;
+        alt.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Top;
+
         _yukleniyorEtiketi = new LabelControl { Text = "Yükleniyor…", AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Right, Width = 120, Visible = false };
+        _yukleniyorEtiketi.Appearance.ForeColor = Tasarim.Birincil;
         _yukleniyorEtiketi.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
         _yukleniyorEtiketi.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Far;
 
         var ust = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 52,
+            Height = 88,
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Padding = new Padding(16, 8, 16, 0)
+            Padding = new Padding(28, 22, 28, 4)
         };
-        ust.Controls.Add(_baslikEtiketi);
+        ust.Appearance.BackColor = Tasarim.Zemin;
+        ust.Appearance.Options.UseBackColor = true;
+        var metinler = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+        metinler.Controls.Add(alt);
+        metinler.Controls.Add(_baslikEtiketi);
+        ust.Controls.Add(metinler);
         ust.Controls.Add(_yukleniyorEtiketi);
-        _baslikEtiketi.BringToFront();
+        metinler.BringToFront();
 
         // Dock sırası: önce Fill eklenir, sonra Top; Fill en öne alınır.
         Controls.Add(IcerikAlani);
         Controls.Add(ust);
         IcerikAlani.BringToFront();
     }
+
+    private static string AltBaslikBul(string baslik) => baslik switch
+    {
+        "Panel" => "Portföyünüzün ve randevularınızın bugünkü özeti",
+        "İlanlar" => "Satılık ve kiralık ilanlarınızı fotoğraflarıyla görün, filtreleyin, yönetin",
+        "Harita" => "İlanlarınızı Türkiye haritası üzerinde keşfedin",
+        "Müşteriler" => "Müşteri kayıtları, arama kriterleri ve eşleşen ilanlar",
+        "Ev Sahipleri" => "Portföyünüzdeki ev sahiplerinin iletişim bilgileri",
+        "Randevular" => "Gösterim randevuları ve talepler",
+        "Portföy PDF" => "Müşteriye özel ilan portföyü hazırlayın",
+        "Yapay Zeka Asistanı" => "İlan metni ve müşteri eşleştirme önerileri",
+        "Raporlar" => "Yazdırılabilir ilan raporları",
+        "Ayarlar" => "Görünüm, bağlantı ve tercihler",
+        _ => ""
+    };
 
     protected UygulamaBaglami Baglam { get; }
     protected IKullaniciMesajlari Mesajlar => Baglam.Mesajlar;

@@ -29,8 +29,11 @@ public sealed class IlanlarModulu : ModulKontrolu
 
     private readonly GridControl _grid;
     private readonly GridView _view;
-    private readonly XtraTabControl _sekmeler = new() { Dock = DockStyle.Top, Height = 30 };
-    private readonly LabelControl _sonucSayisi = new() { AutoSizeMode = LabelAutoSizeMode.Default, Margin = new Padding(16, 10, 0, 0) };
+    private readonly SegmentSecici _sekmeler = new("Aktif", "Satıldı / Kiralandı", "Pasif", "Tümü");
+    private readonly SegmentSecici _gorunum = new("Kartlar", "Liste");
+    private readonly KartListesi _kartlar = new() { Dock = DockStyle.Fill };
+    private readonly Label _sonucSayisi = new() { AutoSize = true, ForeColor = Tasarim.YaziSoluk, Font = Tasarim.Font(9.75f), Margin = new Padding(6, 12, 0, 0) };
+    private KartPaneli _listeKarti = null!;
 
     // Filtre paneli
     private readonly TextEdit _ara = new();
@@ -52,9 +55,10 @@ public sealed class IlanlarModulu : ModulKontrolu
         _grid = UiYardimcisi.GridOlustur(out _view);
         GridiKur();
 
-        foreach (var (metin, sekme) in new[] { ("Aktif", Sekme.Aktif), ("Satıldı / Kiralandı", Sekme.SatildiKiralandi), ("Pasif", Sekme.Pasif), ("Tümü", Sekme.Tumu) })
-            _sekmeler.TabPages.Add(new XtraTabPage { Text = metin, Tag = sekme });
-        _sekmeler.SelectedPageChanged += (_, _) => FiltreUygula();
+        _sekmeler.SeciliDegisti += (_, _) => FiltreUygula();
+        _gorunum.SeciliDegisti += (_, _) => GorunumuDegistir();
+        _kartlar.KartAcildi += async _ => await DetayAsync();
+        _kartlar.KartSagTiklandi += (_, nokta) => SagTikMenusuGoster(nokta);
 
         var arac = UiYardimcisi.AracCubugu(
             ("Yeni ilan", YeniAsync),
@@ -65,17 +69,33 @@ public sealed class IlanlarModulu : ModulKontrolu
             ("İlan linkini kopyala", LinkKopyalaAsync),
             ("Sil", SilAsync),
             ("Yenile", YenileAsync));
-        UiYardimcisi.AkisPaneli(arac).Controls.Add(_sonucSayisi);
+        var akis = UiYardimcisi.AkisPaneli(arac);
+        akis.Controls.Add(_sonucSayisi);
 
-        var orta = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        orta.Controls.Add(_grid);
-        orta.Controls.Add(_sekmeler);
-        _grid.BringToFront();
+        // Sekmeler ve görünüm değiştirici (Kartlar / Liste) tek satırda
+        _gorunum.Margin = new Padding(0);
+        _sekmeler.Dock = DockStyle.Left;
+        _gorunum.Dock = DockStyle.Right;
+        var sekmeSatiri = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.Transparent };
+        sekmeSatiri.Controls.Add(_sekmeler);
+        sekmeSatiri.Controls.Add(_gorunum);
+        sekmeSatiri.Padding = new Padding(0, 0, 0, 12);
+
+        _listeKarti = new KartPaneli(ic: 6) { Dock = DockStyle.Fill, Visible = false };
+        _listeKarti.Controls.Add(_grid);
+        _grid.Dock = DockStyle.Fill;
+
+        var orta = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+        orta.Controls.Add(_kartlar);
+        orta.Controls.Add(_listeKarti);
+        orta.Controls.Add(sekmeSatiri);
+        _kartlar.BringToFront();
 
         IcerikAlani.Controls.Add(orta);
         IcerikAlani.Controls.Add(FiltrePaneliOlustur());
         IcerikAlani.Controls.Add(arac);
         orta.BringToFront();
+        UiYardimcisi.GridGorunumuUygula(_view);
     }
 
     // ---------------- Grid ----------------
@@ -210,9 +230,10 @@ public sealed class IlanlarModulu : ModulKontrolu
 
     // ---------------- Filtre paneli ----------------
 
-    private PanelControl FiltrePaneliOlustur()
+    private Control FiltrePaneliOlustur()
     {
-        var panel = new PanelControl { Dock = DockStyle.Left, Width = 230, Padding = new Padding(10, 6, 10, 6) };
+        var dis = new Panel { Dock = DockStyle.Left, Width = 276, BackColor = Color.Transparent, Padding = new Padding(0, 0, 16, 0) };
+        var panel = new KartPaneli("Filtreler") { Dock = DockStyle.Fill };
         var akis = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -221,15 +242,14 @@ public sealed class IlanlarModulu : ModulKontrolu
             AutoScroll = true,
             BackColor = Color.Transparent
         };
-        const int genislik = 200;
-
-        var baslik = new LabelControl { Text = "Filtreler", Margin = new Padding(0, 4, 0, 8) };
-        baslik.Appearance.Font = new Font(baslik.Appearance.Font.FontFamily, 11f, FontStyle.Bold);
-        akis.Controls.Add(baslik);
+        const int genislik = 218;
 
         void Alan(string etiket, Control kontrol)
         {
-            akis.Controls.Add(new LabelControl { Text = etiket, Margin = new Padding(0, 6, 0, 2) });
+            var et = new LabelControl { Text = etiket, Margin = new Padding(0, 8, 0, 3) };
+            et.Appearance.ForeColor = Tasarim.YaziSoluk;
+            et.Appearance.Font = Tasarim.Yari(9.25f);
+            akis.Controls.Add(et);
             kontrol.Width = genislik;
             kontrol.Margin = new Padding(0, 0, 0, 2);
             akis.Controls.Add(kontrol);
@@ -250,7 +270,10 @@ public sealed class IlanlarModulu : ModulKontrolu
         Alan("Emlak tipi", _tip);
 
         var temizle = UiYardimcisi.Dugme("Filtreleri temizle", () => { FiltreleriTemizle(); return Task.CompletedTask; }, genislik);
-        temizle.Margin = new Padding(0, 14, 0, 0);
+        temizle.Margin = new Padding(0, 18, 0, 0);
+        temizle.AppearanceHovered.BackColor = Color.FromArgb(204, 232, 228);
+        foreach (var a in new[] { temizle.Appearance, temizle.AppearancePressed }) a.BackColor = Tasarim.BirincilAcik;
+        foreach (var a in new[] { temizle.Appearance, temizle.AppearanceHovered, temizle.AppearancePressed }) a.ForeColor = Tasarim.BirincilKoyu;
         akis.Controls.Add(temizle);
 
         _ara.EditValueChanged += (_, _) => FiltreUygula();
@@ -263,7 +286,8 @@ public sealed class IlanlarModulu : ModulKontrolu
         _tip.SelectedIndexChanged += (_, _) => FiltreUygula();
 
         panel.Controls.Add(akis);
-        return panel;
+        dis.Controls.Add(panel);
+        return dis;
     }
 
     private static ComboBoxEdit YaziKutusu()
@@ -356,7 +380,7 @@ public sealed class IlanlarModulu : ModulKontrolu
         return int.TryParse(bas, out var n) ? n : null;
     }
 
-    private Sekme SeciliSekme => _sekmeler.SelectedTabPage?.Tag is Sekme s ? s : Sekme.Aktif;
+    private Sekme SeciliSekme => (Sekme)_sekmeler.SeciliIndeks;
 
     private static bool SekmeyeUyar(Ilan i, Sekme s) => s switch
     {
@@ -398,22 +422,35 @@ public sealed class IlanlarModulu : ModulKontrolu
         var odak = Secili?.Id;
         var uyanlar = _tumIlanlar.Where(FiltreKosulu()).ToList();
 
-        foreach (XtraTabPage p in _sekmeler.TabPages)
+        foreach (var s in Enum.GetValues<Sekme>())
         {
-            var s = (Sekme)p.Tag!;
             var ad = s switch { Sekme.Aktif => "Aktif", Sekme.SatildiKiralandi => "Satıldı / Kiralandı", Sekme.Pasif => "Pasif", _ => "Tümü" };
-            p.Text = $"{ad} ({uyanlar.Count(i => SekmeyeUyar(i, s))})";
+            _sekmeler.MetinAyarla((int)s, $"{ad}  {uyanlar.Count(i => SekmeyeUyar(i, s))}");
         }
 
         var gosterilen = uyanlar.Where(i => SekmeyeUyar(i, SeciliSekme)).OrderByDescending(i => i.OlusturmaTarihi).ToList();
-        _grid.DataSource = IlanSatiri.Listele(gosterilen, _sahipAdlari);
+        var satirlar = IlanSatiri.Listele(gosterilen, _sahipAdlari);
+        _grid.DataSource = satirlar;
+        _kartlar.Yukle(satirlar, KartResmi, odak);
         _sonucSayisi.Text = $"{gosterilen.Count} ilan listeleniyor";
         UiYardimcisi.IdyeOdaklan(_view, odak);
     }
 
     // ---------------- Veri ----------------
 
-    private IlanSatiri? Secili => UiYardimcisi.Secili<IlanSatiri>(_view);
+    private bool KartModu => _gorunum.SeciliIndeks == 0;
+
+    private IlanSatiri? Secili => KartModu ? _kartlar.Secili : UiYardimcisi.Secili<IlanSatiri>(_view);
+
+    private Image? KartResmi(IlanSatiri s) =>
+        _kapakYollari.TryGetValue(s.Id, out var yol) ? Gorseller.OnbellektenKart(yol) : null;
+
+    private void GorunumuDegistir()
+    {
+        _kartlar.Visible = KartModu;
+        _listeKarti.Visible = !KartModu;
+        if (KartModu) _kartlar.BringToFront(); else _listeKarti.BringToFront();
+    }
 
     private IlanSatiri? SeciliyiZorunluKil()
     {
@@ -449,6 +486,12 @@ public sealed class IlanlarModulu : ModulKontrolu
         {
             await Task.Run(() => Gorseller.KapaklariHazirla(eksik));
             if (!IsDisposed) _grid.Invalidate(true);
+        }
+        var eksikKart = _kapakYollari.Values.OfType<string>().Where(y => Gorseller.OnbellektenKart(y) is null).Distinct().ToList();
+        if (eksikKart.Count > 0)
+        {
+            await Task.Run(() => Gorseller.KartKapaklariniHazirla(eksikKart));
+            if (!IsDisposed) _kartlar.Invalidate(true);
         }
     }
 
@@ -527,6 +570,20 @@ public sealed class IlanlarModulu : ModulKontrolu
         Oge("Sil", SilAsync);
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         menu.Show(_grid, e.Point);
+    }
+
+    private void SagTikMenusuGoster(Point ekranNoktasi)
+    {
+        var menu = new ContextMenuStrip();
+        void Oge(string metin, Func<Task> eylem) => menu.Items.Add(metin, null, async (_, _) => await eylem());
+        Oge("Detay", DetayAsync);
+        Oge("Düzenle", DuzenleAsync);
+        Oge("Fotoğraflar…", FotograflarAsync);
+        Oge("İlan linkini kopyala", LinkKopyalaAsync);
+        menu.Items.Add(new ToolStripSeparator());
+        Oge("Sil", SilAsync);
+        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Show(ekranNoktasi);
     }
 
     private async Task FotograflarAsync()
