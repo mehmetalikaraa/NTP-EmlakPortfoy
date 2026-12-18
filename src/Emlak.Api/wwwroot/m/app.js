@@ -97,12 +97,22 @@
     return [bosEtiket !== undefined ? h('option', { value: '' }, bosEtiket) : null,
       ...Object.entries(harita).map(([k, v]) => h('option', { value: k, selected: k === secili }, v))];
   }
+  /** Fotoğrafa dokununca tam ekran açar; yanlara kaydırılır, dışarı dokununca kapanır. */
+  function fotoBuyut(urller, baslangic) {
+    const liste = urller.filter(Boolean);
+    if (!liste.length) return;
+    const kap = h('div', { class: 'fotoperde', onclick: () => kap.remove() },
+      h('div', { class: 'fotoserit' }, liste.map((u) => h('img', { src: u, alt: '' }))),
+      h('button', { type: 'button', class: 'fotokapat', 'aria-label': 'Kapat', onclick: () => kap.remove() }, '×'));
+    document.body.appendChild(kap);
+    kap.querySelector('.fotoserit').scrollLeft = kap.clientWidth * (baslangic || 0);
+  }
   function ilanKarti(ilan, ekstra) {
     const ilkFoto = fotoUrl(ilan.fotograflar?.[0]?.url);
     const ozet = [TIP[ilan.tip], ilan.odaSayisi, ilan.m2 ? ilan.m2 + ' m²' : null].filter(Boolean).join(' · ');
     return h('div', { class: 'kart' },
       h('a', { class: 'ilan', href: '#/ilan/' + ilan.id, style: 'text-decoration:none;color:inherit' },
-        ilkFoto ? h('img', { src: ilkFoto, alt: '', loading: 'lazy' }) : h('div', { class: 'resimsiz' }),
+        ilkFoto ? h('img', { src: ilkFoto, alt: '', loading: 'lazy', onerror: (ev) => ev.target.replaceWith(h('div', { class: 'resimsiz' })) }) : h('div', { class: 'resimsiz' }),
         h('div', { class: 'metin' },
           h('h3', null, ilan.baslik),
           h('div', { class: 'fiyat' }, para(ilan.fiyat)),
@@ -219,7 +229,7 @@
     const detaylar = [['Tür', TUR[ilan.tur]], ['Tip', TIP[ilan.tip]], ['Oda', ilan.odaSayisi], ['m²', ilan.m2], ['Bina yaşı', ilan.binaYasi], ['Kat', ilan.kat],
       ['Konum', [ilan.mahalle, ilan.ilce, ilan.il].filter(Boolean).join(', ')]].filter(([, v]) => v !== null && v !== undefined && v !== '');
     ekranaKoy(
-      ilan.fotograflar.length ? h('div', { class: 'fotolar' }, ilan.fotograflar.map((f) => h('div', { class: 'foto' }, h('img', { src: fotoUrl(f.url), alt: '' })))) : null,
+      ilan.fotograflar.length ? h('div', { class: 'fotolar' }, ilan.fotograflar.map((f, n) => h('div', { class: 'foto' }, h('img', { src: fotoUrl(f.url), alt: '', onclick: () => fotoBuyut(ilan.fotograflar.map((x) => fotoUrl(x.url)), n) })))) : null,
       h('div', { class: 'kart' },
         h('h2', null, ilan.baslik), h('div', { class: 'fiyat' }, para(ilan.fiyat)),
         h('div', { class: 'soluk' }, ilan.goruntulenmeSayisi + ' görüntülenme'),
