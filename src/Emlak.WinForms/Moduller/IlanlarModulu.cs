@@ -65,11 +65,7 @@ public sealed class IlanlarModulu : ModulKontrolu
             ("Yeni ilan", YeniAsync),
             ("Detay", DetayAsync),
             ("Düzenle", DuzenleAsync),
-            ("Fotoğraflar", FotograflarAsync),
-            ("Ev sahibi", () => SahipAcAsync(null)),
-            ("Durum değiştir ▾", DurumMenusuAsync),
-            ("İlan linkini kopyala", LinkKopyalaAsync),
-            ("Sil", SilAsync),
+            ("Diğer işlemler ▾", DigerMenusuAsync),
             ("Yenile", YenileAsync));
         var akis = UiYardimcisi.AkisPaneli(arac);
         akis.Controls.Add(_sonucSayisi);
@@ -246,8 +242,11 @@ public sealed class IlanlarModulu : ModulKontrolu
         };
         const int genislik = 218;
 
+        var gelismis = new List<Control>();
+        bool gelismisMod = false;
         void Alan(string etiket, Control kontrol)
         {
+            int once = akis.Controls.Count;
             var et = new LabelControl { Text = etiket, Margin = new Padding(0, 8, 0, 3) };
             et.Appearance.ForeColor = Tasarim.YaziSoluk;
             et.Appearance.Font = Tasarim.Yari(9.25f);
@@ -255,21 +254,37 @@ public sealed class IlanlarModulu : ModulKontrolu
             kontrol.Width = genislik;
             kontrol.Margin = new Padding(0, 0, 0, 2);
             akis.Controls.Add(kontrol);
+            if (gelismisMod) for (int n = once; n < akis.Controls.Count; n++) gelismis.Add(akis.Controls[n]);
         }
 
         _ara.Properties.NullValuePrompt = "Başlık, mahalle…";
         Alan("Ara", _ara);
         Alan("İl", _il);
         Alan("İlçe", _ilce);
+
+        // Daha az kullanılan filtreler varsayılan olarak gizlidir.
+        var daha = UiYardimcisi.Dugme("Daha fazla filtre ▾", () => Task.CompletedTask, genislik);
+        daha.Margin = new Padding(0, 10, 0, 0);
+        akis.Controls.Add(daha);
+        gelismisMod = true;
         _minFiyat.Properties.NullValuePrompt = "En az (TL)";
         _maxFiyat.Properties.NullValuePrompt = "En çok (TL)";
         Alan("Fiyat aralığı", _minFiyat);
         _maxFiyat.Width = genislik;
         _maxFiyat.Margin = new Padding(0, 4, 0, 2);
         akis.Controls.Add(_maxFiyat);
+        gelismis.Add(_maxFiyat);
         Alan("Oda sayısı", _oda);
         Alan("Satılık / Kiralık", _tur);
         Alan("Emlak tipi", _tip);
+        gelismisMod = false;
+        foreach (var c in gelismis) c.Visible = false;
+        daha.Click += (_, _) =>
+        {
+            bool goster = !gelismis[0].Visible;
+            foreach (var c in gelismis) c.Visible = goster;
+            daha.Text = goster ? "Daha az filtre ▴" : "Daha fazla filtre ▾";
+        };
 
         var temizle = UiYardimcisi.Dugme("Filtreleri temizle", () => { FiltreleriTemizle(); return Task.CompletedTask; }, genislik);
         temizle.Margin = new Padding(0, 18, 0, 0);
@@ -535,16 +550,25 @@ public sealed class IlanlarModulu : ModulKontrolu
         if (basarili) await YenileAsync();
     }
 
-    private Task DurumMenusuAsync()
+    /// <summary>Az kullanılan işlemler tek menüde toplanır: araç çubuğu sade kalır.</summary>
+    private Task DigerMenusuAsync()
     {
         if (SeciliyiZorunluKil() is not { } satir) return Task.CompletedTask;
         var menu = new ContextMenuStrip();
+        void Oge(string metin, Func<Task> eylem) => menu.Items.Add(metin, null, async (_, _) => await eylem());
+        Oge("Fotoğraflar…", FotograflarAsync);
+        Oge("Ev sahibi bilgileri", () => SahipAcAsync(null));
+        var durum = new ToolStripMenuItem("Durum değiştir");
         foreach (var d in Etiketler.Durumlar())
         {
-            var oge = new ToolStripMenuItem(d.Etiket) { Checked = d.Deger == satir.DurumDeger, Tag = d.Deger };
+            var oge = new ToolStripMenuItem(d.Etiket) { Checked = d.Deger == satir.DurumDeger };
             oge.Click += async (_, _) => await DurumDegistirAsync(satir, d.Deger);
-            menu.Items.Add(oge);
+            durum.DropDownItems.Add(oge);
         }
+        menu.Items.Add(durum);
+        Oge("İlan linkini kopyala", LinkKopyalaAsync);
+        menu.Items.Add(new ToolStripSeparator());
+        Oge("Sil", SilAsync);
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         menu.Show(Cursor.Position);
         return Task.CompletedTask;

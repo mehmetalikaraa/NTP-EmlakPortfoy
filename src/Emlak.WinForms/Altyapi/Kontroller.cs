@@ -254,12 +254,12 @@ public sealed class Avatar : Control
     }
 }
 
-/// <summary>Tek bir ilanın fotoğraflı kartı (sahibinden/Airbnb tarzı): kapak, durum rozeti, fiyat, başlık, konum ve özet bilgiler.</summary>
+/// <summary>Tek bir ilanın fotoğraflı kartı (sahibinden/Airbnb tarzı): kapak, durum rozeti, fiyat, başlık ve konum (ayrıntılar tıklayınca detay penceresinde).</summary>
 public sealed class IlanKarti : Control
 {
     public const int Genislik = 290;
     public const int Aralik = 16;
-    public const int Yukseklik = 340;
+    public const int Yukseklik = 292;
     private const int FotoYuksekligi = 176;
 
     private readonly Func<Image?> _resim;
@@ -354,24 +354,6 @@ public sealed class IlanKarti : Control
         Tasarim.IkonCiz(g, Tasarim.IkKonum, new RectangleF(14, konumY, 20, 22), Tasarim.YaziSoluk, 14);
         TextRenderer.DrawText(g, $"{s.Ilce}, {s.Il}", Tasarim.Font(9.5f), new Rectangle(34, konumY, Width - 50, 22), Tasarim.YaziSoluk,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-
-        // Ayraç + özet satırı
-        var ayrac = Height - 46;
-        using (var k = new Pen(Tasarim.Kenar)) g.DrawLine(k, 16, ayrac, Width - 17, ayrac);
-        var ozet = new List<string>();
-        if (s.M2 is { } m2) ozet.Add($"{m2} m²");
-        if (s.OdaSayisi is { Length: > 0 } oda && oda != "-") ozet.Add(oda);
-        ozet.Add(s.Olusturma.ToString("dd MMM yyyy", Bicimlendirici.Tr));
-        TextRenderer.DrawText(g, string.Join("   ·   ", ozet), Tasarim.Font(9f), new Rectangle(16, ayrac + 1, Width - 140, 44), Tasarim.YaziSoluk,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-        var goz = new Rectangle(Width - 112, ayrac + 1, 52, 44);
-        TextRenderer.DrawText(g, s.Goruntulenme.ToString(), Tasarim.Font(9f), new Rectangle(goz.X + 16, goz.Y, goz.Width - 16, goz.Height), Tasarim.YaziSoluk, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        Tasarim.IkonCiz(g, Tasarim.IkGoz, new RectangleF(goz.X - 2, goz.Y, 22, goz.Height), Tasarim.YaziSoluk, 14);
-
-        // Ev sahibi düğmesi (sağ alt): tıklayınca ev sahibi bilgileri açılır
-        _sahipAlani = new Rectangle(Width - 46, Height - 40, 30, 30);
-        using (var b = new SolidBrush(Tasarim.BirincilAcik)) g.FillEllipse(b, _sahipAlani);
-        Tasarim.IkonCiz(g, Tasarim.IkKisi, _sahipAlani, Tasarim.BirincilKoyu, 16);
 
         // Kenar: seçiliyse vurgu, üzerindeyse koyu
         using var kenar = new Pen(_secili ? Tasarim.Birincil : (_ustunde ? Color.FromArgb(148, 163, 184) : Tasarim.Kenar), _secili ? 2.5f : 1f);

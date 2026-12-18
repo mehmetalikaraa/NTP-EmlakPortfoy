@@ -1,3 +1,4 @@
+using System.IO;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraLayout;
@@ -31,6 +32,10 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     private readonly LookUpEdit _sahip = new();
     private readonly SimpleButton _fotograflar = new() { Text = "Fotoğraflar…", Width = 170, Height = 28 };
     private readonly ButtonEdit _konum = new();
+    private readonly LabelControl _bekleyenBilgi = new() { AutoSizeMode = LabelAutoSizeMode.None, Width = 300, Height = 20 };
+    private readonly SimpleButton _bekleyenTemizle = new() { Text = "Seçimi temizle", Width = 120, Height = 28, Visible = false };
+    /// <summary>Yeni ilanda kaydetmeden önce seçilen fotoğraflar; ilan kaydedilince yüklenir.</summary>
+    private readonly List<string> _bekleyenFotograflar = new();
     private double? _enlem, _boylam;
 
     /// <summary>Fotoğraf penceresinde ekleme/silme yapıldıysa true (liste yenilensin diye).</summary>
@@ -42,7 +47,7 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     public IlanDuzenleFormu(UygulamaBaglami baglam, IlanDuzenlemeModeli model)
         : base(baglam, model, model.YeniKayit ? "Yeni ilan" : "İlanı düzenle")
     {
-        ClientSize = new Size(680, 730);
+        ClientSize = new Size(680, 560);
     }
 
     protected override void AlanlariOlustur()
@@ -65,31 +70,40 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         _sahip.Properties.ShowHeader = false;
         _sahip.Properties.NullText = "(Yok)";
 
+        // Zorunlu/temel alanlar üstte; geri kalanı "Diğer bilgiler" altında açılıp kapanır (varsayılan kapalı).
         Ekle("Başlık *", _baslik);
-        var aciklamaOgesi = Ekle("Açıklama", _aciklama);
-        aciklamaOgesi.SizeConstraintsType = SizeConstraintsType.Custom;
-        aciklamaOgesi.MinSize = new Size(100, 110);
-        aciklamaOgesi.MaxSize = new Size(0, 160);
-        Ekle("", _aiAciklama).TextVisible = false;
         Ekle("Tür", _tur);
         Ekle("Tip", _tip);
         Ekle("Fiyat (₺) *", _fiyat);
         Ekle("İl *", _il);
         Ekle("İlçe *", _ilce);
-        Ekle("Mahalle", _mahalle);
-        Ekle("Haritada konum", _konum);
         Ekle("Oda sayısı", _oda);
         Ekle("Metrekare", _m2);
-        Ekle("Bina yaşı", _binaYasi);
-        Ekle("Kat", _kat);
-        Ekle("Durum", _durum);
-        Ekle("Ev sahibi", _sahip);
-        Ekle("Fotoğraflar", _fotograflar);
+
+        var diger = Yerlesim.AddGroup("Diğer bilgiler");
+        diger.ExpandButtonVisible = true;
+        var aciklamaOgesi = diger.AddItem("Açıklama", _aciklama);
+        aciklamaOgesi.SizeConstraintsType = SizeConstraintsType.Custom;
+        aciklamaOgesi.MinSize = new Size(100, 110);
+        aciklamaOgesi.MaxSize = new Size(0, 160);
+        diger.AddItem("", _aiAciklama).TextVisible = false;
+        diger.AddItem("Mahalle", _mahalle);
+        diger.AddItem("Haritada konum", _konum);
+        diger.AddItem("Bina yaşı", _binaYasi);
+        diger.AddItem("Kat", _kat);
+        diger.AddItem("Durum", _durum);
+        diger.AddItem("Ev sahibi", _sahip);
+        diger.AddItem("Fotoğraflar", _fotograflar);
         if (Model.Id is null)
         {
-            _fotograflar.Enabled = false;
-            _fotograflar.ToolTip = "Fotoğraf eklemek için önce ilanı kaydedin.";
+            // Yeni ilan: dosyalar kuyruğa alınır, Kaydet'ten sonra yüklenir.
+            _fotograflar.Text = "Fotoğraf ekle…";
+            _fotograflar.ToolTip = "Seçilen fotoğraflar ilan kaydedilince yüklenir.";
+            diger.AddItem("", _bekleyenTemizle).TextVisible = false;
+            diger.AddItem("", _bekleyenBilgi).TextVisible = false;
+            _bekleyenTemizle.Click += (_, _) => { _bekleyenFotograflar.Clear(); BekleyenleriGoster(); };
         }
+        diger.Expanded = false;
 
         // DXValidationProvider kuralları (Kaydet'te çalışır; hatalı editörde simge çıkar)
         Dogrulama.SetValidationRule(_baslik, Kurallar.Gerekli("Başlık gerekli."));
@@ -116,14 +130,58 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         _enlem = f.Enlem;
         _boylam = f.Boylam;
         KonumuGoster();
+        // Haritadan seçilen noktanın adresi il/ilçe/mahalle kutularına yazılır; kullanıcı düzeltebilir.
+        if (f.Adres is { } adres)
+        {
+            if (!string.IsNullOrWhiteSpace(adres.Il)) _il.Text = adres.Il;
+            if (!string.IsNullOrWhiteSpace(adres.Ilce)) _ilce.Text = adres.Ilce;
+            if (!string.IsNullOrWhiteSpace(adres.Mahalle)) _mahalle.Text = adres.Mahalle;
+        }
     }
 
     private void KonumuGoster() =>
         _konum.Text = _enlem is { } en && _boylam is { } bo ? HaritaYardimcisi.Metin(en, bo) : "Seçilmedi";
 
+    private void BekleyenleriGoster()
+    {
+        _bekleyenBilgi.Text = _bekleyenFotograflar.Count == 0 ? "" : $"{_bekleyenFotograflar.Count} fotoğraf seçildi (kaydedilince yüklenecek)";
+        _bekleyenTemizle.Visible = _bekleyenFotograflar.Count > 0;
+    }
+
+    private void BekleyenFotografSec()
+    {
+        using var dlg = new OpenFileDialog
+        {
+            Title = "İlan fotoğrafı seç",
+            Filter = "Görseller (*.jpg;*.jpeg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp",
+            Multiselect = true
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        var hatalar = new List<string>();
+        foreach (var dosya in dlg.FileNames)
+        {
+            if (_bekleyenFotograflar.Contains(dosya, StringComparer.OrdinalIgnoreCase)) continue;
+            try
+            {
+                var info = new FileInfo(dosya);
+                if (!info.Exists) throw new FormHatasi("Dosya bulunamadı.");
+                FotografKurallari.Dogrula(info.Length, _bekleyenFotograflar.Count);
+                _bekleyenFotograflar.Add(dosya);
+            }
+            catch (Exception e) when (e is FormHatasi or IOException)
+            {
+                hatalar.Add($"{Path.GetFileName(dosya)}: {e.Message}");
+            }
+        }
+        BekleyenleriGoster();
+        if (hatalar.Count > 0) Baglam.Mesajlar.Uyari(string.Join(Environment.NewLine, hatalar), "Bazı fotoğraflar eklenemedi");
+    }
+
     private void FotograflariAc()
     {
-        if (Model.Id is not { } id) return;
+        if (Model.Id is null) { BekleyenFotografSec(); return; }
+        var id = Model.Id.Value;
         using var f = new IlanFotograflariFormu(Baglam, id, string.IsNullOrWhiteSpace(_baslik.Text) ? Model.Baslik : _baslik.Text);
         f.ShowDialog(this);
         if (f.Degisti) FotograflarDegisti = true;
@@ -192,10 +250,32 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     protected override async Task KaydedildiktenSonraAsync()
     {
         if (YeniIlanId is not { } ilanId) return;
+        await BekleyenFotograflariYukleAsync(ilanId);
         var uyanlar = await Baglam.Servisler.CalistirAsync((k, ct) => k.Portfoy.EslesenMusterilerAsync(ilanId, null, ct));
         if (uyanlar.Count == 0) return;
         using var f = new YeniIlanEslesmeFormu(Model.Baslik, uyanlar);
         f.ShowDialog(this);
+    }
+
+    /// <summary>Kaydedilen yeni ilana, formda seçilen fotoğrafları yükler. Hata olursa ilan kayıtlı kalır, kullanıcı uyarılır.</summary>
+    private async Task BekleyenFotograflariYukleAsync(int ilanId)
+    {
+        if (_bekleyenFotograflar.Count == 0) return;
+        var hatalar = new List<string>();
+        foreach (var dosya in _bekleyenFotograflar.ToList())
+        {
+            try
+            {
+                await Baglam.Servisler.CalistirAsync((k, ct) => Baglam.Fotograflar.EkleAsync(k.Db, ilanId, dosya, ct));
+                FotograflarDegisti = true;
+            }
+            catch (Exception e)
+            {
+                hatalar.Add($"{Path.GetFileName(dosya)}: {HataCevirici.Cevir(e)}");
+            }
+        }
+        if (hatalar.Count > 0)
+            Baglam.Mesajlar.Uyari("İlan kaydedildi ancak bazı fotoğraflar yüklenemedi (ilanı düzenleyerek tekrar ekleyebilirsiniz):" + Environment.NewLine + string.Join(Environment.NewLine, hatalar), "Fotoğraflar");
     }
 
     private async Task AiAciklamaYazAsync()
@@ -221,8 +301,10 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         {
             var metin = await Baglam.Ai.IlanAciklamasiUretAsync(Model.GeciciIlan());
             if (string.IsNullOrWhiteSpace(metin)) { Baglam.Mesajlar.Bilgi("Yapay zeka boş bir yanıt döndürdü."); return; }
-            if (!string.IsNullOrWhiteSpace(_aciklama.Text) && !Baglam.Mesajlar.Onay("Mevcut açıklamanın yerine yapay zekanın yazdığı metin konulsun mu?")) return;
-            _aciklama.Text = metin.Trim();
+            // Önce öneri gösterilir; kullanıcı düzenleyip kabul eder ya da vazgeçer (mevcut açıklama körlemesine ezilmez).
+            using var onizleme = new AiOnizlemeFormu(_aciklama.Text, metin.Trim());
+            if (onizleme.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(onizleme.Metin)) return;
+            _aciklama.Text = onizleme.Metin;
         }
         catch (EmlakHatasi e) // YapayZekaHatasi dahil: anahtar yok, ağ hatası vb. Türkçe mesaj gösterilir
         {

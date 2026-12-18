@@ -109,16 +109,14 @@
   }
   function ilanKarti(ilan, ekstra) {
     const ilkFoto = fotoUrl(ilan.fotograflar?.[0]?.url);
-    const ozet = [TIP[ilan.tip], ilan.odaSayisi, ilan.m2 ? ilan.m2 + ' m²' : null].filter(Boolean).join(' · ');
     return h('div', { class: 'kart' },
       h('a', { class: 'ilan', href: '#/ilan/' + ilan.id, style: 'text-decoration:none;color:inherit' },
         ilkFoto ? h('img', { src: ilkFoto, alt: '', loading: 'lazy', onerror: (ev) => ev.target.replaceWith(h('div', { class: 'resimsiz' })) }) : h('div', { class: 'resimsiz' }),
         h('div', { class: 'metin' },
           h('h3', null, ilan.baslik),
           h('div', { class: 'fiyat' }, para(ilan.fiyat)),
-          h('div', { class: 'soluk' }, TUR[ilan.tur] + ' · ' + ozet),
-          h('div', { class: 'soluk' }, [ilan.mahalle, ilan.ilce, ilan.il].filter(Boolean).join(', ')),
-          h('span', { class: 'rozet ' + ilan.durum }, DURUM[ilan.durum] || ilan.durum),
+          h('div', { class: 'soluk' }, [ilan.ilce, ilan.il].filter(Boolean).join(', ')),
+          ilan.durum !== 'aktif' ? h('span', { class: 'rozet ' + ilan.durum }, DURUM[ilan.durum] || ilan.durum) : null,
           ekstra || null)));
   }
   async function paylas(baslik, url) {
@@ -173,18 +171,20 @@
             h('strong', null, r.ilanBaslik || ('İlan #' + r.ilanId)),
             h('div', { class: 'soluk' }, r.talepEdenAd + ' · ' + r.talepEdenTelefon)),
           h('span', { class: 'rozet ' + r.durum }, RDURUM[r.durum]))),
-      h('div', { class: 'baslik2' }, 'En çok ilgi gören ilanlar'),
-      p.enCokIlgiGoren.length === 0 ? h('div', { class: 'kart bos' }, 'Henüz veri yok.') :
-        p.enCokIlgiGoren.map((i, n) => h('a', { class: 'kart sira', href: '#/ilan/' + i.ilanId },
-          h('span', { class: 'no' }, String(n + 1)),
-          h('span', { class: 'metin' }, h('strong', null, i.baslik), h('span', { class: 'soluk' }, i.goruntulenme + ' görüntülenme · ' + i.favori + ' favori')))),
-      h('div', { class: 'baslik2' }, 'İlan başına ilgi'),
-      p.ilanBasinaIlgi.length === 0 ? h('div', { class: 'kart bos' }, 'İlan yok.') :
-        h('div', { class: 'kart' }, p.ilanBasinaIlgi.map((i) => h('div', { class: 'ilgi' },
-          h('div', { class: 'satir' },
-            h('span', { class: 'ad' }, i.baslik),
-            h('span', { class: 'soluk', style: 'white-space:nowrap' }, i.goruntulenme + ' 👁 · ' + i.favori + ' ♥')),
-          h('div', { class: 'cubuk' }, h('i', { style: 'width:' + Math.round(i.goruntulenme / enCok * 100) + '%' }))))));
+      h('details', { class: 'ayrinti' },
+        h('summary', null, 'İlgi ayrıntıları'),
+        h('div', { class: 'baslik2' }, 'En çok ilgi gören ilanlar'),
+        p.enCokIlgiGoren.length === 0 ? h('div', { class: 'kart bos' }, 'Henüz veri yok.') :
+          p.enCokIlgiGoren.map((i, n) => h('a', { class: 'kart sira', href: '#/ilan/' + i.ilanId },
+            h('span', { class: 'no' }, String(n + 1)),
+            h('span', { class: 'metin' }, h('strong', null, i.baslik), h('span', { class: 'soluk' }, i.goruntulenme + ' görüntülenme · ' + i.favori + ' favori')))),
+        h('div', { class: 'baslik2' }, 'İlan başına ilgi'),
+        p.ilanBasinaIlgi.length === 0 ? h('div', { class: 'kart bos' }, 'İlan yok.') :
+          h('div', { class: 'kart' }, p.ilanBasinaIlgi.map((i) => h('div', { class: 'ilgi' },
+            h('div', { class: 'satir' },
+              h('span', { class: 'ad' }, i.baslik),
+              h('span', { class: 'soluk', style: 'white-space:nowrap' }, i.goruntulenme + ' 👁 · ' + i.favori + ' ♥')),
+            h('div', { class: 'cubuk' }, h('i', { style: 'width:' + Math.round(i.goruntulenme / enCok * 100) + '%' })))))));
   }
 
   // ---------- ilanlar ----------
@@ -240,17 +240,19 @@
       ilan.fotograflar.length ? h('div', { class: 'fotolar' }, ilan.fotograflar.map((f, n) => h('div', { class: 'foto' }, h('img', { src: fotoUrl(f.url), alt: '', onclick: () => fotoBuyut(ilan.fotograflar.map((x) => fotoUrl(x.url)), n) })))) : null,
       h('div', { class: 'kart' },
         h('h2', null, ilan.baslik), h('div', { class: 'fiyat' }, para(ilan.fiyat)),
-        h('div', { class: 'soluk' }, ilan.goruntulenmeSayisi + ' görüntülenme'),
-        h('div', { style: 'margin-top:8px' }, detaylar.map(([k, v]) => h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, k), h('span', null, String(v))))),
+        h('div', { class: 'soluk' }, [ilan.mahalle, ilan.ilce, ilan.il].filter(Boolean).join(', ')),
         ilan.aciklama ? h('p', { style: 'white-space:pre-wrap' }, ilan.aciklama) : null,
         benim ? alan('Durum', durum) : h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, 'Emlakçı'),
           h('span', null, ilan.emlakciAdi || '-', ilan.emlakciTelefon ? h('a', { href: 'tel:' + ilan.emlakciTelefon.replace(/[^\d+]/g, ''), style: 'margin-left:6px' }, ilan.emlakciTelefon) : null))),
-      h('div', { class: 'kart' }, h('h3', null, 'Herkese açık bağlantı'), h('div', { class: 'soluk', style: 'word-break:break-all' }, link),
+      h('details', { class: 'kart ayrinti' }, h('summary', null, 'Ayrıntılar'),
+        h('div', { style: 'margin-top:8px' }, detaylar.map(([k, v]) => h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, k), h('span', null, String(v))))),
+        h('div', { class: 'soluk', style: 'margin-top:6px' }, ilan.goruntulenmeSayisi + ' görüntülenme')),
+      h('details', { class: 'kart ayrinti' }, h('summary', null, 'Herkese açık bağlantı'), h('div', { class: 'soluk', style: 'word-break:break-all;margin-top:8px' }, link),
         h('div', { class: 'dugme-sirasi' },
           h('button', { onclick: () => paylas(ilan.baslik, link) }, 'Paylaş'),
           h('button', { class: 'ikincil', onclick: () => kopyala(link) }, 'Kopyala'),
           h('a', { class: 'dugme ikincil', href: link, target: '_blank', rel: 'noopener' }, 'Aç'))),
-      h('div', { class: 'kart' }, h('h3', null, 'Uyan müşteriler'), eslesenYeri),
+      h('details', { class: 'kart ayrinti' }, h('summary', null, 'Uyan müşteriler'), h('div', { style: 'margin-top:8px' }, eslesenYeri)),
       benim && h('div', { class: 'dugme-sirasi' },
         h('a', { class: 'dugme', href: '#/ilan-duzenle/' + id }, 'Düzenle'),
         h('button', { class: 'tehlike', onclick: async () => {
@@ -272,6 +274,18 @@
     } catch { return dosya; }
   }
 
+  // Leaflet yalnızca harita açılırken (ilan formunda) internetten yüklenir.
+  let leafletSozu = null;
+  function leafletYukle() {
+    if (window.L) return Promise.resolve();
+    return leafletSozu || (leafletSozu = new Promise((tamam, hata) => {
+      const css = h('link', { rel: 'stylesheet', href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=', crossOrigin: '' });
+      const js = h('script', { src: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=', crossOrigin: '' });
+      js.onload = () => tamam(); js.onerror = () => { leafletSozu = null; hata(new Error('leaflet')); };
+      document.head.append(css, js);
+    }));
+  }
+
   async function ilanFormEkrani(id) {
     const i = id ? await istek('/ilanlar/' + id) : { tur: 'satilik', tip: 'daire', durum: 'aktif', fotograflar: [] };
     const f = {
@@ -290,6 +304,41 @@
       durum: h('select', { name: 'durum' }, secenekler(DURUM, i.durum))
     };
     f.aciklama.value = i.aciklama || '';
+    let enlem = i.enlem ?? null, boylam = i.boylam ?? null;
+    const konumDurum = h('div', { class: 'soluk' });
+    const konumDurumuYaz = (ek) => { konumDurum.textContent = (enlem !== null && boylam !== null
+      ? 'Seçilen konum: ' + enlem.toFixed(5) + ', ' + boylam.toFixed(5) : 'Haritada evin yerine dokunun.') + (ek ? ' ' + ek : ''); };
+    konumDurumuYaz();
+    const haritaKutusu = h('div', { class: 'harita' });
+    haritaKutusu.hidden = true;
+    const haritaAc = h('button', { type: 'button', class: 'ikincil', onclick: () => haritayiAc() }, 'Haritadan konum seç');
+    let leafletHarita = null, igne = null;
+    async function adresiDoldur(en, bo) {
+      konumDurumuYaz('Adres aranıyor…');
+      try {
+        const a = await istek('/konum/adres?enlem=' + en + '&boylam=' + bo);
+        if (a.il) f.il.value = a.il;
+        if (a.ilce) f.ilce.value = a.ilce;
+        if (a.mahalle) f.mahalle.value = a.mahalle;
+        konumDurumuYaz('İl/ilçe/mahalle dolduruldu' + (a.sokak ? ' (' + a.sokak + ')' : '') + '; gerekirse düzeltin.');
+      } catch (e) { konumDurumuYaz(e.durum === 404 ? 'Bu noktanın adresi bulunamadı, elle yazın.' : 'Adres alınamadı, elle yazın.'); }
+    }
+    function konumKoy(en, bo) {
+      enlem = Math.round(en * 1e6) / 1e6; boylam = Math.round(bo * 1e6) / 1e6;
+      if (igne) igne.setLatLng([enlem, boylam]); else igne = window.L.marker([enlem, boylam]).addTo(leafletHarita);
+      adresiDoldur(enlem, boylam);
+    }
+    async function haritayiAc() {
+      haritaKutusu.hidden = false; haritaAc.disabled = true;
+      try { await leafletYukle(); } catch { haritaKutusu.hidden = true; haritaAc.disabled = false; bildir('Harita yüklenemedi, internet bağlantısını kontrol edin.'); return; }
+      const L = window.L;
+      leafletHarita = L.map(haritaKutusu);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(leafletHarita);
+      if (enlem !== null && boylam !== null) { leafletHarita.setView([enlem, boylam], 16); igne = L.marker([enlem, boylam]).addTo(leafletHarita); }
+      else leafletHarita.setView([39.0, 35.2], 6);
+      leafletHarita.on('click', (ev) => konumKoy(ev.latlng.lat, ev.latlng.lng));
+      setTimeout(() => leafletHarita.invalidateSize(), 0);
+    }
     const kuyruk = []; // yüklenecek yeni dosyalar
     const mevcut = h('div', { class: 'fotolar' });
     const bekleyen = h('div', { class: 'soluk' });
@@ -315,7 +364,7 @@
         baslik: f.baslik.value.trim(), aciklama: metinOrNull(f.aciklama.value), tur: f.tur.value, tip: f.tip.value, fiyat: sayiOrNull(f.fiyat.value) ?? 0,
         il: f.il.value.trim(), ilce: f.ilce.value.trim(), mahalle: metinOrNull(f.mahalle.value), odaSayisi: metinOrNull(f.odaSayisi.value),
         m2: sayiOrNull(f.m2.value), binaYasi: sayiOrNull(f.binaYasi.value), kat: sayiOrNull(f.kat.value), durum: f.durum.value,
-        evSahibiId: i.evSahibiId ?? null
+        evSahibiId: i.evSahibiId ?? null, enlem, boylam
       };
       try {
         const kayit = id ? await istek('/ilanlar/' + id, { method: 'PUT', govde }) : await istek('/ilanlar', { method: 'POST', govde });
@@ -331,18 +380,21 @@
         location.hash = '#/ilan/' + kayit.id;
       } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); kaydet.disabled = false; }
     } },
-      alan('Başlık', f.baslik), alan('Açıklama', f.aciklama),
+      alan('Başlık', f.baslik),
       h('div', { class: 'iki' }, alan('Tür', f.tur), alan('Tip', f.tip)),
       alan('Fiyat (₺)', f.fiyat),
+      h('label', null, 'Konum'), haritaAc, haritaKutusu, konumDurum,
       h('div', { class: 'iki' }, alan('İl', f.il), alan('İlçe', f.ilce)),
-      alan('Mahalle', f.mahalle),
       h('div', { class: 'iki' }, alan('Oda sayısı', f.odaSayisi), alan('m²', f.m2)),
-      h('div', { class: 'iki' }, alan('Bina yaşı', f.binaYasi), alan('Kat', f.kat)),
-      alan('Durum', f.durum),
-      h('label', null, 'Fotoğraflar'), mevcut, bekleyen,
-      h('div', { class: 'dugme-sirasi' },
-        h('button', { type: 'button', class: 'ikincil', onclick: () => kamera.click() }, 'Kamera'),
-        h('button', { type: 'button', class: 'ikincil', onclick: () => galeri.click() }, 'Galeri'), kamera, galeri),
+      h('details', { class: 'ayrinti' }, h('summary', null, 'Diğer bilgiler'),
+        alan('Açıklama', f.aciklama),
+        alan('Mahalle', f.mahalle),
+        h('div', { class: 'iki' }, alan('Bina yaşı', f.binaYasi), alan('Kat', f.kat)),
+        alan('Durum', f.durum),
+        h('label', null, 'Fotoğraflar'), mevcut, bekleyen,
+        h('div', { class: 'dugme-sirasi' },
+          h('button', { type: 'button', class: 'ikincil', onclick: () => kamera.click() }, 'Kamera'),
+          h('button', { type: 'button', class: 'ikincil', onclick: () => galeri.click() }, 'Galeri'), kamera, galeri)),
       hataYeri,
       h('div', { class: 'dugme-sirasi' }, kaydet, h('a', { class: 'dugme ikincil', href: id ? '#/ilan/' + id : '#/ilanlar' }, 'Vazgeç')));
     ekranaKoy(h('div', { class: 'kart' }, form));
