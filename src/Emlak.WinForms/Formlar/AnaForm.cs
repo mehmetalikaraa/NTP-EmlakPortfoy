@@ -2,6 +2,8 @@ using Emlak.Data.Services;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using Emlak.WinForms.Altyapi;
+using Emlak.WinForms.Core.Bicim;
+using Emlak.WinForms.Core.Modeller;
 using Emlak.WinForms.Moduller;
 using Padding = System.Windows.Forms.Padding;
 
@@ -20,6 +22,9 @@ public sealed class AnaForm : XtraForm
     private readonly Dictionary<string, ModulKontrolu> _moduller = new();
     private readonly Dictionary<string, NavOgesi> _menuOgeleri = new();
     private ModulKontrolu? _aktif;
+    private readonly BildirimTakibi _bildirimler = new();
+    private readonly BildirimZili _zil = new();
+    private readonly System.Windows.Forms.Timer _bildirimZamanlayici = new() { Interval = 5 * 60 * 1000 };
 
     public AnaForm(UygulamaBaglami baglam)
     {
@@ -41,6 +46,7 @@ public sealed class AnaForm : XtraForm
 
         // Dock sırası (sondan başa işlenir): menü tam boy solda, durum çubuğu içeriğin altında, içerik kalanı doldurur.
         Controls.Add(_icerik);
+        Controls.Add(UstCubukOlustur());
         Controls.Add(durum);
         Controls.Add(_menu);
         _icerik.BringToFront();
@@ -146,6 +152,50 @@ public sealed class AnaForm : XtraForm
         _menu.Controls.Add(kullanici);
     }
 
+    /// <summary>İçerik alanının üstündeki ince çubuk: sağ üstte bildirim zili.</summary>
+    private Panel UstCubukOlustur()
+    {
+        var cubuk = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Tasarim.Zemin, Padding = new Padding(0, 8, 24, 0) };
+        _zil.Dock = DockStyle.Right;
+        _zil.Width = 48;
+        _zil.Tiklandi += (_, _) => BildirimListesiniAc();
+        cubuk.Controls.Add(_zil);
+
+        _bildirimZamanlayici.Tick += async (_, _) => await BildirimleriYenileAsync();
+        _bildirimZamanlayici.Start();
+        return cubuk;
+    }
+
+    private void BildirimListesiniAc()
+    {
+        var panel = new BildirimListesiPaneli(_bildirimler.Bildirimler, _bildirimler.Okunmamis);
+        var acilir = new ToolStripDropDown { AutoClose = true, Padding = Padding.Empty, Margin = Padding.Empty, DropShadowEnabled = true };
+        acilir.Items.Add(new ToolStripControlHost(panel) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false, Size = panel.Size });
+        acilir.Closed += (_, _) => acilir.Dispose();
+        acilir.Show(_zil, new Point(_zil.Width - panel.Width, _zil.Height + 4));
+
+        // Liste açıldı: bildirimler görüldü sayılır, rozet söner (satırlardaki "yeni" şeridi bu açılışta görünür kalır).
+        _bildirimler.HepsiniOkunduYap();
+        _zil.Sayi = _bildirimler.OkunmamisSayisi;
+    }
+
+    /// <summary>Bildirimleri yeniden hesaplar: bugünkü randevular, bekleyen talepler, ilgi gören ama randevusu olmayan ilanlar.</summary>
+    private async Task BildirimleriYenileAsync()
+    {
+        try
+        {
+            var randevular = await _baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.ListeleAsync(null, null, ct));
+            var panel = await _baglam.Servisler.CalistirAsync((k, ct) => k.Panel.GetirAsync(ct));
+            var satirlar = randevular.Select(r => new RandevuSatiri(r.ToDto())).ToList();
+            _bildirimler.Guncelle(BildirimOlusturucu.Olustur(satirlar, panel.IlanBasinaIlgi, DateTime.Now));
+            _zil.Sayi = _bildirimler.OkunmamisSayisi;
+        }
+        catch
+        {
+            // Bildirimler yardımcı bilgidir; alınamazsa uygulamanın çalışmasını engellemez.
+        }
+    }
+
     private Panel DurumCubuguOlustur()
     {
         var baglanti = new Label
@@ -186,24 +236,8 @@ public sealed class AnaForm : XtraForm
     {
         base.OnShown(e);
         await SayfayaGecAsync("panel");
+        await BildirimleriYenileAsync();
         if (EkranGoruntusu.Klasor is not null) { await EkranTurunuYapAsync(); return; }
-        await GunlukOzetiGosterAsync();
-    }
-
-    /// <summary>Açılışta bugün onaylı randevu varsa kısa özet gösterir (bekleyen talep sayısı + bugünkü saatler).</summary>
-    private async Task GunlukOzetiGosterAsync()
-    {
-        try
-        {
-            var randevular = await _baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.ListeleAsync(null, null, ct));
-            var satirlar = randevular.Select(r => new Emlak.WinForms.Core.Modeller.RandevuSatiri(r.ToDto())).ToList();
-            var ozet = Emlak.WinForms.Core.Bicim.GunlukOzet.Olustur(satirlar, DateTime.Now);
-            if (ozet is not null) _baglam.Mesajlar.Bilgi(ozet, "Bugünün randevu özeti");
-        }
-        catch
-        {
-            // Özet yardımcı bir bilgidir; alınamazsa uygulamanın açılışını engellemez.
-        }
     }
 
     private async Task EkranTurunuYapAsync()
@@ -225,6 +259,7 @@ public sealed class AnaForm : XtraForm
         {
             e.Handled = true;
             await _aktif.YenileAsync();
+            await BildirimleriYenileAsync();
         }
     }
 

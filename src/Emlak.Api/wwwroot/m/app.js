@@ -1,7 +1,7 @@
 'use strict';
 /* Emlak Paneli (PWA). Framework yok. Kullanıcı verisi asla innerHTML'e yazılmaz: yalnızca h() ile textContent kullanılır. */
 (function () {
-  const TOKEN_ANAHTARI = 'emlak_token', AD_ANAHTARI = 'emlak_ad', BITIS_ANAHTARI = 'emlak_bitis', ID_ANAHTARI = 'emlak_id';
+  const TOKEN_ANAHTARI = 'emlak_token', AD_ANAHTARI = 'emlak_ad', BITIS_ANAHTARI = 'emlak_bitis', ID_ANAHTARI = 'emlak_id', OKUNAN_ANAHTARI = 'emlak_okunan_bildirim';
   const TUR = { satilik: 'Satılık', kiralik: 'Kiralık' };
   const TIP = { daire: 'Daire', villa: 'Villa', arsa: 'Arsa', isyeri: 'İşyeri' };
   const DURUM = { aktif: 'Aktif', satildi: 'Satıldı', kiralandi: 'Kiralandı', pasif: 'Pasif' };
@@ -54,7 +54,7 @@
     return !!localStorage.getItem(TOKEN_ANAHTARI);
   }
   function oturumuKapat() {
-    [TOKEN_ANAHTARI, AD_ANAHTARI, BITIS_ANAHTARI, ID_ANAHTARI].forEach((k) => localStorage.removeItem(k));
+    [TOKEN_ANAHTARI, AD_ANAHTARI, BITIS_ANAHTARI, ID_ANAHTARI, OKUNAN_ANAHTARI].forEach((k) => localStorage.removeItem(k));
   }
   async function istek(yol, { method = 'GET', govde, form, blob } = {}) {
     const basliklar = {};
@@ -483,6 +483,62 @@
     await yukle();
   }
 
+  // ---------- bildirimler (zil) ----------
+  const ILGI_ESIGI = 10; // sunucudaki IlanAnalizci.AzIlgiEsigi ile aynı
+  const zilDugme = document.getElementById('zil');
+  const zilSayi = document.getElementById('zil-sayi');
+  const bildirimPaneli = h('div', { id: 'bildirim-paneli', role: 'dialog', 'aria-label': 'Bildirimler', hidden: true });
+  document.body.appendChild(bildirimPaneli);
+  let bildirimler = [];
+  const okunanlar = () => { try { return new Set(JSON.parse(localStorage.getItem(OKUNAN_ANAHTARI) || '[]')); } catch { return new Set(); } };
+  function sayaciGuncelle() {
+    const oku = okunanlar();
+    const n = bildirimler.filter((b) => !oku.has(b.anahtar)).length;
+    zilSayi.hidden = n === 0; zilSayi.textContent = n > 9 ? '9+' : String(n);
+  }
+  /** Bugünkü onaylı randevular, bekleyen talepler ve ilgi gören ama randevusu olmayan ilanlar. */
+  async function bildirimleriYukle() {
+    if (!oturumAcik()) { bildirimler = []; sayaciGuncelle(); return; }
+    try {
+      const [p, tum] = await Promise.all([istek('/panel'), istek('/randevular')]);
+      const simdi = new Date(), liste = [];
+      p.bugunkuRandevular.filter((r) => r.durum === 'onaylandi' && new Date(r.bitis) > simdi)
+        .sort((a, b) => new Date(a.baslangic) - new Date(b.baslangic)).forEach((r) => liste.push({
+          anahtar: 'randevu:' + r.id + ':' + r.baslangic, tur: 'randevu', simge: '📅', href: '#/randevular',
+          baslik: 'Bugün ' + saat(r.baslangic) + ' - ' + r.talepEdenAd, aciklama: r.ilanBaslik || ('İlan #' + r.ilanId) }));
+      tum.filter((r) => r.durum === 'bekliyor').sort((a, b) => new Date(a.baslangic) - new Date(b.baslangic)).forEach((r) => liste.push({
+        anahtar: 'talep:' + r.id, tur: 'talep', simge: '⏳', href: '#/randevular',
+        baslik: 'Bekleyen talep: ' + r.talepEdenAd, aciklama: (r.ilanBaslik || ('İlan #' + r.ilanId)) + ' · ' + tarihSaat(r.baslangic) }));
+      const randevulu = new Set(tum.filter((r) => r.durum === 'bekliyor' || r.durum === 'onaylandi').map((r) => r.ilanId));
+      p.ilanBasinaIlgi.filter((i) => i.goruntulenme >= ILGI_ESIGI && !randevulu.has(i.ilanId))
+        .sort((a, b) => b.goruntulenme - a.goruntulenme).forEach((i) => liste.push({
+          anahtar: 'ilan:' + i.ilanId, tur: 'ilan', simge: '📈', href: '#/ilan/' + i.ilanId,
+          baslik: 'İlan randevu almıyor: ' + i.baslik, aciklama: i.goruntulenme + ' görüntülenme, ' + i.favori + ' favori; henüz randevu yok.' }));
+      bildirimler = liste;
+      // Listeden kalkan bildirimler okundu kaydından da silinir; geri gelirse yeniden "yeni" olur.
+      const oku = okunanlar(), gecerli = new Set(liste.map((b) => b.anahtar));
+      localStorage.setItem(OKUNAN_ANAHTARI, JSON.stringify([...oku].filter((k) => gecerli.has(k))));
+      sayaciGuncelle();
+    } catch { /* bildirimler yardımcı bilgidir; alınamazsa sessizce geçilir */ }
+  }
+  function bildirimPaneliniKapat() { bildirimPaneli.hidden = true; zilDugme.setAttribute('aria-expanded', 'false'); }
+  function bildirimPaneliniAc() {
+    const oku = okunanlar();
+    bildirimPaneli.replaceChildren(
+      h('h2', null, 'Bildirimler'),
+      ...(bildirimler.length === 0 ? [h('div', { class: 'bos' }, 'Şu an yeni bildirim yok.')] :
+        bildirimler.map((b) => h('a', { class: 'bildirim ' + b.tur + (oku.has(b.anahtar) ? '' : ' yeni'), href: b.href, onclick: bildirimPaneliniKapat },
+          h('span', { class: 'simge', 'aria-hidden': 'true' }, b.simge),
+          h('span', { class: 'metin' }, h('strong', null, b.baslik), h('span', { class: 'soluk' }, b.aciklama))))));
+    bildirimPaneli.hidden = false; zilDugme.setAttribute('aria-expanded', 'true');
+    localStorage.setItem(OKUNAN_ANAHTARI, JSON.stringify(bildirimler.map((b) => b.anahtar)));
+    sayaciGuncelle();
+  }
+  zilDugme.addEventListener('click', (e) => { e.stopPropagation(); bildirimPaneli.hidden ? bildirimPaneliniAc() : bildirimPaneliniKapat(); });
+  document.addEventListener('click', (e) => { if (!bildirimPaneli.hidden && !bildirimPaneli.contains(e.target)) bildirimPaneliniKapat(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') bildirimPaneliniKapat(); });
+  setInterval(bildirimleriYukle, 5 * 60 * 1000);
+
   // ---------- yönlendirme ----------
   const YOLLAR = [
     [/^#\/panel$/, 'panel', 'Panel', () => panelEkrani()],
@@ -506,12 +562,14 @@
       ust.hidden = false; alt.hidden = false; baslikEl.textContent = baslik;
       alt.querySelectorAll('a').forEach((a) => a.classList.toggle('aktif', a.dataset.sayfa === sayfa));
       window.scrollTo(0, 0);
+      bildirimPaneliniKapat();
+      bildirimleriYukle();
       korumali(() => fn(m));
       return;
     }
     location.hash = '#/panel';
   }
-  document.getElementById('cikis').addEventListener('click', () => { oturumuKapat(); location.hash = '#/giris'; yonlendir(); });
+  document.getElementById('cikis').addEventListener('click', () => { oturumuKapat(); bildirimler = []; bildirimPaneliniKapat(); location.hash = '#/giris'; yonlendir(); });
   window.addEventListener('hashchange', yonlendir);
   yonlendir();
 
