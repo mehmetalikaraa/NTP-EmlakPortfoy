@@ -1,0 +1,63 @@
+using Emlak.Shared;
+using Emlak.WinForms.Core.Bicim;
+using Emlak.WinForms.Core.Modeller;
+
+namespace Emlak.WinForms.Core.Tests;
+
+public class BildirimTestleri
+{
+    private static readonly DateTime Simdi = new(2025, 3, 5, 10, 0, 0, DateTimeKind.Unspecified);
+
+    // Türkiye saati sabit UTC+3: test makinenin saat diliminden bağımsız kalır.
+    private static DateTime Utc(DateTime yerel) => DateTime.SpecifyKind(yerel.AddHours(-3), DateTimeKind.Utc);
+
+    private static RandevuSatiri Randevu(int id, int ilanId, RandevuDurumu durum, DateTime yerelBaslangic) =>
+        new(new RandevuDto(id, ilanId, $"İlan {ilanId}", null, $"Kişi {id}", "555",
+            Utc(yerelBaslangic), Utc(yerelBaslangic.AddMinutes(30)), durum, null, DateTime.UtcNow));
+
+    [Fact]
+    public void BugunkuOnayliBekleyenVeIlgiliIlan_UcTurdeBildirimUretir()
+    {
+        var randevular = new[]
+        {
+            Randevu(1, 1, RandevuDurumu.Onaylandi, Simdi.AddHours(2)),
+            Randevu(2, 2, RandevuDurumu.Bekliyor, Simdi.AddDays(2)),
+            Randevu(3, 9, RandevuDurumu.Reddedildi, Simdi.AddHours(3)),
+        };
+        var ilgi = new[]
+        {
+            new IlanIlgiDto(1, "A", 50, 2),   // randevusu var
+            new IlanIlgiDto(3, "B", 40, 1),   // ilgi var, randevu yok
+            new IlanIlgiDto(4, "C", 3, 0),    // ilgi az
+            new IlanIlgiDto(9, "D", 25, 0),   // yalnızca reddedilmiş randevu var
+        };
+
+        var liste = BildirimOlusturucu.Olustur(randevular, ilgi, Simdi);
+
+        Assert.Equal(new[] { BildirimTuru.Randevu, BildirimTuru.Talep, BildirimTuru.Ilan, BildirimTuru.Ilan }, liste.Select(b => b.Tur));
+        Assert.Equal(new[] { "ilan:3", "ilan:9" }, liste.Where(b => b.Tur == BildirimTuru.Ilan).Select(b => b.Anahtar));
+    }
+
+    [Fact]
+    public void BitmisRandevuVeBosVeri_BildirimUretmez()
+    {
+        var bitmis = Randevu(1, 1, RandevuDurumu.Onaylandi, Simdi.AddHours(-3));
+        Assert.Empty(BildirimOlusturucu.Olustur(new[] { bitmis }, Array.Empty<IlanIlgiDto>(), Simdi));
+    }
+
+    [Fact]
+    public void Takip_ListeAcilincaOkunurYeniBildirimSayaciArttirir()
+    {
+        var takip = new BildirimTakibi();
+        var a = new Bildirim("a", BildirimTuru.Talep, "A", "");
+        var b = new Bildirim("b", BildirimTuru.Ilan, "B", "");
+        takip.Guncelle(new[] { a, b });
+        Assert.Equal(2, takip.OkunmamisSayisi);
+
+        takip.HepsiniOkunduYap();
+        Assert.Equal(0, takip.OkunmamisSayisi);
+
+        takip.Guncelle(new[] { a, b, new Bildirim("c", BildirimTuru.Talep, "C", "") });
+        Assert.Equal(1, takip.OkunmamisSayisi);
+    }
+}
