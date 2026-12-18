@@ -35,6 +35,7 @@ public sealed class IlanDetayFormu : XtraForm
     private readonly LabelControl _fiyat = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
     private readonly LabelControl _konum = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
     private readonly TableLayoutPanel _bilgiler = new() { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, BackColor = Color.Transparent };
+    private readonly LabelControl _sahipBlogu = new();
     private readonly MemoEdit _aciklama = new() { Dock = DockStyle.Fill };
 
     private readonly SimpleButton _randevu;
@@ -90,6 +91,13 @@ public sealed class IlanDetayFormu : XtraForm
         for (int i = 0; i < 4; i++)
             _bilgiler.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
 
+        _sahipBlogu.Dock = DockStyle.Top;
+        _sahipBlogu.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        _sahipBlogu.Padding = new Padding(10, 8, 10, 8);
+        _sahipBlogu.Appearance.BackColor = Tasarim.BirincilAcik;
+        _sahipBlogu.Appearance.ForeColor = Tasarim.Yazi;
+        _sahipBlogu.Appearance.Options.UseBackColor = true;
+        _sahipBlogu.Visible = false;
         _aciklama.Properties.ReadOnly = true;
         _aciklama.Properties.ScrollBars = ScrollBars.Vertical;
         var aciklamaBaslik = new LabelControl { Text = "Açıklama", Dock = DockStyle.Top, AutoSizeMode = LabelAutoSizeMode.Vertical, Padding = new Padding(0, 10, 0, 4) };
@@ -97,6 +105,7 @@ public sealed class IlanDetayFormu : XtraForm
 
         var bilgiPaneli = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(16, 10, 16, 6) };
         bilgiPaneli.Controls.Add(_aciklama);
+        bilgiPaneli.Controls.Add(_sahipBlogu);
         bilgiPaneli.Controls.Add(aciklamaBaslik);
         bilgiPaneli.Controls.Add(_bilgiler);
         bilgiPaneli.Controls.Add(_konum);
@@ -157,7 +166,7 @@ public sealed class IlanDetayFormu : XtraForm
                 var i = await k.Ilanlar.GetirAsync(_ilanId, ct);
                 string? ad = null;
                 if (i.EvSahibiId is { } sid)
-                    ad = (await k.EvSahipleri.ListeleAsync(ct)).FirstOrDefault(s => s.Id == sid)?.AdSoyad;
+                    ad = (await k.EvSahipleri.ListeleAsync(ct)).FirstOrDefault(s => s.Id == sid) is { } es ? SahipMetni(es) : null;
                 return (i, ad);
             });
             _ilan = ilan;
@@ -172,6 +181,16 @@ public sealed class IlanDetayFormu : XtraForm
         {
             if (!IsDisposed) UseWaitCursor = false;
         }
+    }
+
+    /// <summary>Ev sahibinin adı, telefonu, e-postası ve notu alt alta (detay penceresindeki "Ev sahibi" bloğu).</summary>
+    private static string SahipMetni(EvSahibi s)
+    {
+        var satirlar = new List<string> { s.AdSoyad };
+        if (!string.IsNullOrWhiteSpace(s.Telefon)) satirlar.Add("Telefon: " + s.Telefon);
+        if (!string.IsNullOrWhiteSpace(s.Email)) satirlar.Add("E-posta: " + s.Email);
+        if (!string.IsNullOrWhiteSpace(s.Not)) satirlar.Add("Not: " + s.Not);
+        return string.Join(Environment.NewLine, satirlar);
     }
 
     private void Doldur(Ilan i, string? sahipAdi)
@@ -198,7 +217,6 @@ public sealed class IlanDetayFormu : XtraForm
             ("Bina yaşı", i.BinaYasi?.ToString() ?? "-"),
             ("Kat", i.Kat?.ToString() ?? "-"),
             ("Emlakçı", Bicimlendirici.Bos(emlakci)),
-            ("Ev sahibi", Bicimlendirici.Bos(sahipAdi)),
             ("İlan tarihi", Bicimlendirici.Tarih(i.OlusturmaTarihi)),
             ("Görüntülenme", i.GoruntulenmeSayisi.ToString("N0", Bicimlendirici.Tr)),
             ("İlan kodu", Bicimlendirici.Bos(i.HerkeseAcikKod)),
@@ -216,6 +234,9 @@ public sealed class IlanDetayFormu : XtraForm
             _bilgiler.Controls.Add(d, (n % 2) * 2 + 1, n / 2);
         }
         _bilgiler.ResumeLayout();
+
+        _sahipBlogu.Text = benim && sahipAdi is not null ? "Ev sahibi" + Environment.NewLine + sahipAdi : "";
+        _sahipBlogu.Visible = _sahipBlogu.Text.Length > 0;
 
         _aciklama.Text = string.IsNullOrWhiteSpace(i.Aciklama) ? "(Açıklama girilmemiş)" : i.Aciklama;
 

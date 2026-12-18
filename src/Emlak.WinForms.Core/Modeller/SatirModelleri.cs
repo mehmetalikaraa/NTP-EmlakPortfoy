@@ -42,6 +42,7 @@ public sealed class IlanSatiri : SatirModeli<Ilan>
         Goruntulenme = i.GoruntulenmeSayisi;
         FotoSayisi = i.Fotograflar.Count;
         EvSahibiAdi = evSahibiAdi ?? "";
+        EvSahibiId = i.EvSahibiId;
         Olusturma = Zaman.YerelDen(i.OlusturmaTarihi);
         Kod = i.HerkeseAcikKod;
     }
@@ -62,6 +63,7 @@ public sealed class IlanSatiri : SatirModeli<Ilan>
     public int Goruntulenme { get; }
     public int FotoSayisi { get; }
     public string EvSahibiAdi { get; }
+    public int? EvSahibiId { get; }
     public DateTime Olusturma { get; }
     public string Kod { get; }
 

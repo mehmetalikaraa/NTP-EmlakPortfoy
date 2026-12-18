@@ -58,6 +58,7 @@ public sealed class IlanlarModulu : ModulKontrolu
         _sekmeler.SeciliDegisti += (_, _) => FiltreUygula();
         _gorunum.SeciliDegisti += (_, _) => GorunumuDegistir();
         _kartlar.KartAcildi += async _ => await DetayAsync();
+        _kartlar.SahipTiklandi += async satir => await SahipAcAsync(satir);
         _kartlar.KartSagTiklandi += (_, nokta) => SagTikMenusuGoster(nokta);
 
         var arac = UiYardimcisi.AracCubugu(
@@ -65,6 +66,7 @@ public sealed class IlanlarModulu : ModulKontrolu
             ("Detay", DetayAsync),
             ("Düzenle", DuzenleAsync),
             ("Fotoğraflar", FotograflarAsync),
+            ("Ev sahibi", () => SahipAcAsync(null)),
             ("Durum değiştir ▾", DurumMenusuAsync),
             ("İlan linkini kopyala", LinkKopyalaAsync),
             ("Sil", SilAsync),
@@ -566,6 +568,7 @@ public sealed class IlanlarModulu : ModulKontrolu
         Oge("Detay", DetayAsync);
         Oge("Düzenle", DuzenleAsync);
         Oge("Fotoğraflar…", FotograflarAsync);
+        Oge("Ev sahibi bilgileri", () => SahipAcAsync(null));
         Oge("İlan linkini kopyala", LinkKopyalaAsync);
         menu.Items.Add(new ToolStripSeparator());
         Oge("Sil", SilAsync);
@@ -580,11 +583,29 @@ public sealed class IlanlarModulu : ModulKontrolu
         Oge("Detay", DetayAsync);
         Oge("Düzenle", DuzenleAsync);
         Oge("Fotoğraflar…", FotograflarAsync);
+        Oge("Ev sahibi bilgileri", () => SahipAcAsync(null));
         Oge("İlan linkini kopyala", LinkKopyalaAsync);
         menu.Items.Add(new ToolStripSeparator());
         Oge("Sil", SilAsync);
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         menu.Show(ekranNoktasi);
+    }
+
+    /// <summary>İlanın ev sahibi bilgilerini açar (kartın kişi düğmesi, araç çubuğu ve sağ tık menüsü). Satır verilmezse seçili ilan kullanılır.</summary>
+    private async Task SahipAcAsync(IlanSatiri? satir)
+    {
+        satir ??= SeciliyiZorunluKil();
+        if (satir is null) return;
+        if (satir.EvSahibiId is not { } sahipId)
+        {
+            Mesajlar.Bilgi($"\"{satir.Baslik}\" ilanına bağlı bir ev sahibi kaydı yok.");
+            return;
+        }
+        var sahip = await GuvenliGetirAsync(() => Baglam.Servisler.CalistirAsync((k, ct) => k.EvSahipleri.GetirAsync(sahipId, ct)));
+        if (sahip is null) return;
+        using var f = new EvSahibiDuzenleFormu(Baglam, EvSahibiDuzenlemeModeli.Sahipten(sahip));
+        f.Text = $"Ev sahibi - {satir.Baslik}";
+        if (f.ShowDialog(FindForm()) == DialogResult.OK) await YenileAsync();
     }
 
     private async Task FotograflarAsync()

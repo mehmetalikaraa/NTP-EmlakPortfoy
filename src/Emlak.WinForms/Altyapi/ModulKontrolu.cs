@@ -76,7 +76,6 @@ public abstract class ModulKontrolu : XtraUserControl, IModul
         "İlanlarım" => "Satılık ve kiralık ilanlarınızı fotoğraflarıyla görün, filtreleyin, yönetin",
         "Harita" => "İlanlarınızı Türkiye haritası üzerinde keşfedin",
         "Müşteriler" => "Müşteri kayıtları, arama kriterleri ve eşleşen ilanlar",
-        "Ev Sahipleri" => "Portföyünüzdeki ev sahiplerinin iletişim bilgileri",
         "Randevular" => "Gösterim randevuları ve talepler",
         "Portföy PDF" => "Müşteriye özel ilan portföyü hazırlayın",
         "Yapay Zeka Asistanı" => "İlan metni ve müşteri eşleştirme önerileri",

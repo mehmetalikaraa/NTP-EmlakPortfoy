@@ -265,6 +265,9 @@ public sealed class IlanKarti : Control
     private readonly Func<Image?> _resim;
     private bool _ustunde;
     private bool _secili;
+    private Rectangle _sahipAlani;
+
+    public event Action<IlanSatiri>? SahipTiklandi;
 
     public IlanKarti(IlanSatiri satir, Func<Image?> resim)
     {
@@ -286,6 +289,12 @@ public sealed class IlanKarti : Control
 
     protected override void OnMouseEnter(EventArgs e) { _ustunde = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { _ustunde = false; Invalidate(); base.OnMouseLeave(e); }
+
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left && _sahipAlani.Contains(e.Location)) { SahipTiklandi?.Invoke(Satir); return; }
+        base.OnMouseClick(e);
+    }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -353,11 +362,16 @@ public sealed class IlanKarti : Control
         if (s.M2 is { } m2) ozet.Add($"{m2} m²");
         if (s.OdaSayisi is { Length: > 0 } oda && oda != "-") ozet.Add(oda);
         ozet.Add(s.Olusturma.ToString("dd MMM yyyy", Bicimlendirici.Tr));
-        TextRenderer.DrawText(g, string.Join("   ·   ", ozet), Tasarim.Font(9f), new Rectangle(16, ayrac + 1, Width - 80, 44), Tasarim.YaziSoluk,
+        TextRenderer.DrawText(g, string.Join("   ·   ", ozet), Tasarim.Font(9f), new Rectangle(16, ayrac + 1, Width - 140, 44), Tasarim.YaziSoluk,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-        var goz = new Rectangle(Width - 66, ayrac + 1, 52, 44);
+        var goz = new Rectangle(Width - 112, ayrac + 1, 52, 44);
         TextRenderer.DrawText(g, s.Goruntulenme.ToString(), Tasarim.Font(9f), new Rectangle(goz.X + 16, goz.Y, goz.Width - 16, goz.Height), Tasarim.YaziSoluk, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         Tasarim.IkonCiz(g, Tasarim.IkGoz, new RectangleF(goz.X - 2, goz.Y, 22, goz.Height), Tasarim.YaziSoluk, 14);
+
+        // Ev sahibi düğmesi (sağ alt): tıklayınca ev sahibi bilgileri açılır
+        _sahipAlani = new Rectangle(Width - 46, Height - 40, 30, 30);
+        using (var b = new SolidBrush(Tasarim.BirincilAcik)) g.FillEllipse(b, _sahipAlani);
+        Tasarim.IkonCiz(g, Tasarim.IkKisi, _sahipAlani, Tasarim.BirincilKoyu, 16);
 
         // Kenar: seçiliyse vurgu, üzerindeyse koyu
         using var kenar = new Pen(_secili ? Tasarim.Birincil : (_ustunde ? Color.FromArgb(148, 163, 184) : Tasarim.Kenar), _secili ? 2.5f : 1f);
@@ -374,6 +388,7 @@ public sealed class KartListesi : FlowLayoutPanel
     public event EventHandler? SeciliDegisti;
     public event Action<IlanSatiri>? KartAcildi;
     public event Action<IlanSatiri, Point>? KartSagTiklandi;
+    public event Action<IlanSatiri>? SahipTiklandi;
 
     public KartListesi()
     {
@@ -430,6 +445,7 @@ public sealed class KartListesi : FlowLayoutPanel
             {
                 var satir = s;
                 var kart = new IlanKarti(satir, () => resimGetir(satir));
+                kart.SahipTiklandi += s => SahipTiklandi?.Invoke(s);
                 kart.MouseEnter += (_, _) => { if (!Focused) Focus(); };
                 kart.MouseDown += (_, e) =>
                 {
