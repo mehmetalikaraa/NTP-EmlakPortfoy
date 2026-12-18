@@ -139,6 +139,9 @@ public sealed class RandevuSatiri : SatirModeli<RandevuDto>
     /// <summary>Gridde gösterilen uyarı metni (ör. "Çakışma"); <see cref="RandevuCakismaBulucu"/> sonucuna göre doldurulur.</summary>
     public string Uyari { get; set; } = "";
 
+    /// <summary>Randevuya kalan süre ("2 gün 3 saat kaldı"); yalnızca onaylı randevularda dolu, her okunuşta güncel hesaplanır.</summary>
+    public string Kalan => DurumDeger == RandevuDurumu.Onaylandi ? KalanSure.Metin(Baslangic, DateTime.Now) : "";
+
     /// <summary>Yalnızca bekleyen randevu onaylanabilir/reddedilebilir.</summary>
     public bool Bekliyor => DurumDeger == RandevuDurumu.Bekliyor;
 

@@ -13,12 +13,12 @@ public sealed class MusterilerModulu : KayitListesiModulu<MusteriSatiri>
     protected override void KolonlariOlustur(GridView view)
     {
         var ad = UiYardimcisi.Kolon(view, nameof(MusteriSatiri.AdSoyad), "Ad soyad", 180);
-        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Telefon), "Telefon", 110);
-        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Email), "E-posta", 160);
-        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.ArananTur), "Aranan tür", 80);
-        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Butce), "Bütçe", 190);
+        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Telefon), "Telefon", 135);
+        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Email), "E-posta", 150);
+        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.ArananTur), "Aranan tür", 105);
+        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Butce), "Bütçe", 175);
         UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Konum), "Konum", 130);
-        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Oda), "Oda", 90);
+        UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Oda), "Oda", 105);
         UiYardimcisi.Kolon(view, nameof(MusteriSatiri.Alan), "Alan", 100);
         UiYardimcisi.TarihKolonu(view, nameof(MusteriSatiri.Kayit), "Kayıt", "dd.MM.yyyy", 85);
         UiYardimcisi.KayitSayisiGoster(view, ad);

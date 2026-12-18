@@ -20,6 +20,7 @@ internal static class Program
     {
         // DevExpress yüksek DPI desteği, görsel stiller ve yerel ayar uygulama başlamadan önce ayarlanır.
         WindowsFormsSettings.SetDPIAware();
+        Tasarim.Baslat();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         TurkceKulturAyarla();
@@ -139,7 +140,11 @@ internal static class Program
 
     internal static void TemaUygula(string tema)
     {
-        try { UserLookAndFeel.Default.SetSkinStyle(string.IsNullOrWhiteSpace(tema) ? UygulamaTercihleri.VarsayilanTema : tema); }
+        try
+        {
+            UserLookAndFeel.Default.SetSkinStyle(string.IsNullOrWhiteSpace(tema) ? UygulamaTercihleri.VarsayilanTema : tema);
+            if (string.IsNullOrWhiteSpace(tema) || tema == UygulamaTercihleri.VarsayilanTema) Tasarim.VurguRengiUygula();
+        }
         catch (Exception)
         {
             // Skin bulunamazsa varsayılan görünümle devam edilir.

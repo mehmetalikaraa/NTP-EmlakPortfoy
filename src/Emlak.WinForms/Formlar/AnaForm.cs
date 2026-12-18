@@ -1,3 +1,4 @@
+using Emlak.Data.Services;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using Emlak.WinForms.Altyapi;
@@ -13,11 +14,11 @@ namespace Emlak.WinForms.Formlar;
 public sealed class AnaForm : XtraForm
 {
     private readonly UygulamaBaglami _baglam;
-    private readonly AccordionControl _menu;
-    private readonly PanelControl _icerik;
+    private readonly Panel _menu;
+    private readonly Panel _icerik;
     private readonly Dictionary<string, Func<ModulKontrolu>> _ureticiler = new();
     private readonly Dictionary<string, ModulKontrolu> _moduller = new();
-    private readonly Dictionary<string, AccordionControlElement> _menuOgeleri = new();
+    private readonly Dictionary<string, NavOgesi> _menuOgeleri = new();
     private ModulKontrolu? _aktif;
 
     public AnaForm(UygulamaBaglami baglam)
@@ -25,22 +26,23 @@ public sealed class AnaForm : XtraForm
         _baglam = baglam ?? throw new ArgumentNullException(nameof(baglam));
 
         Text = "Emlak Portföy ve Randevu Yönetimi";
+        Icon = Tasarim.UygulamaSimgesi();
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1360, 820);
         MinimumSize = new Size(1100, 680);
         KeyPreview = true;
 
-        _icerik = new PanelControl { Dock = DockStyle.Fill, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
-        _menu = new AccordionControl { Dock = DockStyle.Left, Width = 240, AllowItemSelection = true };
+        _icerik = new Panel { Dock = DockStyle.Fill, BackColor = Tasarim.Zemin };
+        _menu = new Panel { Dock = DockStyle.Left, Width = 252, BackColor = Tasarim.MenuZemin };
 
         ModulleriKaydet();
         MenuyuKur();
         var durum = DurumCubuguOlustur();
 
-        // Dock sırası: Fill önce eklenir ve öne alınır; kenar bileşenler sonra.
+        // Dock sırası (sondan başa işlenir): menü tam boy solda, durum çubuğu içeriğin altında, içerik kalanı doldurur.
         Controls.Add(_icerik);
-        Controls.Add(_menu);
         Controls.Add(durum);
+        Controls.Add(_menu);
         _icerik.BringToFront();
     }
 
@@ -60,45 +62,122 @@ public sealed class AnaForm : XtraForm
 
     private void MenuyuKur()
     {
-        AccordionControlElement Grup(string metin, params (string Anahtar, string Metin)[] sayfalar)
+        // Dock=Top ile eklenenler son eklenen en üstte durur; bu yüzden aşağıdan yukarıya doğru eklenir.
+        var satirlar = new List<Control>();
+
+        void Etiket(string metin)
         {
-            var g = new AccordionControlElement(ElementStyle.Group) { Text = metin, Expanded = true };
-            foreach (var (anahtar, ad) in sayfalar)
+            var e = new Label
             {
-                var oge = new AccordionControlElement(ElementStyle.Item) { Text = ad, Tag = anahtar };
-                _menuOgeleri[anahtar] = oge;
-                g.Elements.Add(oge);
-            }
-            return g;
+                Text = metin.ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")),
+                Height = 34,
+                Padding = new Padding(26, 12, 0, 0),
+                ForeColor = Tasarim.MenuSoluk,
+                BackColor = Tasarim.MenuZemin,
+                Font = Tasarim.Font(8.25f, FontStyle.Bold)
+            };
+            satirlar.Add(e);
         }
 
-        _menu.Elements.Add(Grup("Genel", ("panel", "Panel")));
-        _menu.Elements.Add(Grup("Kayıtlar",
-            ("ilanlar", "İlanlarım"), ("harita", "Harita"), ("musteriler", "Müşteriler"), ("evsahipleri", "Ev Sahipleri"), ("randevular", "Randevular")));
-        _menu.Elements.Add(Grup("Araçlar",
-            ("portfoy", "Portföy PDF"), ("ai", "Yapay Zeka Asistanı"), ("raporlar", "Raporlar")));
-        _menu.Elements.Add(Grup("Sistem", ("ayarlar", "Ayarlar")));
-
-        _menu.ElementClick += async (_, e) =>
+        void Oge(string anahtar, string metin, string glif)
         {
-            if (e.Element?.Tag is string anahtar) await SayfayaGecAsync(anahtar);
+            var oge = new NavOgesi(anahtar, metin, glif);
+            oge.Click += async (_, _) => await SayfayaGecAsync(anahtar);
+            _menuOgeleri[anahtar] = oge;
+            satirlar.Add(oge);
+        }
+
+        Etiket("Genel");
+        Oge("panel", "Panel", Tasarim.IkPanel);
+        Etiket("Kayıtlar");
+        Oge("ilanlar", "İlanlarım", Tasarim.IkEv);
+        Oge("harita", "Harita", Tasarim.IkHarita);
+        Oge("musteriler", "Müşteriler", Tasarim.IkKisiler);
+        Oge("evsahipleri", "Ev Sahipleri", Tasarim.IkKisi);
+        Oge("randevular", "Randevular", Tasarim.IkTakvim);
+        Etiket("Araçlar");
+        Oge("portfoy", "Portföy PDF", Tasarim.IkBelge);
+        Oge("ai", "Yapay Zeka Asistanı", Tasarim.IkSohbet);
+        Oge("raporlar", "Raporlar", Tasarim.IkGrafik);
+        Etiket("Sistem");
+        Oge("ayarlar", "Ayarlar", Tasarim.IkAyar);
+
+        foreach (var c in Enumerable.Reverse(satirlar))
+        {
+            c.Dock = DockStyle.Top;
+            _menu.Controls.Add(c);
+        }
+
+        // Marka alanı (en üst) ve emlakçı kartı (en alt)
+        var marka = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Tasarim.MenuZemin };
+        marka.Paint += (_, e) =>
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var logo = new RectangleF(24, 26, 42, 42);
+            using (var yol = Tasarim.Yuvarlak(logo, 12))
+            using (var f = new System.Drawing.Drawing2D.LinearGradientBrush(logo, Color.FromArgb(20, 160, 148), Tasarim.Birincil, 60f))
+                g.FillPath(f, yol);
+            Tasarim.IkonCiz(g, Tasarim.IkEv, logo, Color.White, 22);
+            TextRenderer.DrawText(g, "Emlak Portföy", Tasarim.Font(13.5f, FontStyle.Bold), new Rectangle(78, 26, 170, 24), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, "Randevu Yönetimi", Tasarim.Font(9f), new Rectangle(78, 49, 170, 20), Tasarim.MenuSoluk, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         };
+        _menu.Controls.Add(marka);
+
+        var kullanici = new Panel { Dock = DockStyle.Bottom, Height = 72, BackColor = Tasarim.MenuZemin, Padding = new Padding(22, 0, 0, 0) };
+        var avatar = new Avatar(_baglam.Emlakci.AdSoyad) { Location = new Point(22, 17) };
+        var ad = new Label
+        {
+            Text = _baglam.Emlakci.AdSoyad,
+            Location = new Point(70, 16),
+            Size = new Size(165, 22),
+            ForeColor = Color.White,
+            BackColor = Tasarim.MenuZemin,
+            Font = Tasarim.Yari(10f),
+            AutoEllipsis = true
+        };
+        var rol = new Label { Text = "Emlak danışmanı", Location = new Point(70, 38), Size = new Size(165, 18), ForeColor = Tasarim.MenuSoluk, BackColor = Tasarim.MenuZemin, Font = Tasarim.Font(8.75f) };
+        kullanici.Controls.Add(avatar);
+        kullanici.Controls.Add(ad);
+        kullanici.Controls.Add(rol);
+        kullanici.Paint += (_, e) =>
+        {
+            using var k = new Pen(Color.FromArgb(36, 72, 76));
+            e.Graphics.DrawLine(k, 20, 0, kullanici.Width - 20, 0);
+        };
+        _menu.Controls.Add(kullanici);
     }
 
-    private PanelControl DurumCubuguOlustur()
+    private Panel DurumCubuguOlustur()
     {
-        var baglanti = new LabelControl { Text = "●  Bağlı: " + _baglam.BaglantiOzeti + "   ·   Emlakçı: " + _baglam.Emlakci.AdSoyad, Dock = DockStyle.Left, AutoSizeMode = LabelAutoSizeMode.Default };
-        baglanti.Appearance.ForeColor = Color.FromArgb(21, 128, 61);
-
-        var ai = new LabelControl { Text = _baglam.Ai.Etkin ? "Yapay zeka: etkin" : "Yapay zeka: kapalı (GEMINI_API_KEY tanımlı değil)", Dock = DockStyle.Right, AutoSizeMode = LabelAutoSizeMode.Default };
-        if (!_baglam.Ai.Etkin) ai.ToolTip = _baglam.Ai.DurumMetni;
-
-        var cubuk = new PanelControl
+        var baglanti = new Label
         {
-            Dock = DockStyle.Bottom,
-            Height = 30,
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Padding = new Padding(12, 6, 12, 4)
+            Text = "●  Bağlı: " + _baglam.BaglantiOzeti + "   ·   Emlakçı: " + _baglam.Emlakci.AdSoyad,
+            Dock = DockStyle.Left,
+            AutoSize = true,
+            ForeColor = Tasarim.Yesil,
+            Font = Tasarim.Font(9f),
+            TextAlign = ContentAlignment.MiddleLeft,
+            BackColor = Color.Transparent
+        };
+
+        var ai = new Label
+        {
+            Text = _baglam.Ai.Etkin ? "Yapay zeka: etkin" : "Yapay zeka: kapalı (GEMINI_API_KEY tanımlı değil)",
+            Dock = DockStyle.Right,
+            AutoSize = true,
+            ForeColor = _baglam.Ai.Etkin ? Tasarim.Birincil : Tasarim.YaziSoluk,
+            Font = Tasarim.Font(9f),
+            TextAlign = ContentAlignment.MiddleRight,
+            BackColor = Color.Transparent
+        };
+        if (!_baglam.Ai.Etkin) new ToolTip().SetToolTip(ai, _baglam.Ai.DurumMetni);
+
+        var cubuk = new Panel { Dock = DockStyle.Bottom, Height = 32, BackColor = Color.White, Padding = new Padding(24, 0, 24, 0) };
+        cubuk.Paint += (_, e) =>
+        {
+            using var k = new Pen(Tasarim.Kenar);
+            e.Graphics.DrawLine(k, 0, 0, cubuk.Width, 0);
         };
         cubuk.Controls.Add(baglanti);
         cubuk.Controls.Add(ai);
@@ -108,8 +187,37 @@ public sealed class AnaForm : XtraForm
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        if (_menuOgeleri.TryGetValue("panel", out var ilk)) _menu.SelectedElement = ilk;
         await SayfayaGecAsync("panel");
+        if (EkranGoruntusu.Klasor is not null) { await EkranTurunuYapAsync(); return; }
+        await GunlukOzetiGosterAsync();
+    }
+
+    /// <summary>Açılışta bugün onaylı randevu varsa kısa özet gösterir (bekleyen talep sayısı + bugünkü saatler).</summary>
+    private async Task GunlukOzetiGosterAsync()
+    {
+        try
+        {
+            var randevular = await _baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.ListeleAsync(null, null, ct));
+            var satirlar = randevular.Select(r => new Emlak.WinForms.Core.Modeller.RandevuSatiri(r.ToDto())).ToList();
+            var ozet = Emlak.WinForms.Core.Bicim.GunlukOzet.Olustur(satirlar, DateTime.Now);
+            if (ozet is not null) _baglam.Mesajlar.Bilgi(ozet, "Bugünün randevu özeti");
+        }
+        catch
+        {
+            // Özet yardımcı bir bilgidir; alınamazsa uygulamanın açılışını engellemez.
+        }
+    }
+
+    private async Task EkranTurunuYapAsync()
+    {
+        foreach (var anahtar in _ureticiler.Keys.ToList())
+        {
+            await SayfayaGecAsync(anahtar);
+            await Task.Delay(3500);
+            Application.DoEvents();
+            EkranGoruntusu.Kaydet(this, anahtar);
+        }
+        Close();
     }
 
     protected override async void OnKeyDown(KeyEventArgs e)
@@ -134,6 +242,7 @@ public sealed class AnaForm : XtraForm
                 _icerik.Controls.Add(modul);
             }
 
+            foreach (var (k, oge) in _menuOgeleri) oge.Secili = k == anahtar;
             foreach (var diger in _moduller.Values)
                 if (!ReferenceEquals(diger, modul)) diger.Visible = false;
 

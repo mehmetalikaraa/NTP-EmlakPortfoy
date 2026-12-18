@@ -56,9 +56,11 @@ public abstract class KayitListesiModulu<TSatir> : ModulKontrolu where TSatir : 
         dugmeler.Add(("Yenile", YenileAsync));
 
         var arac = UiYardimcisi.AracCubugu(dugmeler.ToArray());
-        IcerikAlani.Controls.Add(Grid);
+        var kart = new KartPaneli(ic: 6) { Dock = DockStyle.Fill };
+        kart.Controls.Add(Grid);
+        IcerikAlani.Controls.Add(kart);
         IcerikAlani.Controls.Add(arac);
-        Grid.BringToFront();
+        kart.BringToFront();
     }
 
     protected override async Task VeriYukleAsync()

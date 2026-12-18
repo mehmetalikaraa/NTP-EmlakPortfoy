@@ -23,7 +23,7 @@ Nesne Tabanlı Programlama dönem projesidir.
 - Randevu yönetimi: onayla / reddet / iptal, elle ekleme, çakışma engelleme (veritabanı kısıtı dahil), haftalık çalışma saatleri
 - Panel: bugünkü/bekleyen randevular, en çok ilgi gören ilanlar, 14 günlük görüntülenme grafiği
 - Raporlar: DevExpress XtraReport ile ilan listesi (önizleme, PDF, Excel); gridlerden Excel/PDF dışa aktarma
-- **Yapay zeka asistanı:** doğal dille arama ("Kadıköy'de 5 milyon altı 3+1 satılık daire"), ilan açıklaması yazma, portföy için müşteri notu
+- **Yapay zeka asistanı:** müşteri-ilan eşleştirme (neden uygun / eksik gerekçesiyle), ilan fiyat ve performans analizi (benzer ilanlara göre sapma %, çok bakılıp randevu alınmayan ilan uyarısı), doğal dille arama ("Kadıköy'de 5 milyon altı 3+1 satılık daire"), ilan açıklaması yazma, portföy için müşteri notu
 
 ## Teknolojiler
 
@@ -86,7 +86,7 @@ Tablolar uygulama ilk bağlandığında `db/schema.sql` ile otomatik oluşturulu
 | `EMLAK_DB` | Npgsql bağlantı dizesi, örn. `Host=localhost;Port=5432;Database=emlak;Username=emlak;Password=<parola>`. Tanımlı değilse uygulama açılışta **bağlantı penceresi** gösterir. |
 | `GEMINI_API_KEY` | Yapay zeka özellikleri için [Google AI Studio](https://aistudio.google.com/apikey) anahtarı. Yoksa AI düğmeleri bilgi mesajı verir, uygulama normal çalışır. |
 | `EMLAK_AI_SAGLAYICI` / `ANTHROPIC_API_KEY` / `EMLAK_AI_MODEL` | İsteğe bağlı: sağlayıcıyı `claude`'a çevirme ve model seçimi. |
-| `EMLAK_YUKLEME` | Fotoğrafların klasörü (varsayılan `%LOCALAPPDATA%\Emlak\yuklemeler`). |
+| `EMLAK_YUKLEME` | Fotoğrafların klasörü; API ve masaüstü uygulamaları ortak kullanır (varsayılan `%LOCALAPPDATA%\Emlak\yuklemeler`). |
 | `EMLAK_ORNEK_VERI` | `1` ise ilk kurulumda örnek ilan ve müşteriler eklenir. |
 
 PowerShell örneği:

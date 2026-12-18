@@ -105,7 +105,7 @@ public sealed class IlanDetayFormu : XtraForm
         _aciklama.BringToFront();
 
         // ---- Düğmeler ----
-        _randevu = UiYardimcisi.Dugme("Randevu ver", RandevuVerAsync, 130);
+        _randevu = UiYardimcisi.Dugme("Randevu ver", RandevuVerAsync, 130, birincil: true);
         _pdf = UiYardimcisi.Dugme("Müşteri için PDF", PdfAsync, 150);
         var duzenle = _duzenle = UiYardimcisi.Dugme("Düzenle", DuzenleAsync, 110);
         var fotograflar = _fotograflar = UiYardimcisi.Dugme("Fotoğraflar", FotograflarAsync, 120);

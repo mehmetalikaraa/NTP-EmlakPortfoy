@@ -39,6 +39,8 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
 
         _kaydet = new SimpleButton { Text = "Kaydet", Width = 110, Height = 32 };
         _iptal = new SimpleButton { Text = "Vazgeç", Width = 110, Height = 32, DialogResult = DialogResult.Cancel };
+        UiYardimcisi.DugmeStili(_kaydet, true);
+        UiYardimcisi.DugmeStili(_iptal, false);
         _kaydet.Click += async (_, _) => await KaydetTiklandiAsync();
 
         var dugmeAkisi = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, BackColor = Color.Transparent };

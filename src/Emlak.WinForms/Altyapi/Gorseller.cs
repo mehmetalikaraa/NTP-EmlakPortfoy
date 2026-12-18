@@ -12,6 +12,25 @@ public static class Gorseller
 {
     public static readonly Size KapakBoyutu = new(150, 100);
 
+    /// <summary>İlan kartları için büyük kapak (2x çözünürlük, yüksek DPI'da keskin kalsın).</summary>
+    public static readonly Size KartKapakBoyutu = new(600, 360);
+
+    private static readonly ConcurrentDictionary<string, Image> KartOnbellegi = new(StringComparer.OrdinalIgnoreCase);
+
+    public static Image? OnbellektenKart(string? yol) =>
+        yol is not null && KartOnbellegi.TryGetValue(yol, out var r) ? r : null;
+
+    /// <summary>Kart kapaklarını hazırlar; açılamayan fotoğraf için önbelleğe girilmez (kart yer tutucu çizer).</summary>
+    public static void KartKapaklariniHazirla(IEnumerable<string> yollar)
+    {
+        foreach (var yol in yollar)
+        {
+            if (KartOnbellegi.ContainsKey(yol)) continue;
+            using var tam = Yukle(yol);
+            if (tam is not null) KartOnbellegi[yol] = Kirp(tam, KartKapakBoyutu);
+        }
+    }
+
     private static readonly ConcurrentDictionary<string, Image> KapakOnbellegi = new(StringComparer.OrdinalIgnoreCase);
     private static Image? _yokResmi;
 
