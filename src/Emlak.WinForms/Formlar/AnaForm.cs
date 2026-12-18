@@ -52,7 +52,6 @@ public sealed class AnaForm : XtraForm
         _ureticiler["ilanlar"] = () => new IlanlarModulu(_baglam);
         _ureticiler["harita"] = () => new HaritaModulu(_baglam);
         _ureticiler["musteriler"] = () => new MusterilerModulu(_baglam);
-        _ureticiler["evsahipleri"] = () => new EvSahipleriModulu(_baglam);
         _ureticiler["randevular"] = () => new RandevularModulu(_baglam);
         _ureticiler["portfoy"] = () => new PortfoyModulu(_baglam);
         _ureticiler["ai"] = () => new YapayZekaModulu(_baglam);
@@ -93,7 +92,6 @@ public sealed class AnaForm : XtraForm
         Oge("ilanlar", "İlanlarım", Tasarim.IkEv);
         Oge("harita", "Harita", Tasarim.IkHarita);
         Oge("musteriler", "Müşteriler", Tasarim.IkKisiler);
-        Oge("evsahipleri", "Ev Sahipleri", Tasarim.IkKisi);
         Oge("randevular", "Randevular", Tasarim.IkTakvim);
         Etiket("Araçlar");
         Oge("portfoy", "Portföy PDF", Tasarim.IkBelge);
