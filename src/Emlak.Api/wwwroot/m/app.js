@@ -159,24 +159,32 @@
   // ---------- panel ----------
   async function panelEkrani() {
     const p = await istek('/panel');
-    const sayi = (n, e) => h('div', { class: 'sayi' }, h('b', null, String(n)), h('span', null, e));
+    const ad = (localStorage.getItem(AD_ANAHTARI) || '').trim().split(/\s+/)[0];
+    const sayi = (n, e, renk) => h('div', { class: 'sayi ' + renk }, h('b', null, String(n)), h('span', null, e));
+    const enCok = Math.max(1, ...p.ilanBasinaIlgi.map((i) => i.goruntulenme));
     ekranaKoy(
-      h('div', { class: 'sayi-izgara' }, sayi(p.bekleyenRandevuSayisi, 'Bekleyen randevu'), sayi(p.aktifIlanSayisi, 'Aktif ilan'), sayi(p.musteriSayisi, 'Müşteri')),
+      h('div', { class: 'karsila' }, h('small', null, new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })), h('h2', null, ad ? 'Merhaba, ' + ad + ' 👋' : 'Merhaba 👋')),
+      h('div', { class: 'sayi-izgara' }, sayi(p.bekleyenRandevuSayisi, 'Bekleyen randevu', 'tur-a'), sayi(p.aktifIlanSayisi, 'Aktif ilan', 'tur-b'), sayi(p.musteriSayisi, 'Müşteri', 'tur-c')),
       h('div', { class: 'baslik2' }, 'Bugünkü randevular'),
       p.bugunkuRandevular.length === 0 ? h('div', { class: 'kart bos' }, 'Bugün randevu yok.') :
-        p.bugunkuRandevular.map((r) => h('div', { class: 'kart' },
-          h('div', { class: 'satir' }, h('strong', null, saat(r.baslangic) + ' – ' + saat(r.bitis)), h('span', { class: 'rozet ' + r.durum }, RDURUM[r.durum])),
-          h('div', null, r.ilanBaslik || ('İlan #' + r.ilanId)),
-          h('div', { class: 'soluk' }, r.talepEdenAd + ' · ' + r.talepEdenTelefon))),
+        p.bugunkuRandevular.map((r) => h('div', { class: 'kart randevu' },
+          h('div', { class: 'saat' }, saat(r.baslangic)),
+          h('div', { class: 'metin' },
+            h('strong', null, r.ilanBaslik || ('İlan #' + r.ilanId)),
+            h('div', { class: 'soluk' }, r.talepEdenAd + ' · ' + r.talepEdenTelefon)),
+          h('span', { class: 'rozet ' + r.durum }, RDURUM[r.durum]))),
       h('div', { class: 'baslik2' }, 'En çok ilgi gören ilanlar'),
       p.enCokIlgiGoren.length === 0 ? h('div', { class: 'kart bos' }, 'Henüz veri yok.') :
-        p.enCokIlgiGoren.map((i) => h('a', { class: 'kart satir', href: '#/ilan/' + i.ilanId, style: 'text-decoration:none;color:inherit' },
-          h('span', null, i.baslik), h('span', { class: 'soluk' }, i.goruntulenme + ' görüntülenme · ' + i.favori + ' favori'))),
+        p.enCokIlgiGoren.map((i, n) => h('a', { class: 'kart sira', href: '#/ilan/' + i.ilanId },
+          h('span', { class: 'no' }, String(n + 1)),
+          h('span', { class: 'metin' }, h('strong', null, i.baslik), h('span', { class: 'soluk' }, i.goruntulenme + ' görüntülenme · ' + i.favori + ' favori')))),
       h('div', { class: 'baslik2' }, 'İlan başına ilgi'),
       p.ilanBasinaIlgi.length === 0 ? h('div', { class: 'kart bos' }, 'İlan yok.') :
-        h('div', { class: 'kart' }, p.ilanBasinaIlgi.map((i) => h('div', { class: 'satir', style: 'padding:6px 0;border-bottom:1px solid var(--cizgi)' },
-          h('span', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, i.baslik),
-          h('span', { class: 'soluk', style: 'white-space:nowrap' }, i.goruntulenme + ' 👁 · ' + i.favori + ' ♥')))));
+        h('div', { class: 'kart' }, p.ilanBasinaIlgi.map((i) => h('div', { class: 'ilgi' },
+          h('div', { class: 'satir' },
+            h('span', { class: 'ad' }, i.baslik),
+            h('span', { class: 'soluk', style: 'white-space:nowrap' }, i.goruntulenme + ' 👁 · ' + i.favori + ' ♥')),
+          h('div', { class: 'cubuk' }, h('i', { style: 'width:' + Math.round(i.goruntulenme / enCok * 100) + '%' }))))));
   }
 
   // ---------- ilanlar ----------
