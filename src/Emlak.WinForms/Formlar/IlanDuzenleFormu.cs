@@ -116,6 +116,13 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         _enlem = f.Enlem;
         _boylam = f.Boylam;
         KonumuGoster();
+        // Haritadan seçilen noktanın adresi il/ilçe/mahalle kutularına yazılır; kullanıcı düzeltebilir.
+        if (f.Adres is { } adres)
+        {
+            if (!string.IsNullOrWhiteSpace(adres.Il)) _il.Text = adres.Il;
+            if (!string.IsNullOrWhiteSpace(adres.Ilce)) _ilce.Text = adres.Ilce;
+            if (!string.IsNullOrWhiteSpace(adres.Mahalle)) _mahalle.Text = adres.Mahalle;
+        }
     }
 
     private void KonumuGoster() =>
