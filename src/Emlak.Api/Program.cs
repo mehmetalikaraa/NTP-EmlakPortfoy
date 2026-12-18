@@ -100,7 +100,7 @@ app.UseStaticFiles(new StaticFileOptions
     {
         // Service worker ve manifest her zaman taze alınsın; böylece kabuk güncellemeleri gecikmez.
         var ad = c.File.Name;
-        if (ad is "service-worker.js" or "manifest.webmanifest" or "index.html") c.Context.Response.Headers.CacheControl = "no-cache";
+        if (ad is "service-worker.js" or "manifest.webmanifest" or "index.html" or "app.js" or "style.css") c.Context.Response.Headers.CacheControl = "no-cache";
     }
 });
 // Fotoğraflar: yerel önbellekte yoksa veritabanından okunur (bkz. DosyaDepolama). Yol deseni dışındakiler 404.
