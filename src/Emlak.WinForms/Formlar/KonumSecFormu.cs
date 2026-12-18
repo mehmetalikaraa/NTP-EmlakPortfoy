@@ -22,6 +22,11 @@ public sealed class KonumSecFormu : XtraForm
     public double? Enlem { get; private set; }
     public double? Boylam { get; private set; }
 
+    /// <summary>Son seçilen noktanın OpenStreetMap'ten çözülen adresi (bulunamadıysa null).</summary>
+    public CozulmusAdres? Adres { get; private set; }
+
+    private int _adresSirasi; // eski yanıtların yenisini ezmesini önler
+
     /// <param name="enlem">Mevcut konum (varsa iğne burada başlar).</param>
     /// <param name="il">Konum yoksa harita bu il/ilçeye yakınlaşarak açılır.</param>
     public KonumSecFormu(double? enlem, double? boylam, string? il, string? ilce, string? mahalle)
@@ -86,10 +91,27 @@ public sealed class KonumSecFormu : XtraForm
         if (Math.Abs(e.X - _basilanNokta.X) > SurukleEsigi || Math.Abs(e.Y - _basilanNokta.Y) > SurukleEsigi) return;
         var nokta = HaritaYardimcisi.EkrandanKonum(_harita, e.Location);
         KonumAyarla(Math.Round(nokta.Latitude, 6), Math.Round(nokta.Longitude, 6));
+        _ = AdresiBulAsync(Enlem!.Value, Boylam!.Value);
+    }
+
+    private async Task AdresiBulAsync(double enlem, double boylam)
+    {
+        var sira = ++_adresSirasi;
+        Adres = null;
+        var konumMetni = HaritaYardimcisi.Metin(enlem, boylam);
+        _durum.Text = $"Seçilen konum: {konumMetni} — adres aranıyor…";
+        var adres = await AdresCozumleyici.CozAsync(enlem, boylam);
+        if (sira != _adresSirasi || IsDisposed) return;
+        Adres = adres;
+        _durum.Text = adres is null
+            ? $"Seçilen konum: {konumMetni} — adres bulunamadı, il/ilçe/mahalleyi elle yazabilirsiniz."
+            : $"Seçilen konum: {konumMetni} — {string.Join(" / ", new[] { adres.Il, adres.Ilce, adres.Mahalle, adres.Sokak }.Where(x => !string.IsNullOrWhiteSpace(x)))}";
     }
 
     private void KonumAyarla(double? enlem, double? boylam)
     {
+        _adresSirasi++;
+        Adres = null;
         Enlem = enlem;
         Boylam = boylam;
         _igneler.Items.Clear();

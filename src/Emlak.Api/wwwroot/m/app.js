@@ -272,6 +272,18 @@
     } catch { return dosya; }
   }
 
+  // Leaflet yalnızca harita açılırken (ilan formunda) internetten yüklenir.
+  let leafletSozu = null;
+  function leafletYukle() {
+    if (window.L) return Promise.resolve();
+    return leafletSozu || (leafletSozu = new Promise((tamam, hata) => {
+      const css = h('link', { rel: 'stylesheet', href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=', crossOrigin: '' });
+      const js = h('script', { src: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=', crossOrigin: '' });
+      js.onload = () => tamam(); js.onerror = () => { leafletSozu = null; hata(new Error('leaflet')); };
+      document.head.append(css, js);
+    }));
+  }
+
   async function ilanFormEkrani(id) {
     const i = id ? await istek('/ilanlar/' + id) : { tur: 'satilik', tip: 'daire', durum: 'aktif', fotograflar: [] };
     const f = {
@@ -290,6 +302,41 @@
       durum: h('select', { name: 'durum' }, secenekler(DURUM, i.durum))
     };
     f.aciklama.value = i.aciklama || '';
+    let enlem = i.enlem ?? null, boylam = i.boylam ?? null;
+    const konumDurum = h('div', { class: 'soluk' });
+    const konumDurumuYaz = (ek) => { konumDurum.textContent = (enlem !== null && boylam !== null
+      ? 'Seçilen konum: ' + enlem.toFixed(5) + ', ' + boylam.toFixed(5) : 'Haritada evin yerine dokunun.') + (ek ? ' ' + ek : ''); };
+    konumDurumuYaz();
+    const haritaKutusu = h('div', { class: 'harita' });
+    haritaKutusu.hidden = true;
+    const haritaAc = h('button', { type: 'button', class: 'ikincil', onclick: () => haritayiAc() }, 'Haritadan konum seç');
+    let leafletHarita = null, igne = null;
+    async function adresiDoldur(en, bo) {
+      konumDurumuYaz('Adres aranıyor…');
+      try {
+        const a = await istek('/konum/adres?enlem=' + en + '&boylam=' + bo);
+        if (a.il) f.il.value = a.il;
+        if (a.ilce) f.ilce.value = a.ilce;
+        if (a.mahalle) f.mahalle.value = a.mahalle;
+        konumDurumuYaz('İl/ilçe/mahalle dolduruldu' + (a.sokak ? ' (' + a.sokak + ')' : '') + '; gerekirse düzeltin.');
+      } catch (e) { konumDurumuYaz(e.durum === 404 ? 'Bu noktanın adresi bulunamadı, elle yazın.' : 'Adres alınamadı, elle yazın.'); }
+    }
+    function konumKoy(en, bo) {
+      enlem = Math.round(en * 1e6) / 1e6; boylam = Math.round(bo * 1e6) / 1e6;
+      if (igne) igne.setLatLng([enlem, boylam]); else igne = window.L.marker([enlem, boylam]).addTo(leafletHarita);
+      adresiDoldur(enlem, boylam);
+    }
+    async function haritayiAc() {
+      haritaKutusu.hidden = false; haritaAc.disabled = true;
+      try { await leafletYukle(); } catch { haritaKutusu.hidden = true; haritaAc.disabled = false; bildir('Harita yüklenemedi, internet bağlantısını kontrol edin.'); return; }
+      const L = window.L;
+      leafletHarita = L.map(haritaKutusu);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(leafletHarita);
+      if (enlem !== null && boylam !== null) { leafletHarita.setView([enlem, boylam], 16); igne = L.marker([enlem, boylam]).addTo(leafletHarita); }
+      else leafletHarita.setView([39.0, 35.2], 6);
+      leafletHarita.on('click', (ev) => konumKoy(ev.latlng.lat, ev.latlng.lng));
+      setTimeout(() => leafletHarita.invalidateSize(), 0);
+    }
     const kuyruk = []; // yüklenecek yeni dosyalar
     const mevcut = h('div', { class: 'fotolar' });
     const bekleyen = h('div', { class: 'soluk' });
@@ -315,7 +362,7 @@
         baslik: f.baslik.value.trim(), aciklama: metinOrNull(f.aciklama.value), tur: f.tur.value, tip: f.tip.value, fiyat: sayiOrNull(f.fiyat.value) ?? 0,
         il: f.il.value.trim(), ilce: f.ilce.value.trim(), mahalle: metinOrNull(f.mahalle.value), odaSayisi: metinOrNull(f.odaSayisi.value),
         m2: sayiOrNull(f.m2.value), binaYasi: sayiOrNull(f.binaYasi.value), kat: sayiOrNull(f.kat.value), durum: f.durum.value,
-        evSahibiId: i.evSahibiId ?? null
+        evSahibiId: i.evSahibiId ?? null, enlem, boylam
       };
       try {
         const kayit = id ? await istek('/ilanlar/' + id, { method: 'PUT', govde }) : await istek('/ilanlar', { method: 'POST', govde });
@@ -334,6 +381,7 @@
       alan('Başlık', f.baslik), alan('Açıklama', f.aciklama),
       h('div', { class: 'iki' }, alan('Tür', f.tur), alan('Tip', f.tip)),
       alan('Fiyat (₺)', f.fiyat),
+      h('label', null, 'Konum'), haritaAc, haritaKutusu, konumDurum,
       h('div', { class: 'iki' }, alan('İl', f.il), alan('İlçe', f.ilce)),
       alan('Mahalle', f.mahalle),
       h('div', { class: 'iki' }, alan('Oda sayısı', f.odaSayisi), alan('m²', f.m2)),

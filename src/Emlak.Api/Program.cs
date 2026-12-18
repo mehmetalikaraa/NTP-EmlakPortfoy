@@ -137,6 +137,7 @@ app.MapFallback("{**yol}", () => Results.NotFound()).AllowAnonymous();
 app.MapGenel();
 app.MapAuth();
 var api = app.MapGroup("/api");
+api.MapKonum();
 api.MapIlanlar();
 api.MapMusteriler();
 api.MapPortfoyler();
