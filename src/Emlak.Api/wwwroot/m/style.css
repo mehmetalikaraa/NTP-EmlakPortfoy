@@ -10,7 +10,7 @@ a{color:inherit}
 main{padding:16px;max-width:720px;margin:0 auto}
 #alt{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 20px),480px);display:flex;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-radius:22px;padding:6px;box-shadow:0 10px 30px -8px rgba(15,23,42,.35),0 0 0 1px var(--cizgi);z-index:5}
 #alt a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:16px;text-decoration:none;color:var(--soluk);font-size:11px;font-weight:600;transition:background .15s,color .15s}
-#alt svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#alt svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #alt a.aktif{color:var(--ana);background:var(--ana-acik)}
 .karsila{margin:2px 2px 14px}
 .karsila small{color:var(--soluk);text-transform:capitalize;font-size:13px}
