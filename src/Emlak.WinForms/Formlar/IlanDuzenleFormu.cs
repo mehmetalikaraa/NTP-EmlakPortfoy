@@ -296,8 +296,10 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         {
             var metin = await Baglam.Ai.IlanAciklamasiUretAsync(Model.GeciciIlan());
             if (string.IsNullOrWhiteSpace(metin)) { Baglam.Mesajlar.Bilgi("Yapay zeka boş bir yanıt döndürdü."); return; }
-            if (!string.IsNullOrWhiteSpace(_aciklama.Text) && !Baglam.Mesajlar.Onay("Mevcut açıklamanın yerine yapay zekanın yazdığı metin konulsun mu?")) return;
-            _aciklama.Text = metin.Trim();
+            // Önce öneri gösterilir; kullanıcı düzenleyip kabul eder ya da vazgeçer (mevcut açıklama körlemesine ezilmez).
+            using var onizleme = new AiOnizlemeFormu(_aciklama.Text, metin.Trim());
+            if (onizleme.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(onizleme.Metin)) return;
+            _aciklama.Text = onizleme.Metin;
         }
         catch (EmlakHatasi e) // YapayZekaHatasi dahil: anahtar yok, ağ hatası vb. Türkçe mesaj gösterilir
         {

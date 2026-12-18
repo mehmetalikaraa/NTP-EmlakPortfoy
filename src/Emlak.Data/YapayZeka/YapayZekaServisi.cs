@@ -184,7 +184,10 @@ public sealed class YapayZekaServisi : IYapayZekaServisi
         const string sistem =
             "Sen bir emlak danışmanı için ilan metni yazarsın. Verilen ilan alanlarından 2-4 cümlelik, kısa, Türkçe, abartısız ve " +
             "profesyonel bir açıklama yaz. YALNIZCA verilen bilgileri kullan; verilmeyen hiçbir özelliği (manzara, asansör, otopark, " +
-            "yakın çevre vb.) uydurma. Boş alanları hiç anma. Emoji ve ünlem kullanma. Sadece açıklama metnini döndür. " + GuvenlikNotu;
+            "yakın çevre vb.) uydurma. Boş alanları hiç anma. Emoji ve ünlem kullanma. Sadece açıklama metnini döndür. " +
+            "\"Mevcut açıklama\" alanı doluysa, onu kullanıcının kendi yazdığı metin kabul et: içindeki TÜM bilgileri (yakın çevre, ulaşım, metro, " +
+            "özellikler vb. — verilmiş bilgi olduğu için uydurma sayılmaz) eksiksiz koru, yalnızca dil bilgisini ve akışı düzelt; hiçbirini çıkarma. " +
+            "Bu durumda 2-4 cümle sınırını aşabilirsin. " + GuvenlikNotu;
         var sonuc = await uretici.UretAsync(sistem, "<ilan_verisi>\n" + IlanAlanlari(ilan) + "</ilan_verisi>", ct).ConfigureAwait(false);
         return BosDegilse(sonuc);
     }
