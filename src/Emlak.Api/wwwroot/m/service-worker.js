@@ -1,6 +1,6 @@
 'use strict';
 // Yalnızca statik kabuğu önbelleğe alır. /api, /foto, /i ve diğer her şey ağdan gider; asla önbelleğe yazılmaz.
-const SURUM = 'emlak-kabuk-v5';
+const SURUM = 'emlak-kabuk-v6';
 const KABUK = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'ikon/icon.svg', 'ikon/icon-192.png', 'ikon/icon-512.png'];
 
 self.addEventListener('install', (e) => {

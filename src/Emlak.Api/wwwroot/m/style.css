@@ -104,3 +104,10 @@ button:disabled{opacity:.55}
 .bildirim .metin{min-width:0;flex:1;display:flex;flex-direction:column}
 .bildirim strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bildirim .soluk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Sadeleştirme: ayrıntılar dokununca açılır */
+details.ayrinti>summary{cursor:pointer;list-style:none;font-weight:700;color:var(--ana);padding:10px 4px;display:flex;justify-content:space-between;align-items:center}
+details.ayrinti>summary::-webkit-details-marker{display:none}
+details.ayrinti>summary::after{content:'▾';transition:transform .15s}
+details.ayrinti[open]>summary::after{transform:rotate(180deg)}
+details.kart.ayrinti>summary{padding:0}

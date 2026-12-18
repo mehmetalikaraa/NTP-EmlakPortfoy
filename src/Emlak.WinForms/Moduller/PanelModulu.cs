@@ -8,24 +8,23 @@ using Padding = System.Windows.Forms.Padding;
 
 namespace Emlak.WinForms.Moduller;
 
-/// <summary>Panel: özet kartları, 14 günlük görüntülenme grafiği, en çok ilgi gören ilanlar ve bugünkü randevular. Veri IPanelServisi'nden gelir.</summary>
+/// <summary>Panel: 3 özet kartı ve bugünkü randevular; 14 günlük grafik ve ilgi listesi isteğe bağlı açılır. Veri IPanelServisi'nden gelir.</summary>
 public sealed class PanelModulu : ModulKontrolu
 {
     private readonly OzetKarti _kartBekleyen = new("Bekleyen randevu", Tasarim.IkSaat, Tasarim.Turuncu);
     private readonly OzetKarti _kartAktif = new("Aktif ilan", Tasarim.IkEv, Tasarim.Birincil);
     private readonly OzetKarti _kartMusteri = new("Müşteri", Tasarim.IkKisiler, Tasarim.Mavi);
-    private readonly OzetKarti _kartBugun = new("Bugünkü randevu", Tasarim.IkTakvim, Tasarim.Mor);
     private readonly DXC.ChartControl _grafik = new() { Dock = DockStyle.Fill, BorderOptions = { Visibility = DevExpress.Utils.DefaultBoolean.False } };
     private readonly GridControl _ilgiGrid;
     private readonly GridControl _bugunGrid;
 
     public PanelModulu(UygulamaBaglami baglam) : base(baglam, "Panel")
     {
-        var kartlar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, BackColor = Color.Transparent };
-        for (int i = 0; i < 4; i++) kartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
-        foreach (var (k, i) in new[] { (_kartBekleyen, 0), (_kartAktif, 1), (_kartMusteri, 2), (_kartBugun, 3) })
+        var kartlar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = Color.Transparent };
+        for (int i = 0; i < 3; i++) kartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        foreach (var (k, i) in new[] { (_kartBekleyen, 0), (_kartAktif, 1), (_kartMusteri, 2) })
         {
-            k.Margin = new Padding(0, 0, i == 3 ? 0 : 16, 0);
+            k.Margin = new Padding(0, 0, i == 2 ? 0 : 16, 0);
             kartlar.Controls.Add(k, i, 0);
         }
 
@@ -53,13 +52,27 @@ public sealed class PanelModulu : ModulKontrolu
         orta.Controls.Add(grafikGrubu, 0, 0);
         orta.Controls.Add(ilgiGrubu, 1, 0);
 
-        var ana = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.Transparent };
+        // Ana ekran sade: 3 özet kartı + bugünkü randevular. Grafik ve ilgi listesi "İlgi ayrıntıları" düğmesiyle açılır.
+        var ana = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = Color.Transparent };
         ana.RowStyles.Add(new RowStyle(SizeType.Absolute, 104f));
-        ana.RowStyles.Add(new RowStyle(SizeType.Percent, 55f));
-        ana.RowStyles.Add(new RowStyle(SizeType.Percent, 45f));
+        ana.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        ana.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
+        ana.RowStyles.Add(new RowStyle(SizeType.Absolute, 0f));
+        orta.Visible = false;
+        var ayrinti = UiYardimcisi.Dugme("İlgi ayrıntıları ▾", () => Task.CompletedTask, 190);
+        ayrinti.Margin = new Padding(0, 14, 0, 0);
+        ayrinti.Click += (_, _) =>
+        {
+            orta.Visible = !orta.Visible;
+            ana.RowStyles[3].Height = orta.Visible ? 300f : 0f;
+            ayrinti.Text = orta.Visible ? "İlgi ayrıntıları ▴" : "İlgi ayrıntıları ▾";
+        };
+        var ayrintiSatiri = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+        ayrintiSatiri.Controls.Add(ayrinti);
         ana.Controls.Add(kartlar, 0, 0);
-        ana.Controls.Add(orta, 0, 1);
-        ana.Controls.Add(bugunGrubu, 0, 2);
+        ana.Controls.Add(bugunGrubu, 0, 1);
+        ana.Controls.Add(ayrintiSatiri, 0, 2);
+        ana.Controls.Add(orta, 0, 3);
         IcerikAlani.Controls.Add(ana);
 
         GrafikHazirla();
@@ -128,7 +141,6 @@ public sealed class PanelModulu : ModulKontrolu
         _kartBekleyen.Deger = ozet.BekleyenRandevu.ToString();
         _kartAktif.Deger = ozet.AktifIlan.ToString();
         _kartMusteri.Deger = ozet.Musteri.ToString();
-        _kartBugun.Deger = ozet.BugunRandevuSayisi.ToString();
 
         var seri = _grafik.Series[0];
         seri.Points.Clear();
