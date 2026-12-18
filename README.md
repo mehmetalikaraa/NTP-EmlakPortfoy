@@ -23,7 +23,7 @@ Nesne Tabanlı Programlama dönem projesidir.
 - Randevu yönetimi: onayla / reddet / iptal, elle ekleme, çakışma engelleme (veritabanı kısıtı dahil), haftalık çalışma saatleri
 - Panel: bugünkü/bekleyen randevular, en çok ilgi gören ilanlar, 14 günlük görüntülenme grafiği
 - Raporlar: DevExpress XtraReport ile ilan listesi (önizleme, PDF, Excel); gridlerden Excel/PDF dışa aktarma
-- **Yapay zeka asistanı:** doğal dille arama ("Kadıköy'de 5 milyon altı 3+1 satılık daire"), ilan açıklaması yazma, portföy için müşteri notu
+- **Yapay zeka asistanı:** müşteri-ilan eşleştirme (neden uygun / eksik gerekçesiyle), ilan fiyat ve performans analizi (benzer ilanlara göre sapma %, çok bakılıp randevu alınmayan ilan uyarısı), doğal dille arama ("Kadıköy'de 5 milyon altı 3+1 satılık daire"), ilan açıklaması yazma, portföy için müşteri notu
 
 ## Teknolojiler
 

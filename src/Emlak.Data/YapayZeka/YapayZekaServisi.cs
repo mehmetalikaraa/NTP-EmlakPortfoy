@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Emlak.Data.Models;
+using Emlak.Data.Services;
 
 namespace Emlak.Data.YapayZeka;
 
@@ -219,6 +220,46 @@ public sealed class YapayZekaServisi : IYapayZekaServisi
 
         var sonuc = await uretici.UretAsync(sistem, sb.ToString(), ct).ConfigureAwait(false);
         return BosDegilse(sonuc);
+    }
+
+    public async Task<string> EslesmeGerekcesiUretAsync(Musteri musteri, Ilan ilan, int uyum, EslesmeNedenleri nedenler, CancellationToken ct = default)
+    {
+        var uretici = Uretici;
+        ArgumentNullException.ThrowIfNull(musteri);
+        ArgumentNullException.ThrowIfNull(ilan);
+        ArgumentNullException.ThrowIfNull(nedenler);
+        const string sistem =
+            "Sen bir emlak danışmanının asistanısın. Bir ilanın bir müşteriye neden uygun (veya hangi noktalarda uygun olmayabilir) olduğunu " +
+            "danışmanın müşteriye söyleyebileceği şekilde 2-3 cümleyle, Türkçe ve abartısız yaz. YALNIZCA verilen verileri ve hesaplanmış nedenleri kullan; " +
+            "rakamları değiştirme, bilgi uydurma. Eksik noktaları dürüstçe belirt. Sadece metni döndür. " + GuvenlikNotu;
+        var sb = new StringBuilder();
+        sb.AppendLine("<musteri_verisi>");
+        sb.AppendLine($"Ad: {Etiketsiz(musteri.AdSoyad, "musteri_verisi")}");
+        if (!string.IsNullOrWhiteSpace(musteri.Not)) sb.AppendLine($"Müşteri notu: {Etiketsiz(Kirp(musteri.Not), "musteri_verisi")}");
+        sb.AppendLine("</musteri_verisi>");
+        sb.AppendLine("<ilan_verisi>");
+        sb.Append(IlanAlanlari(ilan));
+        sb.AppendLine("</ilan_verisi>");
+        sb.AppendLine("<hesaplanan_eslesme>");
+        sb.AppendLine($"Uyum puanı: %{uyum}");
+        foreach (var o in nedenler.Olumlu) sb.AppendLine("Uyan: " + Etiketsiz(o, "hesaplanan_eslesme"));
+        foreach (var e in nedenler.Eksik) sb.AppendLine("Eksik: " + Etiketsiz(e, "hesaplanan_eslesme"));
+        sb.AppendLine("</hesaplanan_eslesme>");
+        return BosDegilse(await uretici.UretAsync(sistem, sb.ToString(), ct).ConfigureAwait(false));
+    }
+
+    public async Task<string> IlanAnaliziYorumlaAsync(IlanAnalizi analiz, CancellationToken ct = default)
+    {
+        var uretici = Uretici;
+        ArgumentNullException.ThrowIfNull(analiz);
+        const string sistem =
+            "Sen deneyimli bir emlak danışmanısın ve meslektaşına bir ilanın fiyat ve ilgi durumunu yorumluyorsun. Verilen hesaplanmış analizi " +
+            "4-6 cümleyle, Türkçe, net ve saygılı biçimde yorumla: fiyat benzerlere göre nerede, ilgi/randevu durumu ne söylüyor, olası nedenler neler ve " +
+            "denenebilecek 2-3 somut adım (fiyat revizyonu, fotoğraf/açıklama, randevu saatleri vb.). Nihai kararın emlakçıya ait olduğunu belirt. " +
+            "YALNIZCA verilen rakamları kullan, değiştirme ve yeni rakam uydurma. Sadece metni döndür. " + GuvenlikNotu;
+        var kullanici = "<ilan_verisi>\n" + IlanAlanlari(analiz.Ilan) + "</ilan_verisi>\n<hesaplanan_analiz>\n" +
+            Etiketsiz(analiz.Ozet, "hesaplanan_analiz") + "\n</hesaplanan_analiz>";
+        return BosDegilse(await uretici.UretAsync(sistem, kullanici, ct).ConfigureAwait(false));
     }
 
     private static string BosDegilse(string? s) =>

@@ -1,4 +1,5 @@
 using Emlak.Data.Models;
+using Emlak.Data.Services;
 
 namespace Emlak.Data.YapayZeka;
 
@@ -14,6 +15,10 @@ public interface IYapayZekaServisi
     Task<AramaKriterleri> DogalDildenKriterCikarAsync(string metin, CancellationToken ct = default);
     Task<string> IlanAciklamasiUretAsync(Ilan ilan, CancellationToken ct = default);
     Task<string> PortfoyNotuUretAsync(Musteri musteri, IReadOnlyList<Ilan> ilanlar, CancellationToken ct = default);
+    /// <summary>Müşteri-ilan eşleşmesi için emlakçının müşteriye söyleyebileceği 2-3 cümlelik gerekçe.</summary>
+    Task<string> EslesmeGerekcesiUretAsync(Musteri musteri, Ilan ilan, int uyum, EslesmeNedenleri nedenler, CancellationToken ct = default);
+    /// <summary>Hesaplanmış fiyat/performans analizini emlakçıya öneri diliyle yorumlar.</summary>
+    Task<string> IlanAnaliziYorumlaAsync(IlanAnalizi analiz, CancellationToken ct = default);
 }
 
 /// <summary>LLM sağlayıcı soyutlaması.</summary>

@@ -1,6 +1,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraTab;
 using Emlak.Data.Models;
 using Emlak.Data.YapayZeka;
 using Emlak.WinForms.Ai;
@@ -12,7 +13,7 @@ using Padding = System.Windows.Forms.Padding;
 
 namespace Emlak.WinForms.Moduller;
 
-/// <summary>Yapay zeka asistanı: Türkçe cümleden ("Kadıköy'de 5 milyona kadar 3+1 satılık daire") kriter çıkarır, düzeltmeye izin verir ve uyan ilanları listeler.</summary>
+/// <summary>Yapay zeka asistanı: müşteri eşleştirme (gerekçeli), ilan fiyat/performans analizi ve Türkçe cümleden ("Kadıköy'de 5 milyona kadar 3+1 satılık daire") kriter çıkarır, düzeltmeye izin verir ve uyan ilanları listeler.</summary>
 public sealed class YapayZekaModulu : ModulKontrolu
 {
     private readonly MemoEdit _sorgu = new() { Dock = DockStyle.Fill };
@@ -21,9 +22,14 @@ public sealed class YapayZekaModulu : ModulKontrolu
     private readonly LabelControl _sonucBilgisi = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.Vertical };
     private readonly GridControl _grid;
     private readonly GridView _view;
+    private readonly EslestirmeSekmesi _eslestirme;
+    private readonly IlanAnaliziSekmesi _analiz;
 
     public YapayZekaModulu(UygulamaBaglami baglam) : base(baglam, "Yapay Zeka Asistanı")
     {
+        _eslestirme = new EslestirmeSekmesi(baglam);
+        _analiz = new IlanAnaliziSekmesi(baglam);
+
         _sorgu.Properties.NullValuePrompt = "Örn. Kadıköy'de 6 milyona kadar 3+1 satılık daire, en az 120 m²";
         _sorgu.Properties.NullValuePromptShowForEmptyValue = true;
 
@@ -62,17 +68,33 @@ public sealed class YapayZekaModulu : ModulKontrolu
         _durum.Text = baglam.Ai.DurumMetni;
         _durum.Appearance.ForeColor = baglam.Ai.Etkin ? Color.FromArgb(21, 128, 61) : Color.FromArgb(180, 83, 9);
 
-        IcerikAlani.Controls.Add(_grid);
-        IcerikAlani.Controls.Add(_sonucBilgisi);
-        IcerikAlani.Controls.Add(ust);
-        IcerikAlani.Controls.Add(_durum);
+        // Sekmeler: mevcut doğal dil araması + müşteri eşleştirme + ilan fiyat/performans analizi.
+        var aramaSayfasi = new XtraTabPage { Text = "Doğal dille ara" };
+        aramaSayfasi.Controls.Add(_grid);
+        aramaSayfasi.Controls.Add(_sonucBilgisi);
+        aramaSayfasi.Controls.Add(ust);
         _grid.BringToFront();
+
+        var eslestirmeSayfasi = new XtraTabPage { Text = "Müşteri eşleştir" };
+        eslestirmeSayfasi.Controls.Add(_eslestirme);
+        var analizSayfasi = new XtraTabPage { Text = "Fiyat ve performans" };
+        analizSayfasi.Controls.Add(_analiz);
+
+        var sekmeler = new XtraTabControl { Dock = DockStyle.Fill };
+        sekmeler.TabPages.Add(eslestirmeSayfasi);
+        sekmeler.TabPages.Add(analizSayfasi);
+        sekmeler.TabPages.Add(aramaSayfasi);
+
+        IcerikAlani.Controls.Add(sekmeler);
+        IcerikAlani.Controls.Add(_durum);
+        sekmeler.BringToFront();
     }
 
-    protected override Task VeriYukleAsync()
+    protected override async Task VeriYukleAsync()
     {
         _durum.Text = Baglam.Ai.DurumMetni;
-        return Task.CompletedTask;
+        await _eslestirme.YukleAsync();
+        await _analiz.YukleAsync();
     }
 
     private async Task CikarVeAraAsync()
