@@ -144,6 +144,9 @@ public sealed class RandevuSatiri : SatirModeli<RandevuDto>
     /// <summary>Randevuya kalan süre ("2 gün 3 saat kaldı"); yalnızca onaylı randevularda dolu, her okunuşta güncel hesaplanır.</summary>
     public string Kalan => DurumDeger == RandevuDurumu.Onaylandi ? KalanSure.Metin(Baslangic, DateTime.Now) : "";
 
+    /// <summary>Talep eden kişi kayıtlı bir müşteriye bağlı mı?</summary>
+    public bool MusteriKayitli => Kaynak.MusteriId is not null;
+
     /// <summary>Yalnızca bekleyen randevu onaylanabilir/reddedilebilir.</summary>
     public bool Bekliyor => DurumDeger == RandevuDurumu.Bekliyor;
 

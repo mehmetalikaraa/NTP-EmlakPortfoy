@@ -39,6 +39,33 @@
   const fotoUrl = (u) => (typeof u === 'string' && u.startsWith('/foto/')) ? u : '';
   const ilanLinki = (kod) => location.origin + '/i/' + encodeURIComponent(kod);
 
+  /** wa.me adresi (sunucudaki TelefonNumarasi.Uluslararasi ile aynı kurallar); numara geçersizse null. */
+  function whatsappLinki(telefon, mesaj) {
+    const t = String(telefon || '').trim();
+    let r = t.replace(/[^0-9]/g, ''), yurtDisi = t.startsWith('+');
+    if (!yurtDisi && r.startsWith('00')) { r = r.slice(2); yurtDisi = true; }
+    let no = null;
+    if (/^900\d{10}$/.test(r)) no = '90' + r.slice(3);
+    else if (/^90\d{10}$/.test(r)) no = r;
+    else if (yurtDisi) no = /^(?!90)\d{8,15}$/.test(r) ? r : null;
+    else if (/^0[1-9]\d{9}$/.test(r)) no = '90' + r.slice(1);
+    else if (/^[1-9]\d{9}$/.test(r)) no = '90' + r;
+    return no && 'https://wa.me/' + no + '?text=' + encodeURIComponent(mesaj);
+  }
+  function whatsappDugmesi(telefon, mesaj) {
+    const link = whatsappLinki(telefon, mesaj);
+    return link ? h('a', { class: 'dugme ikincil', href: link, target: '_blank', rel: 'noopener' }, 'WhatsApp') : null;
+  }
+  const ilanMesaji = (i) => [i.baslik, [TUR[i.tur], i.odaSayisi, i.m2 ? i.m2 + ' m²' : null, i.ilce + ' / ' + i.il].filter(Boolean).join(' · '), para(i.fiyat), ilanLinki(i.herkeseAcikKod)].join('\n');
+  function randevuMesaji(r) {
+    const d = new Date(r.baslangic), tz = { timeZone: 'Europe/Istanbul' };
+    const zaman = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', ...tz }) + ' saat ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', ...tz });
+    const cumle = r.durum === 'onaylandi' ? zaman + ' randevunuz onaylandı.'
+      : r.durum === 'bekliyor' ? zaman + ' için randevu talebinizi aldık, kısa sürede dönüş yapacağız.'
+        : zaman + ' randevusu maalesef gerçekleşemeyecek. Size uygun başka bir gün belirleyelim mi?';
+    return 'Merhaba ' + r.talepEdenAd + ',\n' + cumle + '\nİlan: ' + (r.ilanBaslik || '');
+  }
+
   let toastZaman;
   function bildir(mesaj) {
     const t = document.getElementById('toast');
@@ -250,6 +277,8 @@
       h('details', { class: 'kart ayrinti' }, h('summary', null, 'Herkese açık bağlantı'), h('div', { class: 'soluk', style: 'word-break:break-all;margin-top:8px' }, link),
         h('div', { class: 'dugme-sirasi' },
           h('button', { onclick: () => paylas(ilan.baslik, link) }, 'Paylaş'),
+          // Numarasız wa.me: kişi WhatsApp'ın içinden seçilir.
+          h('a', { class: 'dugme ikincil', href: 'https://wa.me/?text=' + encodeURIComponent(ilanMesaji(ilan)), target: '_blank', rel: 'noopener' }, 'WhatsApp'),
           h('button', { class: 'ikincil', onclick: () => kopyala(link) }, 'Kopyala'),
           h('a', { class: 'dugme ikincil', href: link, target: '_blank', rel: 'noopener' }, 'Aç'))),
       h('details', { class: 'kart ayrinti' }, h('summary', null, 'Uyan müşteriler'), h('div', { style: 'margin-top:8px' }, eslesenYeri)),
@@ -451,6 +480,7 @@
         bilgi.map(([k, v]) => h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, k), h('span', { style: 'text-align:right' }, v))),
         h('div', { class: 'dugme-sirasi' },
           m.telefon ? h('a', { class: 'dugme ikincil', href: 'tel:' + telGuvenli(m.telefon) }, 'Ara') : null,
+          whatsappDugmesi(m.telefon, 'Merhaba ' + m.adSoyad + ', '),
           h('a', { class: 'dugme', href: '#/musteri-duzenle/' + id }, 'Düzenle'),
           h('button', { class: 'tehlike', onclick: async () => {
             if (!confirm('Müşteri silinsin mi?')) return;
@@ -526,6 +556,14 @@
             h('div', null, x.ilanBaslik || ('İlan #' + x.ilanId)),
             h('div', { class: 'soluk' }, x.talepEdenAd, ' · ', h('a', { href: 'tel:' + telGuvenli(x.talepEdenTelefon) }, x.talepEdenTelefon)),
             x.not ? h('div', { class: 'soluk' }, x.not) : null,
+            h('div', { class: 'dugme-sirasi' },
+              whatsappDugmesi(x.talepEdenTelefon, randevuMesaji(x)),
+              x.musteriId === null ? h('button', { class: 'ikincil', onclick: async (ev) => {
+                ev.target.disabled = true;
+                try { const s = await istek('/randevular/' + x.id + '/musteri', { method: 'POST' }); bildir(s.yeni ? 'Müşteri eklendi' : 'Kayıtlı müşteriye bağlandı: ' + s.musteri.adSoyad); }
+                catch (e) { bildir(e.message); }
+                yukle();
+              } }, 'Müşteriye çevir') : h('a', { class: 'dugme ikincil', href: '#/musteri/' + x.musteriId }, 'Müşteri')),
             x.durum === 'bekliyor' ? h('div', { class: 'dugme-sirasi' },
               h('button', { onclick: () => karar('onayla') }, 'Onayla'), h('button', { class: 'tehlike', onclick: () => karar('reddet') }, 'Reddet')) : null);
         }) : [h('div', { class: 'bos' }, 'Randevu yok.')]));

@@ -116,12 +116,13 @@ public sealed class IlanDetayFormu : XtraForm
         // ---- Düğmeler ----
         _randevu = UiYardimcisi.Dugme("Randevu ver", RandevuVerAsync, 130, birincil: true);
         _pdf = UiYardimcisi.Dugme("Müşteri için PDF", PdfAsync, 150);
+        var whatsapp = UiYardimcisi.Dugme("WhatsApp", async () => { if (_ilan is not null) await WhatsAppGonderici.IlanGonderAsync(this, _baglam, _ilan); }, 110);
         var duzenle = _duzenle = UiYardimcisi.Dugme("Düzenle", DuzenleAsync, 110);
         var fotograflar = _fotograflar = UiYardimcisi.Dugme("Fotoğraflar", FotograflarAsync, 120);
         var kapat = new SimpleButton { Text = "Kapat", Width = 100, Height = 32, DialogResult = DialogResult.Cancel };
 
         var akis = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
-        akis.Controls.AddRange(new Control[] { _randevu, _pdf, duzenle, fotograflar });
+        akis.Controls.AddRange(new Control[] { _randevu, _pdf, whatsapp, duzenle, fotograflar });
         var sag = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 110, FlowDirection = FlowDirection.RightToLeft, BackColor = Color.Transparent };
         sag.Controls.Add(kapat);
         var alt = new PanelControl { Dock = DockStyle.Bottom, Height = 52, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 10, 12, 8) };

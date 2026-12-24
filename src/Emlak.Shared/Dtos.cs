@@ -112,6 +112,9 @@ public record RandevuEkleDto
     [StringLength(2000)] public string? Not { get; init; }
 }
 
+/// <summary>Randevu talebinden müşteri kaydı. Yeni: müşteri bu işlemde açıldı.</summary>
+public record MusteriyeCevirDto(MusteriDto Musteri, bool Yeni);
+
 public record MusaitSaatDto(int GunHaftasi, TimeOnly Baslangic, TimeOnly Bitis);
 
 public record IlanIlgiDto(int IlanId, string Baslik, int Goruntulenme, int Favori);
