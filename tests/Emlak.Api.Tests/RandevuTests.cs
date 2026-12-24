@@ -148,4 +148,32 @@ public class RandevuTests
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/randevular", dto with { Baslangic = slot.AddMinutes(15) }, ApiFactory.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/randevular", dto with { Bitis = slot.AddMinutes(-5) }, ApiFactory.Json)).StatusCode);
     }
+
+    [Fact]
+    public async Task Talep_musteriye_cevrilir_tekrarinda_ayni_musteri_doner()
+    {
+        var (c, ilan) = await HazirlaAsync();
+        var tel = "0533 " + Random.Shared.Next(1_000_000, 9_999_999);
+        var ekle = await c.PostAsJsonAsync("/api/randevular", new RandevuEkleDto
+        { IlanId = ilan.Id, TalepEdenAd = "Çevrilecek Kişi", TalepEdenTelefon = tel, Baslangic = GelecekSlot(30, 7) }, ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Created, ekle.StatusCode);
+        var r = (await ekle.Content.ReadFromJsonAsync<RandevuDto>(ApiFactory.Json))!;
+        Assert.Null(r.MusteriId);
+
+        async Task<MusteriyeCevirDto> Cevir()
+        {
+            var y = await c.PostAsync($"/api/randevular/{r.Id}/musteri", null);
+            Assert.Equal(HttpStatusCode.OK, y.StatusCode);
+            return (await y.Content.ReadFromJsonAsync<MusteriyeCevirDto>(ApiFactory.Json))!;
+        }
+        var ilk = await Cevir();
+        Assert.True(ilk.Yeni);
+        Assert.Equal(tel, ilk.Musteri.Telefon);
+        var ikinci = await Cevir();
+        Assert.False(ikinci.Yeni);
+        Assert.Equal(ilk.Musteri.Id, ikinci.Musteri.Id);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsync("/api/randevular/999999/musteri", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _f.CreateClient().PostAsync($"/api/randevular/{r.Id}/musteri", null)).StatusCode);
+    }
 }

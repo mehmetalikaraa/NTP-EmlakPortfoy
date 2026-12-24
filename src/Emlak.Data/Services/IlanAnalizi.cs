@@ -18,6 +18,9 @@ public sealed record IlanPerformansi(int Goruntulenme, int Favori, int Randevu, 
 
 public sealed record IlanAnalizi(Ilan Ilan, FiyatKarsilastirmasi Fiyat, IlanPerformansi Performans)
 {
+    /// <summary>İlanın fiyat değişiklikleri, yeniden eskiye (yalnızca kendi ilanında dolu).</summary>
+    public IReadOnlyList<FiyatDegisimi> FiyatDegisimleri { get; init; } = Array.Empty<FiyatDegisimi>();
+
     /// <summary>Kural tabanlı, yapay zekasız okunabilir özet (arayüzde her zaman gösterilir).</summary>
     public string Ozet => IlanAnalizci.OzetMetni(this);
 }
@@ -111,6 +114,13 @@ public static class IlanAnalizci
             fiyatSatiri = $"{f.Kapsam}: {f.BenzerSayisi} benzer ilanın ortalaması {N(f.OrtalamaFiyat)} ₺" +
                 (f.M2BazliMi ? $" (ortalama m² fiyatı {N(f.OrtalamaM2Fiyati)} ₺; bu ilanın m²'sine göre beklenen {N(f.BeklenenFiyat)} ₺)" : "") +
                 $". Bu ilan {N(a.Ilan.Fiyat)} ₺ ile {yon}. Karar sizin: fiyat tek başına her şeyi açıklamaz (kat, yaş, cephe gibi farklar olabilir).";
+        }
+        if (a.FiyatDegisimleri.Count > 0)
+        {
+            var son = a.FiyatDegisimleri[0];
+            var yuzde = FiyatKurallari.Yuzde(son.EskiFiyat, son.YeniFiyat);
+            fiyatSatiri += Environment.NewLine + Environment.NewLine + $"Fiyat {a.FiyatDegisimleri.Count} kez değişti. Son değişiklik {Zaman.YerelDen(son.Tarih):dd.MM.yyyy}: " +
+                $"{N(son.EskiFiyat)} ₺ yerine {N(son.YeniFiyat)} ₺ (%{Math.Abs(yuzde)} {(son.YeniFiyat < son.EskiFiyat ? "düşüş" : "artış")}).";
         }
         return fiyatSatiri + Environment.NewLine + Environment.NewLine + a.Performans.Yorum;
     }

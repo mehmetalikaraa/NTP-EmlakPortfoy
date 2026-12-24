@@ -130,6 +130,7 @@ else
     </span>
     <span class="satir-sag">
      <span class="satir-fiyat">@VitrinYardimci.Fiyat(i.Fiyat, i.Tur)</span>
+     @if (i.Dusus is { } dusus) { <span class="fiyat-dustu">Fiyat düştü %@dusus.Yuzde <del>@VitrinYardimci.Fiyat(dusus.EskiFiyat, i.Tur)</del></span> }
      <span class="satir-tarih">@VitrinYardimci.Tarih(i.OlusturmaTarihi)</span>
     </span>
    </a>

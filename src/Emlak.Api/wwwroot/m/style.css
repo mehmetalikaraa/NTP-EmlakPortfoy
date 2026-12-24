@@ -127,3 +127,5 @@ details.ayrinti>summary::-webkit-details-marker{display:none}
 details.ayrinti>summary::after{content:'▾';transition:transform .15s}
 details.ayrinti[open]>summary::after{transform:rotate(180deg)}
 details.kart.ayrinti>summary{padding:0}
+.gorusme{padding:10px 0;border-top:1px solid var(--cizgi)}
+.bildirim.arama .simge{background:#dcfce7}

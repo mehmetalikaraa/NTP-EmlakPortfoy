@@ -12,7 +12,7 @@ using Padding = System.Windows.Forms.Padding;
 
 namespace Emlak.WinForms.Moduller;
 
-/// <summary>Yapay zeka asistanı: müşteri eşleştirme (gerekçeli), ilan fiyat/performans analizi ve Türkçe cümleden ("Kadıköy'de 5 milyona kadar 3+1 satılık daire") kriter çıkarır, düzeltmeye izin verir ve uyan ilanları listeler.</summary>
+/// <summary>Yapay zeka asistanı: kayıtlara dayalı sohbet, müşteri eşleştirme (gerekçeli), ilan fiyat/performans analizi ve Türkçe cümleden ("Kadıköy'de 5 milyona kadar 3+1 satılık daire") kriter çıkarır, düzeltmeye izin verir ve uyan ilanları listeler.</summary>
 public sealed class YapayZekaModulu : ModulKontrolu
 {
     private readonly MemoEdit _sorgu = new() { Dock = DockStyle.Fill };
@@ -21,13 +21,15 @@ public sealed class YapayZekaModulu : ModulKontrolu
     private readonly LabelControl _sonucBilgisi = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.Vertical };
     private readonly GridControl _grid;
     private readonly GridView _view;
+    private readonly SohbetSekmesi _sohbet;
     private readonly EslestirmeSekmesi _eslestirme;
     private readonly IlanAnaliziSekmesi _analiz;
-    private readonly SegmentSecici _sekmeler = new("Müşteri eşleştir", "Fiyat ve performans", "Doğal dille ara");
+    private readonly SegmentSecici _sekmeler = new("Sohbet", "Müşteri eşleştir", "Fiyat ve performans", "Doğal dille ara");
     private readonly Control[] _sayfalar;
 
     public YapayZekaModulu(UygulamaBaglami baglam) : base(baglam, "Yapay Zeka Asistanı")
     {
+        _sohbet = new SohbetSekmesi(baglam);
         _eslestirme = new EslestirmeSekmesi(baglam);
         _analiz = new IlanAnaliziSekmesi(baglam);
 
@@ -71,7 +73,7 @@ public sealed class YapayZekaModulu : ModulKontrolu
         _durum.Text = baglam.Ai.DurumMetni;
         _durum.Appearance.ForeColor = baglam.Ai.Etkin ? Tasarim.Yesil : Tasarim.Uyari;
 
-        // Sekmeler: müşteri eşleştirme + ilan fiyat/performans analizi + doğal dil araması; yalnızca seçilen sayfa görünür.
+        // Sekmeler: sohbet + müşteri eşleştirme + ilan fiyat/performans analizi + doğal dil araması; yalnızca seçilen sayfa görünür.
         var sonuclar = new KartPaneli(ic: 6) { Dock = DockStyle.Fill };
         sonuclar.Controls.Add(_grid);
         var aramaSayfasi = new Panel { Dock = DockStyle.Fill, BackColor = Tasarim.Zemin };
@@ -80,7 +82,7 @@ public sealed class YapayZekaModulu : ModulKontrolu
         aramaSayfasi.Controls.Add(ust);
         sonuclar.BringToFront();
 
-        _sayfalar = new Control[] { _eslestirme, _analiz, aramaSayfasi };
+        _sayfalar = new Control[] { _sohbet, _eslestirme, _analiz, aramaSayfasi };
         _sekmeler.SeciliDegisti += (_, _) => SayfayiGoster();
         SayfayiGoster();
 

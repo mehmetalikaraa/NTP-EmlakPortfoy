@@ -28,6 +28,7 @@ public sealed class RandevularModulu : ModulKontrolu
     private readonly Sekme _gecmis;
     private readonly CheckEdit _tarihFiltresiAktif = new() { Text = "Tarih:" };
     private readonly DateEdit _tarih = new();
+    private readonly SimpleButton _cevir;
     private readonly LabelControl _uyari = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.Vertical };
     private int _yuklemeSurumu;   // eski (geç gelen) yükleme yenisini ezmesin
     private int? _hedefId;        // RandevuyaGitAsync ile istenen, bir sonraki yüklemede odaklanacak kayıt
@@ -56,9 +57,18 @@ public sealed class RandevularModulu : ModulKontrolu
             ("Onayla", OnaylaAsync),
             ("Reddet", ReddetAsync),
             ("İptal et", IptalAsync),
+            ("Detay", DetayAsync),
+            ("Müşteriye çevir", MusteriyeCevirAsync),
             ("Elle randevu ekle", EkleAsync),
             ("Yenile", YenileAsync));
         var akis = UiYardimcisi.AkisPaneli(arac);
+        _cevir = akis.Controls.OfType<SimpleButton>().First(d => d.Text == "Müşteriye çevir");
+        foreach (var s in _sekmeler)
+        {
+            UiYardimcisi.SatirCiftTiklama(s.View, DetayAsync);
+            s.View.FocusedRowChanged += (_, _) => CevirDugmesiniGuncelle();
+        }
+        _segment.SeciliDegisti += (_, _) => CevirDugmesiniGuncelle();
         _tarihFiltresiAktif.Margin = new Padding(12, 7, 0, 0);
         _tarihFiltresiAktif.CheckedChanged += async (_, _) => { if (!_filtreSessiz) await YenileAsync(); };
         _tarih.DateTime = DateTime.Today;
@@ -186,6 +196,7 @@ public sealed class RandevularModulu : ModulKontrolu
             HedefeOdaklan(hedef);
         }
         else UiYardimcisi.IdyeOdaklan(AktifSekme.View, odak);
+        CevirDugmesiniGuncelle();
     }
 
     private RandevuSatiri? SeciliyiZorunluKil()
@@ -213,6 +224,26 @@ public sealed class RandevularModulu : ModulKontrolu
 
     private Task IptalAsync() => DurumIslemiAsync(r => r.IptalEdilebilir, "Yalnızca bekleyen veya onaylı randevular iptal edilebilir.",
         (k, id, ct) => k.Randevular.IptalAsync(id, ct), "Seçili randevu iptal edilsin mi?");
+
+    /// <summary>Düğme yalnızca talep eden kişi kayıtlı müşteri değilse görünür.</summary>
+    private void CevirDugmesiniGuncelle() => _cevir.Visible = Secili is { MusteriKayitli: false };
+
+    private async Task DetayAsync()
+    {
+        if (SeciliyiZorunluKil() is not { } satir) return;
+        using var f = new RandevuDetayFormu(Baglam, satir);
+        f.ShowDialog(FindForm());
+        if (f.Degisti) await YenileAsync();
+    }
+
+    private async Task MusteriyeCevirAsync()
+    {
+        if (SeciliyiZorunluKil() is not { } satir) return;
+        var sonuc = await GuvenliGetirAsync(() => Baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.MusteriyeCevirAsync(satir.Id, ct)));
+        if (sonuc is null) return;
+        Mesajlar.Bilgi(RandevuDetayFormu.CevirmeMetni(sonuc));
+        await YenileAsync();
+    }
 
     private async Task EkleAsync()
     {

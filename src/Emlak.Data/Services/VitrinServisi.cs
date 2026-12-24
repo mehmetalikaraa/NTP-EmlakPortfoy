@@ -27,7 +27,11 @@ public record VitrinFiltre
 /// <summary>Liste satırı için gereken asgari, müşteriye açık alanlar (ev sahibi bilgisi YOK).</summary>
 public record VitrinIlanOzeti(
     int Id, string Kod, string Baslik, IlanTuru Tur, IlanTipi Tip, decimal Fiyat, string Il, string Ilce, string? Mahalle,
-    string? OdaSayisi, int? M2, DateTime OlusturmaTarihi, string? KapakYolu, int FotoSayisi);
+    string? OdaSayisi, int? M2, DateTime OlusturmaTarihi, string? KapakYolu, int FotoSayisi)
+{
+    /// <summary>Son 30 günde fiyat düştüyse eski fiyat ve yüzde; yoksa null.</summary>
+    public FiyatDususu? Dusus { get; init; }
+}
 
 public record VitrinSecenekleri(List<string> Iller, List<(string Il, string Ilce)> Ilceler, List<string> Odalar);
 
@@ -42,17 +46,28 @@ public interface IVitrinServisi
 public class VitrinServisi : IVitrinServisi
 {
     private readonly EmlakDbContext _db;
-    public VitrinServisi(EmlakDbContext db) { _db = db; }
+    private readonly TimeProvider _zaman;
+    public VitrinServisi(EmlakDbContext db, TimeProvider? zaman = null) { _db = db; _zaman = zaman ?? TimeProvider.System; }
 
     private static string KacisLike(string s) => s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     private IQueryable<Ilan> Aktifler() => _db.Ilanlar.AsNoTracking().Where(i => i.Durum == IlanDurumu.Aktif);
 
-    private static IQueryable<VitrinIlanOzeti> Ozet(IQueryable<Ilan> q) => q.Select(i => new VitrinIlanOzeti(
+    private async Task<List<VitrinIlanOzeti>> OzetAsync(IQueryable<Ilan> q, CancellationToken ct)
+    {
+        var liste = await Ozet(q).ToListAsync(ct);
+        var simdi = _zaman.GetUtcNow().UtcDateTime;
+        return liste.Select(x => x.Ilan with { Dusus = FiyatKurallari.Dusus(x.Ilan.Fiyat, x.Degisimler, simdi) }).ToList();
+    }
+
+    private sealed record OzetSatiri(VitrinIlanOzeti Ilan, List<FiyatDegisimi> Degisimler);
+
+    private IQueryable<OzetSatiri> Ozet(IQueryable<Ilan> q) => q.Select(i => new OzetSatiri(new VitrinIlanOzeti(
         i.Id, i.HerkeseAcikKod, i.Baslik, i.Tur, i.Tip, i.Fiyat, i.Il, i.Ilce, i.Mahalle, i.OdaSayisi, i.M2, i.OlusturmaTarihi,
-        // Kapak fotoğrafı ve sayısı aynı sorguda (alt sorgu) gelir; satır başına ek sorgu yok.
+        // Kapak fotoğrafı, sayısı ve fiyat geçmişi aynı sorguda (alt sorgu) gelir; satır başına ek sorgu yok.
         i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).Select(f => f.DosyaYolu).FirstOrDefault(),
-        i.Fotograflar.Count()));
+        i.Fotograflar.Count()),
+        _db.FiyatGecmisi.Where(f => f.IlanId == i.Id).ToList()));
 
     public async Task<SayfaliSonuc<VitrinIlanOzeti>> AraAsync(VitrinFiltre f, int sayfa, int sayfaBoyutu = 20, CancellationToken ct = default)
     {
@@ -82,7 +97,7 @@ public class VitrinServisi : IVitrinServisi
         };
         var sonSayfa = Math.Max(1, (int)Math.Ceiling(toplam / (double)sayfaBoyutu));
         sayfa = Math.Clamp(sayfa, 1, sonSayfa);
-        var ogeler = await Ozet(sirali.Skip((sayfa - 1) * sayfaBoyutu).Take(sayfaBoyutu)).ToListAsync(ct);
+        var ogeler = await OzetAsync(sirali.Skip((sayfa - 1) * sayfaBoyutu).Take(sayfaBoyutu), ct);
         return new SayfaliSonuc<VitrinIlanOzeti>(ogeler, toplam, sayfa, sayfaBoyutu);
     }
 
@@ -100,6 +115,6 @@ public class VitrinServisi : IVitrinServisi
     public Task<List<VitrinIlanOzeti>> KodlarlaGetirAsync(IReadOnlyCollection<string> kodlar, CancellationToken ct = default)
     {
         var liste = kodlar.Take(100).ToList();
-        return Ozet(Aktifler().Where(i => liste.Contains(i.HerkeseAcikKod)).OrderByDescending(i => i.OlusturmaTarihi)).ToListAsync(ct);
+        return OzetAsync(Aktifler().Where(i => liste.Contains(i.HerkeseAcikKod)).OrderByDescending(i => i.OlusturmaTarihi), ct);
     }
 }

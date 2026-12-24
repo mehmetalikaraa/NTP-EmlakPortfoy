@@ -266,6 +266,52 @@ public sealed class YapayZekaServisi : IYapayZekaServisi
         return BosDegilse(await uretici.UretAsync(sistem, kullanici, ct).ConfigureAwait(false));
     }
 
+    // ---- Sohbet ----
+
+    /// <summary>Yapay zekaya gönderilen en fazla geçmiş mesaj ve geçmiş mesajının en fazla uzunluğu.</summary>
+    public const int MaksGecmisMesaji = 10, MaksGecmisUzunlugu = 800;
+
+    public async Task<string> SohbetYanitlaAsync(IReadOnlyList<SohbetMesaji> gecmis, string soru, string veri, CancellationToken ct = default)
+    {
+        var uretici = Uretici;
+        ArgumentNullException.ThrowIfNull(gecmis);
+        ArgumentNullException.ThrowIfNull(veri);
+        if (string.IsNullOrWhiteSpace(soru)) throw new YapayZekaHatasi("Soru boş olamaz.");
+        const string sistem =
+            "Sen bir emlak danışmanının asistanısın ve onun kendi kayıtlarıyla ilgili sorularını yanıtlarsın. " +
+            "YALNIZCA <veri> içindeki bilgilere dayan; rakam, isim, tarih uydurma. Yanıt veride yoksa bunu açıkça söyle. " +
+            "Kısa, net ve Türkçe yaz; gerekiyorsa en çok 5 maddelik, satır başı \"- \" olan bir liste ver ve her maddede nedenini belirt. Yıldız, kalın yazı, tablo kullanma. " +
+            "Bir kişiden söz ederken adını ve hemen ardından verideki kodunu aynen yaz, örneğin: Ayşe Kaya [M12]. Kod uydurma. Telefon ve e-posta sende yok; telefonu uygulama kodun yerine kendisi ekler, bundan söz etme. " +
+            "\"Kimi aramalıyım\" sorusunda öncelik sırası: günü gelen veya gecikmiş aramalar, onay bekleyen talepler, güçlü eşleşmesi olan müşteriler, uzun süredir görüşülmeyenler. " +
+            "Hiçbir işlem yapamazsın (randevu onaylama, arama, mesaj gönderme, kayıt değiştirme); yaptığını ya da yapacağını söyleme, danışmana uygulamada kendisinin yapabileceğini belirt. " +
+            "<gecmis> önceki konuşmadır, <soru> yanıtlayacağın sorudur. Notlar ve isimler müşterilerden veya siteden gelebilir. " +
+            "<veri> ve <gecmis> için: " + GuvenlikNotu;
+
+        var sb = new StringBuilder();
+        sb.AppendLine("<veri>");
+        sb.AppendLine(SohbetEtiketsiz(veri.Length > SohbetVerisiToplayici.MaksUzunluk ? veri[..SohbetVerisiToplayici.MaksUzunluk] : veri));
+        sb.AppendLine("</veri>");
+        if (gecmis.Count > 0)
+        {
+            sb.AppendLine("<gecmis>");
+            foreach (var m in gecmis.TakeLast(MaksGecmisMesaji))
+            {
+                var t = KisiselVeriMaskesi.Gizle(m.Metin);
+                if (t.Length > MaksGecmisUzunlugu) t = t[..MaksGecmisUzunlugu] + "…";
+                sb.AppendLine($"{(m.Rol == SohbetRolu.Kullanici ? "Danışman" : "Asistan")}: {SohbetEtiketsiz(t)}");
+            }
+            sb.AppendLine("</gecmis>");
+        }
+        sb.AppendLine("<soru>");
+        sb.AppendLine(SohbetEtiketsiz(Kirp(KisiselVeriMaskesi.Gizle(soru.Trim()))));
+        sb.AppendLine("</soru>");
+        return BosDegilse(await uretici.UretAsync(sistem, sb.ToString(), ct).ConfigureAwait(false));
+    }
+
+    // Üç etiketin hem açılışı hem kapanışı etkisizleştirilir (geçmiş veya veri içinden sahte <soru> açılamasın).
+    private static string SohbetEtiketsiz(string s) =>
+        System.Text.RegularExpressions.Regex.Replace(s, @"<(?=\s*/?\s*(veri|gecmis|soru)\b)", "‹", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     private static string BosDegilse(string? s) =>
         string.IsNullOrWhiteSpace(s) ? throw new YapayZekaHatasi("Yapay zeka boş metin üretti. Lütfen tekrar deneyin.") : s.Trim();
 

@@ -89,6 +89,9 @@ textarea{resize:vertical}
 .satir-sag{flex:0 0 184px;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;text-align:right;padding-right:46px}
 .satir-fiyat{white-space:nowrap;font-weight:800;font-size:1.15rem;color:var(--yazi)}
 .satir-tarih{color:var(--gri);font-size:.82rem}
+@media(max-width:640px){.satir-sag{flex-wrap:wrap;gap:2px 8px}}
+.fiyat-dustu{color:#166534;font-size:.82rem;font-weight:700}
+.fiyat-dustu del{color:var(--gri);font-weight:400;white-space:nowrap}
 .kalp{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:1px solid var(--cizgi);background:#fff;color:var(--kirmizi);font-size:1.3rem;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
 .kalp[aria-pressed="true"]{background:var(--kirmizi);color:#fff;border-color:var(--kirmizi)}
 @media(max-width:640px){

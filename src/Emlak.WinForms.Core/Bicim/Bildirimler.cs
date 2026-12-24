@@ -4,7 +4,7 @@ using Emlak.WinForms.Core.Modeller;
 
 namespace Emlak.WinForms.Core.Bicim;
 
-public enum BildirimTuru { Randevu, Talep, Ilan }
+public enum BildirimTuru { Randevu, Talep, Ilan, Arama }
 
 public enum HedefSayfa { BekleyenRandevular, OnayliRandevular, Ilanlar, Musteriler }
 
@@ -18,12 +18,13 @@ public sealed record KayitHedefi(HedefSayfa Sayfa, int? KayitId = null);
 public sealed record Bildirim(string Anahtar, BildirimTuru Tur, string Baslik, string Aciklama, KayitHedefi Hedef, bool Sessiz = false);
 
 /// <summary>
-/// Zil için bildirimleri üretir: bugünkü randevular, bekleyen talepler ve (tek satırda, rozete katılmadan) ilgi gören
+/// Zil için bildirimleri üretir: bugünkü randevular, bekleyen talepler, günü gelen aramalar ve (tek satırda, rozete katılmadan) ilgi gören
 /// ama randevusu olmayan ilanların özeti.
 /// </summary>
 public static class BildirimOlusturucu
 {
-    public static IReadOnlyList<Bildirim> Olustur(IEnumerable<RandevuSatiri> randevular, IEnumerable<IlanIlgiDto> ilgi, DateTime simdi)
+    public static IReadOnlyList<Bildirim> Olustur(IEnumerable<RandevuSatiri> randevular, IEnumerable<IlanIlgiDto> ilgi, DateTime simdi,
+        IEnumerable<GorusmeDto>? aramalar = null)
     {
         var liste = randevular.ToList();
         var sonuc = new List<Bildirim>();
@@ -44,6 +45,16 @@ public static class BildirimOlusturucu
                 $"Bekleyen talep: {r.TalepEden}",
                 $"{r.IlanBaslik} · {r.Baslangic:dd.MM.yyyy HH:mm}",
                 new KayitHedefi(HedefSayfa.BekleyenRandevular, r.Id)));
+        }
+
+        var bugun = DateOnly.FromDateTime(simdi);
+        foreach (var a in (aramalar ?? Enumerable.Empty<GorusmeDto>())
+                     .Where(a => !a.HatirlatmaTamam && a.SonrakiArama <= bugun).OrderBy(a => a.SonrakiArama))
+        {
+            var neZaman = a.SonrakiArama == bugun ? "Bugün aranacak" : $"{a.SonrakiArama:dd.MM.yyyy} günü aranacaktı";
+            sonuc.Add(new Bildirim($"arama:{a.Id}", BildirimTuru.Arama, $"Ara: {a.MusteriAdi}",
+                string.Join(" · ", new[] { neZaman, a.MusteriTelefon, a.Not }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                new KayitHedefi(HedefSayfa.Musteriler, a.MusteriId)));
         }
 
         // Randevu sayılan talepler bekleyen ve onaylı olanlardır; reddedilen/iptal edilenler ilgi sayılmaz.

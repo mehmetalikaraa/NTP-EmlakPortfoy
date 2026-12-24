@@ -6,6 +6,7 @@ using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraTab;
 using Emlak.Data.Models;
 using Emlak.Data.Repositories;
+using Emlak.Data.Services;
 using Emlak.Shared;
 using Emlak.WinForms.Altyapi;
 using Emlak.WinForms.Core.Bicim;
@@ -582,6 +583,7 @@ public sealed class IlanlarModulu : ModulKontrolu
         void Oge(string metin, Func<Task> eylem) => menu.Items.Add(metin, null, async (_, _) => await eylem());
         Oge("Fotoğraflar…", FotograflarAsync);
         Oge("Ev sahibi bilgileri", () => SahipAcAsync(null));
+        Oge(satir.Kaynak.Tur == IlanTuru.Satilik ? "Satışı kapat…" : "Kiralamayı kapat…", () => SatisKapatAsync(satir, durumSecenegi: false));
         var durum = new ToolStripMenuItem("Durum değiştir");
         foreach (var d in Etiketler.Durumlar())
         {
@@ -590,6 +592,7 @@ public sealed class IlanlarModulu : ModulKontrolu
             durum.DropDownItems.Add(oge);
         }
         menu.Items.Add(durum);
+        Oge("WhatsApp ile gönder…", WhatsAppGonderAsync);
         Oge("İlan linkini kopyala", LinkKopyalaAsync);
         menu.Items.Add(new ToolStripSeparator());
         Oge("Sil", SilAsync);
@@ -598,9 +601,20 @@ public sealed class IlanlarModulu : ModulKontrolu
         return Task.CompletedTask;
     }
 
+    /// <summary>Satış/kiralama kapatma penceresi. Yalnızca "sadece durumu değiştir" seçildiyse true (durumu çağıran değiştirir).</summary>
+    private async Task<bool> SatisKapatAsync(IlanSatiri satir, bool durumSecenegi)
+    {
+        using var f = new SatisKapatFormu(Baglam, new SatisKapatmaModeli(satir.Kaynak), durumSecenegi);
+        if (f.ShowDialog(FindForm()) != DialogResult.OK) return false;
+        if (f.YalnizcaDurum) return true;
+        await YenileAsync();
+        return false;
+    }
+
     private async Task DurumDegistirAsync(IlanSatiri satir, IlanDurumu durum)
     {
         if (satir.DurumDeger == durum) return;
+        if (durum == KomisyonHesabi.KapanisDurumu(satir.Kaynak.Tur) && !await SatisKapatAsync(satir, durumSecenegi: true)) return;
         var degisti = false;
         await GuvenliCalistirAsync(async () =>
         {
@@ -667,6 +681,11 @@ public sealed class IlanlarModulu : ModulKontrolu
         using var f = new IlanFotograflariFormu(Baglam, satir.Id, satir.Baslik);
         f.ShowDialog(FindForm());
         if (f.Degisti) await YenileAsync();
+    }
+
+    private async Task WhatsAppGonderAsync()
+    {
+        if (SeciliyiZorunluKil() is { } satir) await WhatsAppGonderici.IlanGonderAsync(FindForm(), Baglam, satir.Kaynak);
     }
 
     private Task LinkKopyalaAsync()

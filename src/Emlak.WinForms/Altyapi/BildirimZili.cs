@@ -140,6 +140,7 @@ internal sealed class BildirimSatiri : TiklanabilirKontrol
         {
             BildirimTuru.Randevu => (Tasarim.IkTakvim, Tasarim.Mor),
             BildirimTuru.Talep => (Tasarim.IkSaat, Tasarim.Turuncu),
+            BildirimTuru.Arama => (Tasarim.IkTelefon, Tasarim.Yesil),
             _ => (Tasarim.IkGrafik, Tasarim.Mavi)
         };
 

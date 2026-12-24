@@ -22,6 +22,7 @@
   </div>
   <div class="detay-fiyat-kutu">
    <div class="detay-fiyat">@fiyat</div>
+   @if (Model.Dusus is { } dusus) { <div class="fiyat-dustu">Fiyat düştü %@dusus.Yuzde <del>@VitrinYardimci.Fiyat(dusus.EskiFiyat, i.Tur)</del></div> }
    <button type="button" class="dugme favori-dugme @(Model.FavoriMi ? "aktif" : "")" id="favori-dugme" data-favori-kod="@i.HerkeseAcikKod" data-sunucu-favori="@(Model.FavoriMi ? "1" : "0")" aria-pressed="@(Model.FavoriMi ? "true" : "false")">
     <span class="kalp-ikon" aria-hidden="true">@(Model.FavoriMi ? "♥" : "♡")</span> <span class="favori-metin">@(Model.FavoriMi ? "Favorilerde" : "Favoriye ekle")</span>
    </button>

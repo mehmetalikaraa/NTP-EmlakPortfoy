@@ -26,6 +26,11 @@ public class IlanAnaliziServisi
         var randevu = await _db.Randevular.CountAsync(r => r.IlanId == ilanId
             && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi), ct);
 
-        return IlanAnalizci.Analiz(ilan, benzerAdaylar, ilan.GoruntulenmeSayisi, favori, randevu, _zaman.GetUtcNow().UtcDateTime);
+        // Fiyat geçmişi ilan sahibine özeldir; başka emlakçının ilanı analiz edilirken özete girmez.
+        var fiyatlar = _db.AktifEmlakciId is { } ben && ilan.EmlakciId == ben
+            ? await new FiyatGecmisiServisi(_db).ListeleAsync(ilanId, ct) : new();
+
+        return IlanAnalizci.Analiz(ilan, benzerAdaylar, ilan.GoruntulenmeSayisi, favori, randevu, _zaman.GetUtcNow().UtcDateTime)
+            with { FiyatDegisimleri = fiyatlar };
     }
 }

@@ -35,12 +35,16 @@ public class EmlakDbContext : DbContext
     public DbSet<Portfoy> Portfoyler => Set<Portfoy>();
     public DbSet<PortfoyIlani> PortfoyIlanlari => Set<PortfoyIlani>();
     public DbSet<MusaitSaat> MusaitSaatler => Set<MusaitSaat>();
+    public DbSet<Satis> Satislar => Set<Satis>();
+    public DbSet<Gorusme> Gorusmeler => Set<Gorusme>();
+    public DbSet<FiyatDegisimi> FiyatGecmisi => Set<FiyatDegisimi>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
         b.Properties<IlanTuru>().HaveConversion<KucukHarfEnumConverter<IlanTuru>>();
         b.Properties<IlanTipi>().HaveConversion<KucukHarfEnumConverter<IlanTipi>>();
         b.Properties<IlanDurumu>().HaveConversion<KucukHarfEnumConverter<IlanDurumu>>();
+        b.Properties<GorusmeTuru>().HaveConversion<KucukHarfEnumConverter<GorusmeTuru>>();
         b.Properties<RandevuDurumu>().HaveConversion<KucukHarfEnumConverter<RandevuDurumu>>();
     }
 
@@ -56,6 +60,16 @@ public class EmlakDbContext : DbContext
         m.Entity<Randevu>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
         m.Entity<Portfoy>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
         m.Entity<MusaitSaat>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
+        m.Entity<Satis>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
+        m.Entity<Gorusme>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
+        m.Entity<Satis>().HasOne(x => x.Ilan).WithMany().HasForeignKey(x => x.IlanId).OnDelete(DeleteBehavior.SetNull);
+        m.Entity<Satis>().HasOne<Musteri>().WithMany().HasForeignKey(x => x.MusteriId).OnDelete(DeleteBehavior.SetNull);
+        foreach (var ad in new[] { nameof(Satis.ListeFiyati), nameof(Satis.SonFiyat), nameof(Satis.Komisyon) })
+            m.Entity<Satis>().Property(ad).HasPrecision(16, 2);
+        m.Entity<Gorusme>().HasOne(x => x.Musteri).WithMany().HasForeignKey(x => x.MusteriId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<FiyatDegisimi>().HasOne<Ilan>().WithMany().HasForeignKey(x => x.IlanId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<FiyatDegisimi>().Property(x => x.EskiFiyat).HasPrecision(16, 2);
+        m.Entity<FiyatDegisimi>().Property(x => x.YeniFiyat).HasPrecision(16, 2);
         m.Entity<Ilan>().HasIndex(x => x.HerkeseAcikKod).IsUnique();
         m.Entity<Ilan>().Property(x => x.Fiyat).HasPrecision(16, 2);
         // İyimser eşzamanlılık: kayıt okunduktan sonra başkası değiştirdiyse yazma reddedilir (bkz. DegismisKayit).
@@ -76,6 +90,7 @@ public class EmlakDbContext : DbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SahiplikDenetle();
+        FiyatDegisimleriniEkle();
         try { return base.SaveChanges(acceptAllChangesOnSuccess); }
         catch (DbUpdateConcurrencyException e) when (IlanVeyaRandevu(e)) { throw DegismisKayit(e); }
     }
@@ -83,8 +98,34 @@ public class EmlakDbContext : DbContext
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         SahiplikDenetle();
+        FiyatDegisimleriniEkle();
         try { return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
         catch (DbUpdateConcurrencyException e) when (IlanVeyaRandevu(e)) { throw DegismisKayit(e); }
+    }
+
+    private readonly List<FiyatDegisimi> _bekleyenFiyatlar = new();
+
+    /// <summary>
+    /// Fiyatı değişen her ilan için aynı kayıt işlemine (transaction) bir fiyat geçmişi satırı ekler; masaüstü ve API buradan geçer.
+    /// Önceki kayıt başarısız olduysa o denemenin satırları atılıp yeniden hesaplanır, böylece tekrar denemede çift satır oluşmaz.
+    /// </summary>
+    private void FiyatDegisimleriniEkle()
+    {
+        foreach (var f in _bekleyenFiyatlar)
+            if (Entry(f) is { State: EntityState.Added } eski) eski.State = EntityState.Detached;
+        _bekleyenFiyatlar.Clear();
+
+        ChangeTracker.DetectChanges();
+        foreach (var e in ChangeTracker.Entries<Ilan>().Where(e => e.State == EntityState.Modified).ToList())
+        {
+            var once = Math.Round(e.Property(i => i.Fiyat).OriginalValue, 2);
+            var yeni = Math.Round(e.Entity.Fiyat, 2);
+            // Satılık ile kiralık arasında geçiş fiyat değişikliği sayılmaz (satış bedeli ile aylık kira karşılaştırılamaz).
+            if (once == yeni || e.Property(i => i.Tur).IsModified) continue;
+            var degisim = new FiyatDegisimi { IlanId = e.Entity.Id, EskiFiyat = once, YeniFiyat = yeni };
+            FiyatGecmisi.Add(degisim);
+            _bekleyenFiyatlar.Add(degisim);
+        }
     }
 
     private static bool IlanVeyaRandevu(DbUpdateConcurrencyException e) => e.Entries.Any(x => x.Entity is Ilan or Randevu);

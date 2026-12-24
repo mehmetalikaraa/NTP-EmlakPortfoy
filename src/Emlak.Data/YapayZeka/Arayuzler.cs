@@ -7,6 +7,11 @@ namespace Emlak.Data.YapayZeka;
 public record AramaKriterleri(string? Tur, decimal? MinFiyat, decimal? MaxFiyat, string? Il, string? Ilce,
     int? MinOda, int? MaxOda, int? MinM2, int? MaxM2, string? Tip);
 
+public enum SohbetRolu { Kullanici, Asistan }
+
+/// <summary>Sohbetteki bir mesaj. Asistan metni ham hâlidir: kişiler [M12] koduyla geçer, telefon içermez.</summary>
+public sealed record SohbetMesaji(SohbetRolu Rol, string Metin);
+
 /// <summary>Uygulamanın kullandığı yapay zeka özellikleri.</summary>
 public interface IYapayZekaServisi
 {
@@ -19,6 +24,8 @@ public interface IYapayZekaServisi
     Task<string> EslesmeGerekcesiUretAsync(Musteri musteri, Ilan ilan, int uyum, EslesmeNedenleri nedenler, CancellationToken ct = default);
     /// <summary>Hesaplanmış fiyat/performans analizini emlakçıya öneri diliyle yorumlar.</summary>
     Task<string> IlanAnaliziYorumlaAsync(IlanAnalizi analiz, CancellationToken ct = default);
+    /// <summary>Soruyu yalnızca verilen veri özetine (<see cref="SohbetVerisi.Metin"/>) dayanarak yanıtlar. Yanıtta kişiler [M12] koduyla geçer.</summary>
+    Task<string> SohbetYanitlaAsync(IReadOnlyList<SohbetMesaji> gecmis, string soru, string veri, CancellationToken ct = default);
 }
 
 /// <summary>LLM sağlayıcı soyutlaması.</summary>

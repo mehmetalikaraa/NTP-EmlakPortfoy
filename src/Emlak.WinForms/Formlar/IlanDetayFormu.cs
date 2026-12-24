@@ -35,6 +35,9 @@ public sealed class IlanDetayFormu : XtraForm
 
     private readonly LabelControl _baslik = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
     private readonly LabelControl _fiyat = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
+    /// <summary>Yalnızca fiyatı değişmiş kendi ilanında görünür; tıklayınca geçmişi açar.</summary>
+    private readonly LabelControl _fiyatGecmisi = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top, Visible = false, Cursor = Cursors.Hand };
+    private List<FiyatDegisimi> _fiyatlar = new();
     private readonly LabelControl _konum = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
     private readonly TableLayoutPanel _bilgiler = new() { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, BackColor = Color.Transparent };
     private readonly LabelControl _sahipBlogu = new();
@@ -94,6 +97,13 @@ public sealed class IlanDetayFormu : XtraForm
         _fiyat.Appearance.Font = Tasarim.Font(16f, FontStyle.Bold);
         _fiyat.Appearance.ForeColor = Tasarim.Birincil;
         _fiyat.Padding = new Padding(0, 4, 0, 0);
+        _fiyatGecmisi.Appearance.Font = Tasarim.Font(9.75f, FontStyle.Underline);
+        _fiyatGecmisi.Appearance.ForeColor = Tasarim.Birincil;
+        _fiyatGecmisi.Click += (_, _) =>
+        {
+            using var f = new MetinGosterFormu("Fiyat geçmişi", FiyatGecmisiMetni.Liste(_fiyatlar));
+            f.ShowDialog(this);
+        };
         _konum.Appearance.Font = Tasarim.Font(10f);
         _konum.Appearance.ForeColor = Tasarim.YaziSoluk;
         _konum.Padding = new Padding(0, 2, 0, 8);
@@ -118,6 +128,7 @@ public sealed class IlanDetayFormu : XtraForm
         bilgiPaneli.Controls.Add(_sahipBlogu);
         bilgiPaneli.Controls.Add(_bilgiler);
         bilgiPaneli.Controls.Add(_konum);
+        bilgiPaneli.Controls.Add(_fiyatGecmisi);
         bilgiPaneli.Controls.Add(_fiyat);
         bilgiPaneli.Controls.Add(_baslik);
         _aciklama.BringToFront();
@@ -125,10 +136,11 @@ public sealed class IlanDetayFormu : XtraForm
         // ---- Düğmeler ----
         _randevu = FormDuzeni.Dugme("Randevu ver", RandevuVerAsync, birincil: true);
         _pdf = FormDuzeni.Dugme("Müşteri için PDF", PdfAsync);
+        var whatsapp = FormDuzeni.Dugme("WhatsApp", async () => { if (_ilan is not null) await WhatsAppGonderici.IlanGonderAsync(this, _baglam, _ilan); });
         var duzenle = _duzenle = FormDuzeni.Dugme("Düzenle", DuzenleAsync);
         var fotograflar = _fotograflar = FormDuzeni.Dugme("Fotoğraflar", FotograflarAsync);
         var kapat = FormDuzeni.SonucDugmesi("Kapat", DialogResult.Cancel);
-        var alt = FormDuzeni.AltCubuk(new Control[] { kapat }, _randevu, _pdf, duzenle, fotograflar);
+        var alt = FormDuzeni.AltCubuk(new Control[] { kapat }, _randevu, _pdf, whatsapp, duzenle, fotograflar);
 
         Controls.Add(bilgiPaneli);
         Controls.Add(galeri);
@@ -162,16 +174,20 @@ public sealed class IlanDetayFormu : XtraForm
         try
         {
             UseWaitCursor = true;
-            var (ilan, sahipAdi) = await _baglam.Servisler.CalistirAsync(async (k, ct) =>
+            var (ilan, sahipAdi, fiyatlar) = await _baglam.Servisler.CalistirAsync(async (k, ct) =>
             {
                 var i = await k.Ilanlar.GetirAsync(_ilanId, ct);
                 string? ad = null;
                 if (i.EvSahibiId is { } sid)
                     ad = (await k.EvSahipleri.ListeleAsync(ct)).FirstOrDefault(s => s.Id == sid) is { } es ? SahipMetni(es) : null;
-                return (i, ad);
+                var gecmis = _baglam.BenimMi(i) ? await new FiyatGecmisiServisi(k.Db).ListeleAsync(_ilanId, ct) : new List<FiyatDegisimi>();
+                return (i, ad, gecmis);
             });
             if (_kapandi || IsDisposed) return;
             _ilan = ilan;
+            _fiyatlar = fiyatlar;
+            _fiyatGecmisi.Text = FiyatGecmisiMetni.Kisa(fiyatlar);
+            _fiyatGecmisi.Visible = fiyatlar.Count > 0;
             Doldur(ilan, sahipAdi);
         }
         catch (Exception ex)
