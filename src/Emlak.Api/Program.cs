@@ -81,6 +81,7 @@ app.UseExceptionHandler(h => h.Run(async ctx =>
         Emlak.Data.Hatalar.YetkiHatasi y => (StatusCodes.Status403Forbidden, y.Message),
         Emlak.Data.Hatalar.DogrulamaHatasi d => (StatusCodes.Status400BadRequest, d.Message),
         Emlak.Data.Hatalar.KayitBulunamadiHatasi k => (StatusCodes.Status404NotFound, k.Message),
+        Emlak.Data.Hatalar.GecersizIslemHatasi g => (StatusCodes.Status409Conflict, g.Message),
         Emlak.Data.Hatalar.CakismaHatasi c => (StatusCodes.Status409Conflict, c.Message),
         _ => (StatusCodes.Status500InternalServerError, "Beklenmeyen bir hata oluştu.")
     };

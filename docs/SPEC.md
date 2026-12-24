@@ -18,7 +18,7 @@ Bağlantı dizesi ortam değişkeni / appsettings `ConnectionStrings:Default`. S
 - `ev_sahipleri` (id, ad_soyad, telefon, email, not)
 - `ilanlar` (id, baslik, aciklama, tur [satilik|kiralik], tip [daire|villa|arsa|isyeri], fiyat numeric, il, ilce, mahalle, oda_sayisi (örn "3+1" -> oda int toplam ayrı: oda int), m2 int, bina_yasi int, kat int, durum [aktif|satildi|kiralandi|pasif], ev_sahibi_id fk null, olusturma_tarihi, guncelleme_tarihi, herkese_acik_kod unique (kısa rastgele slug), goruntulenme_sayisi int default 0)
 - `ilan_fotograflari` (id, ilan_id fk cascade, dosya_yolu, sira)
-- `musteriler` (id, ad_soyad, telefon, email, not, aranan_tur, min_fiyat, max_fiyat, aranan_il, aranan_ilce, min_oda, max_oda, min_m2, max_m2, olusturma_tarihi)
+- `musteriler` (id, ad_soyad, telefon, email, not, aranan_tur, aranan_tip, min_fiyat, max_fiyat, aranan_il, aranan_ilce, min_oda, max_oda, min_m2, max_m2, olusturma_tarihi)
 - `favoriler` (id, ilan_id fk, ziyaretci_kodu text, tarih) — unique(ilan_id, ziyaretci_kodu); ziyaretçi kodu tarayıcı çerezinden
 - `goruntulenmeler` (id, ilan_id fk, ziyaretci_kodu, tarih)
 - `randevular` (id, ilan_id fk, musteri_id fk null, talep_eden_ad, talep_eden_telefon, baslangic timestamptz, bitis timestamptz, durum [bekliyor|onaylandi|reddedildi|iptal], not, olusturma_tarihi)
@@ -31,9 +31,9 @@ Seed: 1 emlakçı (kullanıcı `admin`, şifre ortam değişkeni veya dev için 
 
 ## API (JWT, emlakçı) — `/api/...`
 - `POST /api/auth/login` -> {token}
-- CRUD: `/api/ilanlar` (liste filtre+sayfalama, GET id, POST, PUT, DELETE), `/api/ilanlar/{id}/fotograf` (POST multipart, DELETE), durum değiştirme `PATCH /api/ilanlar/{id}/durum`
+- CRUD: `/api/ilanlar` (liste filtre+sayfalama, GET id, POST, PUT, DELETE), `/api/ilanlar/{id}/fotograf` (POST multipart, DELETE), durum değiştirme `PATCH /api/ilanlar/{id}/durum` (satıldı/kiralandı olunca açık randevular iptal edilir). Randevu kaydı olan ilan yalnızca `DELETE ...?onay=true` ile silinir, yoksa 409. PUT, `bilinenGuncelleme` eskiyse 409 döner
 - CRUD: `/api/musteriler`, `/api/ev-sahipleri`
-- `GET /api/musteriler/{id}/eslesen-ilanlar` -> uyum yüzdesi (0-100) ile sıralı ilanlar. Puan: tür zorunlu, fiyat aralığı %35, il/ilçe %25, oda %20, m2 %20; kısmi uyum (bütçe %10 aşımı gibi) kısmi puan; durum=aktif olanlar. Puanlama saf bir sınıfta (`EslestirmeServisi`) birim testli.
+- `GET /api/musteriler/{id}/eslesen-ilanlar` -> uyum yüzdesi (0-100) ile sıralı ilanlar. Puan: tür ve (seçildiyse) emlak tipi zorunlu, bütçeyi %25'ten fazla aşan ilan önerilmez, fiyat aralığı %35, il/ilçe %25, oda %20, m2 %20; kısmi uyum (bütçe %10 aşımı gibi) kısmi puan; durum=aktif olanlar. Puanlama saf bir sınıfta (`EslestirmeServisi`) birim testli.
 - `GET /api/ilanlar/{id}/eslesen-musteriler` -> yeni ilan eklenince uyan müşteriler (aynı servis tersine).
 - `POST /api/portfoyler` {musteriId, ilanIdleri[]} -> QuestPDF ile PDF üretir (kapak: müşteri adı, tarih, emlakçı; her ilan 1 sayfa: fotoğraf, başlık, fiyat, özellikler, açıklama, ilan linki + QR kodu (QRCoder)), `application/pdf` döner, geçmişe kaydeder. `GET /api/portfoyler` geçmiş.
 - `GET /api/randevular?durum=&tarih=` , `PATCH /api/randevular/{id}/onayla|reddedir`, emlakçı elle de ekleyebilir `POST`.

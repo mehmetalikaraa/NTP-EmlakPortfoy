@@ -20,7 +20,11 @@ public sealed class IlanFotografDeposu
     public static string VarsayilanKlasor(Func<string, string?>? ortam = null)
         => DepolamaAyarlari.VarsayilanYol(ortam);
 
+    /// <summary>Fotoğrafın yerel yolu; dosya yerelde yoksa veritabanından indirir (ağ bekler: arayüz iş parçacığında çağrılmaz).</summary>
     public string? TamYol(IlanFotografi foto) => _depo.TamYol(foto.DosyaYolu);
+
+    /// <summary>Fotoğrafın yerel yolu, indirmeden (dosya henüz olmayabilir).</summary>
+    public string? YerelYol(IlanFotografi foto) => _depo.YerelYol(foto.DosyaYolu);
 
     public async Task<IlanFotografi> EkleAsync(EmlakDbContext db, int ilanId, string kaynakDosya, CancellationToken ct = default)
     {
@@ -37,7 +41,7 @@ public sealed class IlanFotografDeposu
             ?? throw new FormHatasi("Yalnızca JPEG, PNG veya WebP yüklenebilir.");
 
         var goreli = $"{ilanId}/{Guid.NewGuid():N}{uzanti}";
-        var tam = _depo.TamYol(goreli) ?? throw new FormHatasi("Dosya yolu geçersiz.");
+        var tam = _depo.YerelYol(goreli) ?? throw new FormHatasi("Dosya yolu geçersiz.");
         Directory.CreateDirectory(Path.GetDirectoryName(tam)!);
         File.Copy(kaynakDosya, tam, overwrite: false);
 
@@ -74,7 +78,7 @@ public sealed class IlanFotografDeposu
     {
         try
         {
-            var tam = _depo.TamYol(goreli);
+            var tam = _depo.YerelYol(goreli);
             if (tam is not null && File.Exists(tam)) File.Delete(tam);
         }
         catch (IOException) { /* kilitli dosya: yetim kalması işlemi bozmaz */ }

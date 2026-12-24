@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using Emlak.Api.Endpoints;
 using Emlak.Data;
 using Emlak.Data.Models;
 using Emlak.Shared;
@@ -259,6 +260,61 @@ public partial class VitrinTests
         var json = await z.GetStringAsync($"/favorilerim/liste?kodlar={a.HerkeseAcikKod},{b.HerkeseAcikKod},yok'--");
         Assert.Contains(a.HerkeseAcikKod, json);
         Assert.DoesNotContain(b.HerkeseAcikKod, json);     // satılmış ilan favorilerde de görünmez
+    }
+
+    // ---- Konum gizliliği ve harita ----
+
+    [Theory]
+    [InlineData(41.043217, 29.006543, 41.045, 29.005)]
+    [InlineData(36.0, 26.0, 36.0, 26.0)]
+    [InlineData(-33.868812, -70.123456, -33.87, -70.125)]
+    public void Yaklasik_konum_izgaraya_oturur(double enlem, double boylam, double beklenenEnlem, double beklenenBoylam)
+    {
+        Assert.Equal((beklenenEnlem, beklenenBoylam), VitrinYardimci.YaklasikKonum(enlem, boylam));
+        Assert.Equal((beklenenEnlem, beklenenBoylam), VitrinYardimci.YaklasikKonum(beklenenEnlem, beklenenBoylam));   // ızgara noktası yerinde kalır
+    }
+
+    [Fact]
+    public void Yaklasik_konum_haritadaki_dairenin_icinde_kalir()
+    {
+        for (var e = 35.8; e < 42.2; e += 0.0737)
+            for (var b = 25.6; b < 44.9; b += 0.0613)
+            {
+                var y = VitrinYardimci.YaklasikKonum(e, b);
+                double kuzey = (y.Enlem - e) * 111_320, dogu = (y.Boylam - b) * 111_320 * Math.Cos(e * Math.PI / 180);
+                Assert.True(Math.Sqrt(kuzey * kuzey + dogu * dogu) < 400, $"{e}, {b}");   // ilan.js'teki daire yarıçapı
+            }
+    }
+
+    [Fact]
+    public async Task Kesin_koordinat_musteri_sayfalarinda_yok_yaklasik_olan_var()
+    {
+        var admin = await _f.GirisliIstemciAsync(); var il = BenzersizIl();
+        var ilan = await IlanTests.OlusturAsync(admin, Ilan(il, "Konumlu Daire") with { Enlem = 41.043217, Boylam = 29.006543 });
+        Assert.Equal(41.043217, ilan.Enlem);   // panel kesin konumu görmeye devam eder
+
+        var detay = await GetAsync($"/i/{ilan.HerkeseAcikKod}");
+        Assert.Contains("data-enlem=\"41.045\"", detay); Assert.Contains("data-boylam=\"29.005\"", detay);
+        foreach (var html in new[] { detay, await GetAsync("/?il=" + il), await GetAsync($"/favorilerim/liste?kodlar={ilan.HerkeseAcikKod}") })
+        {
+            Assert.Contains("Konumlu Daire", html);
+            Assert.DoesNotContain("41.043", html); Assert.DoesNotContain("41,043", html);
+            Assert.DoesNotContain("29.006", html); Assert.DoesNotContain("29,006", html);
+        }
+    }
+
+    [Fact]
+    public async Task Leaflet_kendi_sunucumuzdan_gelir_ve_sayfayi_bekletmez()
+    {
+        var admin = await _f.GirisliIstemciAsync();
+        var ilan = await IlanTests.OlusturAsync(admin, Ilan(BenzersizIl(), "Haritalı Daire") with { Enlem = 39.92077, Boylam = 32.85411 });
+        var html = await GetAsync($"/i/{ilan.HerkeseAcikKod}");
+        Assert.Contains("id=\"ilan-harita\"", html);
+        Assert.DoesNotContain("unpkg", html);
+        Assert.DoesNotContain("leaflet", html, StringComparison.OrdinalIgnoreCase);   // ilan.js sonradan yükler
+        Assert.Contains("/lib/leaflet/leaflet", await GetAsync("/site/ilan.js"));
+        Assert.Contains("1.9.4", await GetAsync("/lib/leaflet/leaflet.js"));
+        Assert.Contains(".leaflet-container", await GetAsync("/lib/leaflet/leaflet.css"));
     }
 
     // ---- Randevu ----

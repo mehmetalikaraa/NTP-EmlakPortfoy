@@ -12,6 +12,15 @@ public class MusteriPortfoyTests
     public MusteriPortfoyTests(ApiFactory f) { _f = f; }
 
     [Fact]
+    public async Task Ters_fiyat_araligi_400()
+    {
+        var c = await _f.GirisliIstemciAsync();
+        var r = await c.PostAsJsonAsync("/api/musteriler", new MusteriDto { AdSoyad = "Ters", MinFiyat = 5, MaxFiyat = 1 }, ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Contains("En düşük fiyat", await r.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Musteri_crud_eslesen_ilanlar_ve_portfoy_pdf()
     {
         var c = await _f.GirisliIstemciAsync();

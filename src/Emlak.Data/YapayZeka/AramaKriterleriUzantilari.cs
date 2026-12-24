@@ -32,6 +32,7 @@ public static class AramaKriterleriUzantilari
     {
         ArgumentNullException.ThrowIfNull(musteri);
         if (TurCoz(k.Tur) is { } tur) musteri.ArananTur = tur;
+        if (TipCoz(k.Tip) is { } tip) musteri.ArananTip = tip;
         if (k.MinFiyat is not null) musteri.MinFiyat = k.MinFiyat;
         if (k.MaxFiyat is not null) musteri.MaxFiyat = k.MaxFiyat;
         if (k.Il is not null) musteri.ArananIl = k.Il;

@@ -47,14 +47,20 @@ public class DosyaDepolama
         return this;
     }
 
+    /// <summary>Göreli yolu kök içinde çözer, indirme yapmaz (dosya var olmayabilir); kökün dışına çıkmaya çalışırsa null.</summary>
+    public string? YerelYol(string goreli)
+    {
+        var tam = Path.GetFullPath(Path.Combine(Kok, goreli));
+        return tam.StartsWith(Kok + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? tam : null;
+    }
+
     /// <summary>
-    /// Göreli yolu kök içinde çözer; kökün dışına çıkmaya çalışırsa null. Dosya yerelde yoksa ve <see cref="Uzak"/>
+    /// <see cref="YerelYol"/> gibi çözer; ek olarak dosya yerelde yoksa ve <see cref="Uzak"/>
     /// tanımlıysa indirilip önbelleğe yazılır (indirilemezse yol yine döner, dosya yoktur).
     /// </summary>
     public string? TamYol(string goreli)
     {
-        var tam = Path.GetFullPath(Path.Combine(Kok, goreli));
-        if (!tam.StartsWith(Kok + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return null;
+        if (YerelYol(goreli) is not { } tam) return null;
         if (Uzak is not null && !File.Exists(tam))
         {
             try
@@ -63,8 +69,12 @@ public class DosyaDepolama
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(tam)!);
                     var gecici = tam + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                    File.WriteAllBytes(gecici, veri);
-                    File.Move(gecici, tam, overwrite: true);
+                    try
+                    {
+                        File.WriteAllBytes(gecici, veri);
+                        File.Move(gecici, tam, overwrite: true);
+                    }
+                    finally { File.Delete(gecici); } // aynı dosya eşzamanlı indirilip taşınamadıysa artık kalmasın
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NpgsqlException or TimeoutException) { /* fotoğraf görünmez, uygulama çalışmaya devam eder */ }

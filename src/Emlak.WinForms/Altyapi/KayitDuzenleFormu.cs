@@ -21,6 +21,11 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
     private readonly SimpleButton _kaydet;
     private readonly SimpleButton _iptal;
 
+    /// <summary>Alanlar doldurulduktan hemen sonraki değerler; yükleme başarısızsa null (kapanırken sorulmaz).</summary>
+    private Dictionary<BaseEdit, string>? _ilkDegerler;
+    private string _ilkEkDurum = "";
+    private bool _kaydediliyor;
+
     protected KayitDuzenleFormu(UygulamaBaglami baglam, TModel model, string baslik)
     {
         Baglam = baglam ?? throw new ArgumentNullException(nameof(baglam));
@@ -90,6 +95,12 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
     /// <summary>Kayıttan sonra çalışır (ör. yeni ilan için eşleşen müşterileri gösterme).</summary>
     protected virtual Task KaydedildiktenSonraAsync() => Task.CompletedTask;
 
+    /// <summary>Doğrulamadan sonra, kayıttan önce çalışır (ör. "yine de kaydedilsin mi?" sorusu). false dönerse kayıt yapılmaz, form açık kalır.</summary>
+    protected virtual Task<bool> KayitOnayiAsync() => Task.FromResult(true);
+
+    /// <summary>Editörlerin dışında tutulan değerlerin metni (ör. harita konumu); kaydedilmemiş değişiklik kontrolüne katılır.</summary>
+    protected virtual string EkDurum() => "";
+
     // ---- Yardımcılar (türevler için) ----
 
     /// <summary>Yerleşime etiketli editör ekler.</summary>
@@ -116,16 +127,39 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
         try
         {
             await HazirlikAsync();
+            if (IsDisposed) return; // yüklenirken pencere kapatıldı
             ModeldenDoldur();
+            _ilkEkDurum = EkDurum();
+            _ilkDegerler = Yerlesim.Controls.OfType<BaseEdit>().ToDictionary(k => k, DegerMetni);
         }
         catch (Exception ex)
         {
+            if (IsDisposed) return;
             Baglam.Mesajlar.Hata(HataCevirici.Cevir(ex));
         }
         finally
         {
             if (!IsDisposed) Yerlesim.Enabled = true;
         }
+    }
+
+    /// <summary>Karşılaştırma metni: 100 ile 100,00 ya da farklı satır sonları değişiklik sayılmaz.</summary>
+    private static string DegerMetni(BaseEdit kutu) => kutu is SpinEdit sayi
+        ? sayi.Value.ToString("G29")
+        : (kutu.EditValue?.ToString() ?? "").Replace("\r\n", "\n");
+
+    private bool DegisiklikVar() =>
+        _ilkDegerler is not null && (_ilkEkDurum != EkDurum() || _ilkDegerler.Any(k => DegerMetni(k.Key) != k.Value));
+
+    /// <summary>Esc, X ve Vazgeç: kaydedilmemiş değişiklik varsa sorar; kayıt sürerken pencere kapanmaz.</summary>
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        // Uygulama ya da Windows kapanıyorsa engellenmez. (DialogResult ile kapanan pencerede neden None gelebilir.)
+        if (e.Cancel || e.CloseReason is CloseReason.WindowsShutDown or CloseReason.ApplicationExitCall or CloseReason.TaskManagerClosing) return;
+        if (_kaydediliyor) { e.Cancel = true; return; }
+        if (Kaydedildi || !DegisiklikVar()) return;
+        if (!Baglam.Mesajlar.Onay("Kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?", "Kaydedilmemiş değişiklikler")) e.Cancel = true;
     }
 
     private async Task KaydetTiklandiAsync()
@@ -153,10 +187,12 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
             return;
         }
 
-        _kaydet.Enabled = false;
+        _kaydediliyor = true;
+        _kaydet.Enabled = _iptal.Enabled = false;
         UseWaitCursor = true;
         try
         {
+            if (!await KayitOnayiAsync()) return;
             await Baglam.Servisler.CalistirAsync((kapsam, ct) => KaydetAsync(Model, kapsam, ct));
             Kaydedildi = true;
             try { await KaydedildiktenSonraAsync(); }
@@ -165,6 +201,7 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
                 // Kayıt başarılı; yalnızca yardımcı adım başarısız oldu. Pencere kapanır ki kayıt iki kez eklenmesin.
                 Baglam.Mesajlar.Uyari("Kayıt yapıldı ancak sonraki adım tamamlanamadı: " + HataCevirici.Cevir(sonra));
             }
+            _kaydediliyor = false; // kapanış artık engellenmesin
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -182,8 +219,9 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
         }
         finally
         {
+            _kaydediliyor = false;
             UseWaitCursor = false;
-            if (!IsDisposed) _kaydet.Enabled = true;
+            if (!IsDisposed) _kaydet.Enabled = _iptal.Enabled = true;
         }
     }
 }

@@ -50,12 +50,34 @@ public class ModelTestleri
     [Fact]
     public void RandevuSatiri_DurumVeSaat()
     {
-        var utc = new DateTime(2025, 2, 1, 6, 0, 0, DateTimeKind.Utc);
+        var utc = new DateTime(DateTime.UtcNow.Year + 1, 2, 1, 6, 0, 0, DateTimeKind.Utc);
         var s = new RandevuSatiri(new RandevuDto(3, 7, null, null, "Veli", "0555", utc, utc.AddMinutes(30), RandevuDurumu.Bekliyor, null, utc));
         Assert.True(s.Bekliyor);
         Assert.True(s.IptalEdilebilir);
         Assert.Equal("İlan #7", s.IlanBaslik);
         Assert.Equal(9, s.Baslangic.Hour);
+    }
+
+    [Fact]
+    public void RandevuSatiri_TarihiGecenTalep_SuresiGectiGorunur_BekleyenSayilmaz()
+    {
+        var utc = DateTime.UtcNow.AddDays(-1);
+        RandevuSatiri S(RandevuDurumu d) => new(new RandevuDto(3, 7, null, null, "Veli", "0555", utc, utc.AddMinutes(30), d, null, utc));
+        Assert.False(S(RandevuDurumu.Bekliyor).Bekliyor);
+        Assert.Equal("Süresi geçti", S(RandevuDurumu.Bekliyor).Durum);
+        Assert.False(S(RandevuDurumu.Onaylandi).SuresiGecti);
+    }
+
+    [Fact]
+    public void DuzenlemeModelleri_SurumuVeArananTipiTasir()
+    {
+        var ilan = Ornek();
+        ilan.GuncellemeTarihi = new DateTime(2025, 2, 1, 6, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(ilan.GuncellemeTarihi, IlanDuzenlemeModeli.Ilandan(ilan).DtoOlustur().BilinenGuncelleme);
+
+        var m = new Musteri { AdSoyad = "A", ArananTur = IlanTuru.Kiralik, ArananTip = IlanTipi.Isyeri };
+        Assert.Equal(IlanTipi.Isyeri, MusteriDuzenlemeModeli.Musteriden(m).DtoOlustur().ArananTip);
+        Assert.Equal("Kiralık işyeri", new MusteriSatiri(m).ArananTur);
     }
 
     [Fact]

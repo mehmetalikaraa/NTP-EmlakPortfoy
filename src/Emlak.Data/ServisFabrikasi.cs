@@ -128,7 +128,7 @@ public sealed class ServisFabrikasi
         IRandevuRepository randevu = new RandevuRepository(db);
         IPortfoyRepository portfoy = new PortfoyRepository(db);
         return new ServisKapsami(db,
-            new IlanServisi(ilan, sahip),
+            new IlanServisi(ilan, sahip, randevu, _zaman),
             new MusteriServisi(musteri),
             new EvSahibiServisi(sahip),
             new RandevuServisi(randevu, ilan, musteri, db, _zaman),

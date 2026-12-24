@@ -9,8 +9,14 @@ public class IlanServisi : IIlanServisi
 {
     private readonly IIlanRepository _ilanlar;
     private readonly IEvSahibiRepository _sahipler;
+    private readonly IRandevuRepository _randevular;
+    private readonly TimeProvider _zaman;
 
-    public IlanServisi(IIlanRepository ilanlar, IEvSahibiRepository sahipler) { _ilanlar = ilanlar; _sahipler = sahipler; }
+    public IlanServisi(IIlanRepository ilanlar, IEvSahibiRepository sahipler, IRandevuRepository randevular, TimeProvider zaman)
+    { _ilanlar = ilanlar; _sahipler = sahipler; _randevular = randevular; _zaman = zaman; }
+
+    /// <summary>Satılan veya kiralanan ilan kapanmıştır; randevu verilemez.</summary>
+    public static bool KapandiMi(IlanDurumu d) => d is IlanDurumu.Satildi or IlanDurumu.Kiralandi;
 
     public Task<SayfaliSonuc<Ilan>> ListeleAsync(IlanFiltre filtre, int sayfa = 1, int sayfaBoyutu = 20, CancellationToken ct = default) =>
         _ilanlar.AraAsync(filtre ?? new IlanFiltre(), sayfa, sayfaBoyutu, ct);
@@ -32,9 +38,12 @@ public class IlanServisi : IIlanServisi
     {
         Dogrulayici.Dogrula(dto);
         var ilan = await _ilanlar.DetayliGetirAsync(id, true, ct) ?? throw new KayitBulunamadiHatasi("İlan", id);
+        // Veritabanı mikrosaniye tutar; daha küçük fark değişiklik sayılmaz.
+        if (dto.BilinenGuncelleme is { } bilinen && (Zaman.UtcDuzelt(bilinen) - ilan.GuncellemeTarihi).Duration() >= TimeSpan.FromMicroseconds(1))
+            throw new CakismaHatasi(EmlakDbContext.DegismisKayitMesaji);
         await EvSahibiKontrolAsync(dto.EvSahibiId, ct);
         Uygula(ilan, dto);
-        if (dto.Durum is { } d) ilan.Durum = d;
+        if (dto.Durum is { } d) await DurumUygulaAsync(ilan, d, ct);
         ilan.GuncellemeTarihi = DateTime.UtcNow;
         await _ilanlar.GuncelleAsync(ilan, ct);
         return ilan;
@@ -44,15 +53,38 @@ public class IlanServisi : IIlanServisi
     {
         if (!Enum.IsDefined(durum)) throw new DogrulamaHatasi("İlan durumu geçersiz.");
         var ilan = await _ilanlar.DetayliGetirAsync(id, true, ct) ?? throw new KayitBulunamadiHatasi("İlan", id);
-        ilan.Durum = durum;
+        await DurumUygulaAsync(ilan, durum, ct);
         ilan.GuncellemeTarihi = DateTime.UtcNow;
         await _ilanlar.GuncelleAsync(ilan, ct);
         return ilan;
     }
 
-    public async Task<IReadOnlyList<string>> SilAsync(int id, CancellationToken ct = default)
+    /// <summary>Durumu değiştirir; ilan satıldıysa/kiralandıysa açık randevularını iptal eder (ilanla aynı kayıtta yazılır).</summary>
+    private async Task DurumUygulaAsync(Ilan ilan, IlanDurumu durum, CancellationToken ct)
+    {
+        ilan.Durum = durum;
+        if (!KapandiMi(durum)) return;
+        var neden = durum == IlanDurumu.Satildi ? "İlan satıldığı için iptal edildi." : "İlan kiralandığı için iptal edildi.";
+        foreach (var r in await _randevular.IlaninAcikRandevulariAsync(ilan.Id, _zaman.GetUtcNow().UtcDateTime, ct))
+        {
+            r.Durum = RandevuDurumu.Iptal;
+            r.Not = string.IsNullOrWhiteSpace(r.Not) ? neden : r.Not + Environment.NewLine + neden;
+        }
+    }
+
+    public async Task<IlanRandevuOzeti> RandevuOzetiAsync(int id, CancellationToken ct = default)
+    {
+        var simdi = _zaman.GetUtcNow().UtcDateTime;
+        return new IlanRandevuOzeti(
+            await _randevular.SayAsync(r => r.IlanId == id && r.Bitis > simdi && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi), ct),
+            await _randevular.SayAsync(r => r.IlanId == id, ct));
+    }
+
+    public async Task<IReadOnlyList<string>> SilAsync(int id, bool randevularlaBirlikte = false, CancellationToken ct = default)
     {
         var ilan = await _ilanlar.DetayliGetirAsync(id, true, ct) ?? throw new KayitBulunamadiHatasi("İlan", id);
+        if (!randevularlaBirlikte && await RandevuOzetiAsync(id, ct) is { Toplam: > 0 } ozet)
+            throw new GecersizIslemHatasi($"Bu ilana ait {ozet.Toplam} randevu kaydı var ({ozet.Acik} tanesi açık). İlan silinirse bunlar ve görüşülen kişilerin bilgileri de silinir. Kayıtları korumak için ilanı \"Pasif\" yapın.");
         var dosyalar = ilan.Fotograflar.Select(f => f.DosyaYolu).ToList();
         await _ilanlar.SilAsync(ilan, ct);
         return dosyalar;

@@ -93,6 +93,8 @@ public class Musteri : BaseEntity, IEmlakciyaAit
     public string? Email { get; set; }
     public string? Not { get; set; }
     public IlanTuru? ArananTur { get; set; }
+    /// <summary>Aranan emlak tipi (daire, villa...). Null: fark etmez.</summary>
+    public IlanTipi? ArananTip { get; set; }
     public decimal? MinFiyat { get; set; }
     public decimal? MaxFiyat { get; set; }
     public string? ArananIl { get; set; }

@@ -17,7 +17,7 @@ Nesne Tabanlı Programlama dönem projesidir.
   `EmlakDbContext` (sorgu filtreleri + kaydederken sahiplik denetimi, ihlalde `YetkiHatasi`).
   Tek emlakçılı sürümden kalan kayıtlar, açılan **ilk hesaba** otomatik aktarılır.
 - İlan yönetimi: ekle, düzenle, sil, fotoğraf, durum (aktif / satıldı / kiralandı / pasif)
-- Müşteri kriterleri (bölge, bütçe, oda, m²) ve ev sahibi kayıtları
+- Müşteri kriterleri (tür, emlak tipi, bölge, bütçe, oda, m²) ve ev sahibi kayıtları
 - Müşteri kriterine göre ilanları **uyum yüzdesiyle** sıralama; yeni ilana uyan müşterileri gösterme
 - Seçilen ilanlardan müşteriye özel, QR kodlu **PDF portföy** (QuestPDF) ve geçmişi
 - Randevu yönetimi: onayla / reddet / iptal, elle ekleme, çakışma engelleme (veritabanı kısıtı dahil), haftalık çalışma saatleri

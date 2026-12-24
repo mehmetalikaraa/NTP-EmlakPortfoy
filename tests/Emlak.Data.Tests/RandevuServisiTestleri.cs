@@ -3,6 +3,7 @@ using Emlak.Data.Models;
 using Emlak.Data.Repositories;
 using Emlak.Data.Services;
 using Emlak.Shared;
+using Microsoft.EntityFrameworkCore;
 
 namespace Emlak.Data.Tests;
 
@@ -114,6 +115,72 @@ public class RandevuServisiTestleri : VeritabaniTestiTabani
         // Reddedilen slot yeniden alınabilir.
         var yeni = await Kapsam.Randevular.TalepOlusturAsync(ilan.HerkeseAcikKod, "C", "1234567", GelecekSali(11));
         Assert.Equal(RandevuDurumu.Bekliyor, yeni.Durum);
+    }
+
+    [Fact]
+    public async Task IlanSatilinca_AcikRandevularIptalOlur_ReddedilenVeBaskaIlanKalir()
+    {
+        var ilan = await IlanAsync();
+        var baskaIlan = await IlanAsync();
+        var onayli = await Kapsam.Randevular.ElleEkleAsync(Ekle(ilan.Id, GelecekSali()) with { Not = "Kapıda buluşma" });
+        var bekleyen = await Kapsam.Randevular.TalepOlusturAsync(ilan.HerkeseAcikKod, "A", "1234567", GelecekSali(11));
+        var red = await Kapsam.Randevular.TalepOlusturAsync(ilan.HerkeseAcikKod, "B", "1234567", GelecekSali(12));
+        await Kapsam.Randevular.ReddetAsync(red.Id);
+        var baska = await Kapsam.Randevular.ElleEkleAsync(Ekle(baskaIlan.Id, GelecekSali(13)));
+        Assert.Equal(new IlanRandevuOzeti(2, 3), await Kapsam.Ilanlar.RandevuOzetiAsync(ilan.Id));
+
+        await Kapsam.Ilanlar.DurumDegistirAsync(ilan.Id, IlanDurumu.Pasif); // pasif ilanın randevusu durur
+        Assert.Equal(2, (await Kapsam.Ilanlar.RandevuOzetiAsync(ilan.Id)).Acik);
+        await Kapsam.Ilanlar.DurumDegistirAsync(ilan.Id, IlanDurumu.Satildi);
+
+        using var k = Vt.Fabrika.Olustur();
+        var hepsi = (await k.Randevular.ListeleAsync()).ToDictionary(r => r.Id);
+        Assert.Equal(RandevuDurumu.Iptal, hepsi[onayli.Id].Durum);
+        Assert.StartsWith("Kapıda buluşma", hepsi[onayli.Id].Not);
+        Assert.Contains("satıldığı için", hepsi[onayli.Id].Not);
+        Assert.Equal(RandevuDurumu.Iptal, hepsi[bekleyen.Id].Durum);
+        Assert.Equal(RandevuDurumu.Reddedildi, hepsi[red.Id].Durum);
+        Assert.Equal(RandevuDurumu.Onaylandi, hepsi[baska.Id].Durum);
+        await Assert.ThrowsAsync<DogrulamaHatasi>(() => k.Randevular.ElleEkleAsync(Ekle(ilan.Id, GelecekSali())));
+    }
+
+    [Fact]
+    public async Task RandevusuOlanIlan_OnaysizSilinmez()
+    {
+        var ilan = await IlanAsync();
+        await Kapsam.Randevular.ElleEkleAsync(Ekle(ilan.Id, GelecekSali()));
+        var h = await Assert.ThrowsAsync<GecersizIslemHatasi>(() => Kapsam.Ilanlar.SilAsync(ilan.Id));
+        Assert.Contains("1 randevu", h.Message);
+        await Kapsam.Ilanlar.SilAsync(ilan.Id, randevularlaBirlikte: true);
+        await Assert.ThrowsAsync<KayitBulunamadiHatasi>(() => Kapsam.Ilanlar.GetirAsync(ilan.Id));
+    }
+
+    [Fact]
+    public async Task TarihiGecenTalep_BekleyenSayilmaz_Onaylanamaz()
+    {
+        var ilan = await IlanAsync();
+        var bas = DateTime.UtcNow.AddDays(-1);
+        var r = new Randevu { EmlakciId = ilan.EmlakciId, IlanId = ilan.Id, TalepEdenAd = "A", TalepEdenTelefon = "1234567", Baslangic = bas, Bitis = bas.AddMinutes(30) };
+        Kapsam.Db.Randevular.Add(r);
+        await Kapsam.Db.SaveChangesAsync();
+
+        Assert.Equal(0, (await Kapsam.Panel.GetirAsync()).BekleyenRandevuSayisi);
+        var h = await Assert.ThrowsAsync<GecersizIslemHatasi>(() => Kapsam.Randevular.OnaylaAsync(r.Id));
+        Assert.Contains("süresi geçmiş", h.Message);
+        await Assert.ThrowsAsync<DogrulamaHatasi>(() => Kapsam.Randevular.ElleEkleAsync(Ekle(ilan.Id, bas)));
+    }
+
+    [Fact]
+    public async Task IkiYerdenAyniTalep_IkinciKararCakismaVerir()
+    {
+        var ilan = await IlanAsync();
+        var id = (await Kapsam.Randevular.TalepOlusturAsync(ilan.HerkeseAcikKod, "A", "1234567", GelecekSali())).Id;
+        using var a = Vt.Fabrika.Olustur();
+        using var b = Vt.Fabrika.Olustur();
+        var eski = await a.Db.Randevular.SingleAsync(r => r.Id == id); // a eski hâli okudu
+        await b.Randevular.OnaylaAsync(id);
+        eski.Durum = RandevuDurumu.Reddedildi;
+        await Assert.ThrowsAsync<CakismaHatasi>(() => a.Db.SaveChangesAsync());
     }
 
     [Fact]

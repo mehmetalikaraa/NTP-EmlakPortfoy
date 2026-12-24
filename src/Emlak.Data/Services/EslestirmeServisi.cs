@@ -6,13 +6,16 @@ namespace Emlak.Data.Services;
 
 /// <summary>
 /// Müşteri kriterleri ile ilan arasındaki uyum puanı (0-100). Saf sınıf: veritabanına dokunmaz.
-/// Ağırlıklar: fiyat 35, il/ilçe 25, oda 20, m2 20. Tür zorunlu (uyuşmazsa 0). Aktif olmayan ilan 0.
+/// Ağırlıklar: fiyat 35, il/ilçe 25, oda 20, m2 20. Tür ve emlak tipi zorunlu (uyuşmazsa 0). Aktif olmayan ilan 0.
+/// Fiyatı en yüksek bütçeyi <see cref="ButceAsimSiniri"/> oranından fazla aşan ilan, diğer kriterler uysa da önerilmez (0).
 /// Kriter girilmemişse o bileşen tam puan alır. Aralık dışı değerler %10'luk toleransta kısmi puan alır.
 /// </summary>
 public class EslestirmeServisi
 {
     public const int FiyatAgirlik = 35, KonumAgirlik = 25, OdaAgirlik = 20, M2Agirlik = 20;
     public const double Tolerans = 0.10;
+    /// <summary>Bütçe en çok bu oranda aşılabilir; fazlası elenir.</summary>
+    public const decimal ButceAsimSiniri = 0.25m;
     /// <summary>Eşleşen listelerinde varsayılan alt uyum eşiği (%).</summary>
     public const int VarsayilanEsik = 40;
 
@@ -20,6 +23,8 @@ public class EslestirmeServisi
     {
         if (i.Durum != IlanDurumu.Aktif) return 0;
         if (m.ArananTur is { } tur && tur != i.Tur) return 0;
+        if (m.ArananTip is { } tip && tip != i.Tip) return 0;
+        if (m.MaxFiyat is { } enCok && i.Fiyat > enCok * (1 + ButceAsimSiniri)) return 0;
 
         double toplam =
             FiyatAgirlik * AralikOrani(i.Fiyat, m.MinFiyat, m.MaxFiyat) +

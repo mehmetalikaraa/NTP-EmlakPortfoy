@@ -112,7 +112,8 @@ public class IlanYukleyiciTestleri
         public Task<Ilan> OlusturAsync(IlanKaydetDto dto, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Ilan> GuncelleAsync(int id, IlanKaydetDto dto, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Ilan> DurumDegistirAsync(int id, IlanDurumu durum, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<string>> SilAsync(int id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> SilAsync(int id, bool randevularlaBirlikte = false, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IlanRandevuOzeti> RandevuOzetiAsync(int id, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
     [Theory]

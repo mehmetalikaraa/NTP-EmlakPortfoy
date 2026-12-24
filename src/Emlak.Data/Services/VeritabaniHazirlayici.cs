@@ -24,6 +24,7 @@ public static class VeritabaniHazirlayici
                 {
                     await KonumKolonlariniEkleAsync(baglanti, log);
                     await CokluEmlakciKolonlariniEkleAsync(baglanti, log);
+                    await ArananTipKolonunuEkleAsync(baglanti, log);
                     return;
                 }
             }
@@ -113,6 +114,20 @@ public static class VeritabaniHazirlayici
         komut.CommandText = sql.ToString();
         await komut.ExecuteNonQueryAsync();
         log.LogInformation("Veritabanı çoklu emlakçı yapısına güncellendi.");
+    }
+
+    /// <summary>Şema güncellemesi: müşterinin aradığı emlak tipi (boş: fark etmez). Kolon zaten varsa hiçbir şey yapmaz.</summary>
+    private static async Task ArananTipKolonunuEkleAsync(System.Data.Common.DbConnection baglanti, ILogger log)
+    {
+        await using (var sorgu = baglanti.CreateCommand())
+        {
+            sorgu.CommandText = "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'musteriler' AND column_name = 'aranan_tip')";
+            if ((bool)(await sorgu.ExecuteScalarAsync())!) return;
+        }
+        await using var komut = baglanti.CreateCommand();
+        komut.CommandText = "ALTER TABLE musteriler ADD COLUMN IF NOT EXISTS aranan_tip varchar(20) CHECK (aranan_tip IN ('daire','villa','arsa','isyeri'))";
+        await komut.ExecuteNonQueryAsync();
+        log.LogInformation("Müşterilere aranan emlak tipi kolonu eklendi.");
     }
 
     /// <summary>

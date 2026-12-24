@@ -80,15 +80,15 @@ public static class GenelEndpoints
             if (string.IsNullOrWhiteSpace(d.Ad)) return Yardimcilar.Hata(400, "Ad soyad gerekli.");
             var telefon = d.Telefon.Trim();
             var rakamlar = new string(telefon.Where(char.IsDigit).ToArray());
-            // Aynı telefondan çok sayıda bekleyen talep (spam) engellenir.
+            var simdi = zaman.GetUtcNow().UtcDateTime;
+            // Aynı telefondan çok sayıda bekleyen talep (spam) engellenir; tarihi geçmiş talepler sayılmaz.
             var sonEk = rakamlar.Length > 10 ? rakamlar[^10..] : rakamlar;
             // Telefonlar farklı biçimlerde (boşluklu/tireli) saklanabildiği için rakamlar bellekte karşılaştırılır.
-            var bekleyenTelefonlar = await db.Randevular.AsNoTracking().IgnoreQueryFilters().Where(r => r.Durum == RandevuDurumu.Bekliyor).Select(r => r.TalepEdenTelefon).ToListAsync();
+            var bekleyenTelefonlar = await db.Randevular.AsNoTracking().IgnoreQueryFilters().Where(r => r.Durum == RandevuDurumu.Bekliyor && r.Bitis > simdi).Select(r => r.TalepEdenTelefon).ToListAsync();
             var bekleyenler = bekleyenTelefonlar.Count(t => { var x = new string(t.Where(char.IsDigit).ToArray()); return x.Length > 0 && (x.EndsWith(sonEk) || sonEk.EndsWith(x)); });
             if (bekleyenler >= cfg.GetValue("RateLimit:bekleyenTalep", MaksBekleyenTalep))
                 return Yardimcilar.Hata(429, "Bu telefon numarasıyla bekleyen çok sayıda talep var. Danışmanımız dönüş yapana kadar lütfen bekleyin.");
 
-            var simdi = zaman.GetUtcNow().UtcDateTime;
             var bas = Zaman.UtcDuzelt(d.Baslangic);
             var yerelTarih = Zaman.YerelTarih(bas);
             // Geçerli (çalışma saati içinde, hizalı, gelecekte) bir slot mu?

@@ -55,6 +55,19 @@ public class IlanTests
     }
 
     [Fact]
+    public async Task Eski_surumle_guncelleme_409()
+    {
+        var c = await _f.GirisliIstemciAsync();
+        var ilan = await OlusturAsync(c, Yeni("Sürüm"));
+        var ilk = await c.GetFromJsonAsync<IlanDto>($"/api/ilanlar/{ilan.Id}", ApiFactory.Json);
+        Task<HttpResponseMessage> Kaydet(string baslik) =>
+            c.PutAsJsonAsync($"/api/ilanlar/{ilan.Id}", Yeni(baslik) with { BilinenGuncelleme = ilk!.GuncellemeTarihi }, ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.OK, (await Kaydet("Birinci")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Kaydet("İkinci")).StatusCode);
+        Assert.Equal("Birinci", (await c.GetFromJsonAsync<IlanDto>($"/api/ilanlar/{ilan.Id}", ApiFactory.Json))!.Baslik);
+    }
+
+    [Fact]
     public async Task Gecersiz_ilan_400_ve_turkce_hata_mesaji()
     {
         var c = await _f.GirisliIstemciAsync();
