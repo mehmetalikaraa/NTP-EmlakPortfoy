@@ -123,31 +123,40 @@ public sealed class IlanlarModulu : ModulKontrolu
         var baslik = UiYardimcisi.Kolon(_view, nameof(IlanSatiri.Baslik), "İlan Başlığı", 360);
         Sar(baslik, HorzAlignment.Near, cokSatir: true);
         baslik.AppearanceCell.Font = Tasarim.Yari(10.5f);
+        EnAz(baslik, 130);
 
-        Sar(UiYardimcisi.Kolon(_view, nameof(IlanSatiri.M2), "m²", 60));
-        Sar(UiYardimcisi.Kolon(_view, nameof(IlanSatiri.OdaSayisi), "Oda Sayısı", 70));
+        var m2 = UiYardimcisi.Kolon(_view, nameof(IlanSatiri.M2), "m²", 60);
+        Sar(m2);
+        EnAz(m2, 50);
+        var oda = UiYardimcisi.Kolon(_view, nameof(IlanSatiri.OdaSayisi), "Oda", 64);
+        Sar(oda);
+        EnAz(oda, 48);
 
         var fiyat = UiYardimcisi.Kolon(_view, nameof(IlanSatiri.Fiyat), "Fiyat", 120);
         fiyat.DisplayFormat.FormatType = FormatType.Numeric;
         fiyat.DisplayFormat.FormatString = "#,##0 TL";
         Sar(fiyat);
         UiYardimcisi.FiyatGorunumu(fiyat);
+        EnAz(fiyat, 112);
 
         var tarih = _view.Columns.AddVisible("TarihMetni");
-        tarih.Caption = "İlan Tarihi";
+        tarih.Caption = "Tarih";
         tarih.UnboundDataType = typeof(string);
         tarih.Width = 90;
         tarih.FieldNameSortGroup = nameof(IlanSatiri.Olusturma);
         Sar(tarih, cokSatir: true);
+        EnAz(tarih, 74);
 
         var konum = _view.Columns.AddVisible("IlIlce");
         konum.Caption = "İl / İlçe";
         konum.UnboundDataType = typeof(string);
         konum.Width = 120;
         Sar(konum, cokSatir: true);
+        EnAz(konum, 88);
 
         var durum = UiYardimcisi.Kolon(_view, nameof(IlanSatiri.Durum), "Durum", 90);
         durum.Width = 90;
+        EnAz(durum, 82);
 
         _view.CustomUnboundColumnData += (_, e) =>
         {
@@ -169,6 +178,9 @@ public sealed class IlanlarModulu : ModulKontrolu
     private string BosMetin() => _tumIlanlar.Count == 0
         ? "Henüz ilan kaydı yok. \"Yeni ilan\" ile ekleyebilirsiniz."
         : "Bu sekmede filtrelere uyan ilan yok.";
+
+    /// <summary>Dar pencerede sütunun içeriği kesilmesin diye en küçük genişlik (96 DPI ölçüsüyle).</summary>
+    private static void EnAz(GridColumn c, int genislik) => c.MinWidth = Tasarim.Olcek(genislik);
 
     private void Sar(GridColumn c, HorzAlignment yatay = HorzAlignment.Center, bool cokSatir = false)
     {
