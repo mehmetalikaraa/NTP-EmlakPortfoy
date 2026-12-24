@@ -26,7 +26,7 @@ public static class BildirimOlusturucu
                 $"{r.IlanBaslik} · {KalanSure.Metin(r.Baslangic, simdi)}"));
         }
 
-        foreach (var r in liste.Where(r => r.DurumDeger == RandevuDurumu.Bekliyor).OrderBy(r => r.Baslangic))
+        foreach (var r in liste.Where(r => r.DurumDeger == RandevuDurumu.Bekliyor && r.Bitis > simdi).OrderBy(r => r.Baslangic))
         {
             sonuc.Add(new Bildirim($"talep:{r.Id}", BildirimTuru.Talep,
                 $"Bekleyen talep: {r.TalepEden}",

@@ -16,14 +16,14 @@ public static class DtoEslemeleri
 
     public static MusteriDto ToDto(this Musteri m) => new()
     {
-        Id = m.Id, AdSoyad = m.AdSoyad, Telefon = m.Telefon, Email = m.Email, Not = m.Not, ArananTur = m.ArananTur,
+        Id = m.Id, AdSoyad = m.AdSoyad, Telefon = m.Telefon, Email = m.Email, Not = m.Not, ArananTur = m.ArananTur, ArananTip = m.ArananTip,
         MinFiyat = m.MinFiyat, MaxFiyat = m.MaxFiyat, ArananIl = m.ArananIl, ArananIlce = m.ArananIlce,
         MinOda = m.MinOda, MaxOda = m.MaxOda, MinM2 = m.MinM2, MaxM2 = m.MaxM2, OlusturmaTarihi = m.OlusturmaTarihi
     };
 
     public static void Uygula(this Musteri m, MusteriDto d)
     {
-        m.AdSoyad = d.AdSoyad.Trim(); m.Telefon = d.Telefon; m.Email = d.Email; m.Not = d.Not; m.ArananTur = d.ArananTur;
+        m.AdSoyad = d.AdSoyad.Trim(); m.Telefon = d.Telefon; m.Email = d.Email; m.Not = d.Not; m.ArananTur = d.ArananTur; m.ArananTip = d.ArananTip;
         m.MinFiyat = d.MinFiyat; m.MaxFiyat = d.MaxFiyat; m.ArananIl = d.ArananIl; m.ArananIlce = d.ArananIlce;
         m.MinOda = d.MinOda; m.MaxOda = d.MaxOda; m.MinM2 = d.MinM2; m.MaxM2 = d.MaxM2;
     }

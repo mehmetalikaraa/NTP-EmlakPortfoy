@@ -68,7 +68,16 @@ public class EslestirmeServisiTests
     {
         var m = new Musteri { ArananTur = IlanTuru.Kiralik, MaxFiyat = 30_000 };
         Assert.Equal(100, _s.Puanla(m, Ilan(fiyat: 25_000, tur: IlanTuru.Kiralik)));
-        Assert.Equal(65, _s.Puanla(m, Ilan(fiyat: 40_000, tur: IlanTuru.Kiralik)));
+        Assert.Equal(65, _s.Puanla(m, Ilan(fiyat: 37_500, tur: IlanTuru.Kiralik))); // tam %25 üstü: fiyat puanı yok
+        Assert.Equal(0, _s.Puanla(m, Ilan(fiyat: 40_000, tur: IlanTuru.Kiralik)));  // %25'ten fazla aşıyor: önerilmez
+    }
+
+    [Fact]
+    public void Aranan_tip_uyusmazsa_sifir()
+    {
+        var ilan = Ilan();
+        Assert.True(_s.Puanla(new Musteri { ArananTip = ilan.Tip }, ilan) == 100);
+        Assert.Equal(0, _s.Puanla(new Musteri { ArananTip = IlanTipi.Arsa }, ilan));
     }
 
     [Fact]

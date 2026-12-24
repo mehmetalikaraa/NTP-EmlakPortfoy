@@ -61,6 +61,8 @@ public class RandevuServisi : IRandevuServisi
         var bas = Zaman.UtcDuzelt(dto.Baslangic);
         var bit = Zaman.UtcDuzelt(dto.Bitis ?? bas + SlotServisi.SlotSuresi);
         if (bit <= bas) throw new DogrulamaHatasi("Bitiş, başlangıçtan sonra olmalı.");
+        if (bit <= _zaman.GetUtcNow().UtcDateTime) throw new DogrulamaHatasi("Geçmiş bir saate randevu eklenemez.");
+        if (IlanServisi.KapandiMi(ilan.Durum)) throw new DogrulamaHatasi("Satılmış veya kiralanmış ilana randevu eklenemez.");
         const string cakisma = "Bu saat aralığında başka bir randevu var.";
         if (await _randevular.CakisanVarMiAsync(ilan.EmlakciId, bas, bit, null, ct)) throw new CakismaHatasi(cakisma);
 
@@ -81,6 +83,11 @@ public class RandevuServisi : IRandevuServisi
     {
         var r = await _randevular.DetayliGetirAsync(id, ct) ?? throw new KayitBulunamadiHatasi("Randevu", id);
         if (!izinliOnceki.Contains(r.Durum)) throw new GecersizIslemHatasi("Randevunun mevcut durumu bu işleme izin vermiyor.");
+        if (yeni == RandevuDurumu.Onaylandi)
+        {
+            if (r.Bitis <= _zaman.GetUtcNow().UtcDateTime) throw new GecersizIslemHatasi("Bu talebin süresi geçmiş; onaylanamaz.");
+            if (r.Ilan is { } ilan && IlanServisi.KapandiMi(ilan.Durum)) throw new GecersizIslemHatasi("Bu ilan satılmış veya kiralanmış; randevusu onaylanamaz.");
+        }
         r.Durum = yeni;
         await _randevular.GuncelleAsync(r, ct);
         return r;

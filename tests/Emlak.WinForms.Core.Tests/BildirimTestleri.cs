@@ -16,6 +16,10 @@ public class BildirimTestleri
             Utc(yerelBaslangic), Utc(yerelBaslangic.AddMinutes(30)), durum, null, DateTime.UtcNow));
 
     [Fact]
+    public void TarihiGecenBekleyenTalep_BildirimUretmez() =>
+        Assert.Empty(BildirimOlusturucu.Olustur(new[] { Randevu(1, 1, RandevuDurumu.Bekliyor, Simdi.AddDays(-3)) }, Array.Empty<IlanIlgiDto>(), Simdi));
+
+    [Fact]
     public void BugunkuOnayliBekleyenVeIlgiliIlan_UcTurdeBildirimUretir()
     {
         var randevular = new[]

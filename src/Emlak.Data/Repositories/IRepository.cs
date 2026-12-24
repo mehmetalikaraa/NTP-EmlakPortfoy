@@ -44,6 +44,8 @@ public interface IRandevuRepository : IRepository<Randevu>
     Task<bool> CakisanVarMiAsync(int? emlakciId, DateTime basUtc, DateTime bitUtc, int? haricId = null, CancellationToken ct = default);
     /// <summary>Emlakçının bekleyen/onaylı randevularının dolu aralıkları (herkese açık slot hesabı için de kullanılır).</summary>
     Task<List<(DateTime Bas, DateTime Bit)>> MesgulAraliklarAsync(int? emlakciId, DateTime basUtc, DateTime bitUtc, CancellationToken ct = default);
+    /// <summary>İlanın henüz bitmemiş bekleyen/onaylı randevuları (izlenir; ilan kapanınca iptal etmek için).</summary>
+    Task<List<Randevu>> IlaninAcikRandevulariAsync(int ilanId, DateTime simdiUtc, CancellationToken ct = default);
     Task<List<Randevu>> AktifRandevularAsync(DateTime basUtc, DateTime bitUtc, CancellationToken ct = default);
 }
 

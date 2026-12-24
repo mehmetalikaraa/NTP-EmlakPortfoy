@@ -1,6 +1,7 @@
 using System.IO;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
+using Emlak.Data.Models;
 using Emlak.WinForms.Altyapi;
 using Emlak.WinForms.Core.Servisler;
 using Padding = System.Windows.Forms.Padding;
@@ -10,13 +11,16 @@ namespace Emlak.WinForms.Formlar;
 /// <summary>Bir ilanın fotoğraflarını listeler, önizler, ekler ve siler. Dosyalar DosyaDepolama kökünde, kayıtlar ilan_fotograflari tablosundadır.</summary>
 public sealed class IlanFotograflariFormu : XtraForm
 {
-    private sealed record FotoOge(int Id, string Ad, string? Yol);
+    private sealed record FotoOge(int Id, string Ad, IlanFotografi Foto);
 
     private readonly UygulamaBaglami _baglam;
     private readonly int _ilanId;
     private readonly ListBoxControl _liste = new() { Dock = DockStyle.Left, Width = 240, DisplayMember = nameof(FotoOge.Ad) };
     private readonly PictureEdit _onizleme = new() { Dock = DockStyle.Fill };
     private readonly LabelControl _bilgi = new() { Dock = DockStyle.Top, AutoSizeMode = LabelAutoSizeMode.Vertical };
+
+    private int _listeIstegi, _onizlemeIstegi; // geç gelen eski sonuç yenisini ezmesin
+    private bool _kapandi;
 
     /// <summary>Pencere açıkken fotoğraf eklendi/silindi ise true (çağıran listeyi yeniler).</summary>
     public bool Degisti { get; private set; }
@@ -35,7 +39,7 @@ public sealed class IlanFotograflariFormu : XtraForm
         _onizleme.Properties.SizeMode = PictureSizeMode.Zoom;
         _onizleme.Properties.ShowMenu = false;
         _onizleme.Properties.NullText = "Önizleme için listeden bir fotoğraf seçin";
-        _liste.SelectedIndexChanged += (_, _) => OnizlemeGoster();
+        _liste.SelectedIndexChanged += (_, _) => _ = OnizlemeGosterAsync();
 
         var ekle = UiYardimcisi.Dugme("Fotoğraf ekle…", EkleAsync, 150);
         var sil = UiYardimcisi.Dugme("Seçileni sil", SilAsync, 130);
@@ -62,44 +66,69 @@ public sealed class IlanFotograflariFormu : XtraForm
         await ListeyiYenileAsync();
     }
 
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _kapandi = true;
+        OnizlemeTemizle();
+        base.OnFormClosed(e);
+    }
+
     private async Task ListeyiYenileAsync()
     {
+        var istek = ++_listeIstegi;
         try
         {
             var ilan = await _baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.GetirAsync(_ilanId, ct));
+            if (istek != _listeIstegi || _kapandi || IsDisposed) return;
             var ogeler = ilan.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id)
-                .Select((f, i) => new FotoOge(f.Id, $"{i + 1}. {Path.GetFileName(f.DosyaYolu)}", _baglam.Fotograflar.TamYol(f))).ToList();
+                .Select((f, i) => new FotoOge(f.Id, $"{i + 1}. {Path.GetFileName(f.DosyaYolu)}", f)).ToList();
             _liste.DataSource = ogeler;
-            _bilgi.Text = ogeler.Count == 0
-                ? "Bu ilanın henüz fotoğrafı yok. JPEG, PNG veya WebP ekleyebilirsiniz (en çok 5 MB)."
-                : $"{ogeler.Count} fotoğraf. Önizleme için listeden seçin.";
             if (ogeler.Count > 0) _liste.SelectedIndex = 0;
-            OnizlemeGoster();
+            _ = OnizlemeGosterAsync();
         }
         catch (Exception e)
         {
+            if (_kapandi || IsDisposed) return;
             _baglam.Mesajlar.Hata(HataCevirici.Cevir(e));
         }
     }
 
-    private void OnizlemeGoster()
+    private void OnizlemeTemizle()
     {
         var eski = _onizleme.Image;
         _onizleme.Image = null;
         eski?.Dispose();
-        if (_liste.SelectedItem is not FotoOge { Yol: { } yol }) return;
+    }
 
+    /// <summary>Seçili fotoğrafı arka planda (gerekirse veritabanından indirerek) açar; liste bu sırada kullanılabilir kalır.</summary>
+    private async Task OnizlemeGosterAsync()
+    {
+        var istek = ++_onizlemeIstegi;
+        OnizlemeTemizle();
+        var adet = _liste.ItemCount;
+        var bilgi = adet == 0
+            ? "Bu ilanın henüz fotoğrafı yok. JPEG, PNG veya WebP ekleyebilirsiniz (en çok 5 MB)."
+            : $"{adet} fotoğraf. Önizleme için listeden seçin.";
+        if (_liste.SelectedItem is not FotoOge oge) { _bilgi.Text = bilgi; return; }
+        _bilgi.Text = $"{adet} fotoğraf. Fotoğraf yükleniyor…";
+
+        Image? resim = null;
         try
         {
-            // Dosya kilitlenmesin diye belleğe okunur. WebP, GDI+ tarafından çözülemeyebilir.
-            using var ms = new MemoryStream(File.ReadAllBytes(yol));
-            using var kaynak = Image.FromStream(ms);
-            _onizleme.Image = new Bitmap(kaynak);
+            // WebP, GDI+ tarafından çözülemeyebilir; o zaman null döner.
+            resim = await Task.Run(() => istek == Volatile.Read(ref _onizlemeIstegi) ? Gorseller.Yukle(_baglam.Fotograflar.TamYol(oge.Foto)) : null);
         }
-        catch (Exception e) when (e is ArgumentException or IOException or OutOfMemoryException or UnauthorizedAccessException)
+        catch (Exception) { /* indirilemedi: aşağıda bildirilir */ }
+
+        if (istek != _onizlemeIstegi || _kapandi || IsDisposed)
         {
-            _bilgi.Text = "Bu fotoğraf için önizleme gösterilemiyor (biçim desteklenmiyor ya da dosya bulunamadı).";
+            resim?.Dispose();
+            return;
         }
+        _onizleme.Image = resim;
+        _bilgi.Text = resim is not null
+            ? bilgi
+            : "Bu fotoğraf için önizleme gösterilemiyor (biçim desteklenmiyor ya da dosya bulunamadı).";
     }
 
     private async Task EkleAsync()

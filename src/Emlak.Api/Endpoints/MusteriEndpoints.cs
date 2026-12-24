@@ -16,24 +16,17 @@ public static class MusteriEndpoints
         });
         g.MapGet("/{id:int}", async (int id, EmlakDbContext db) =>
             await db.Musteriler.FindAsync(id) is { } m ? Results.Ok(m.ToDto()) : Yardimcilar.Hata(404, "Müşteri bulunamadı."));
-        g.MapPost("", async (MusteriDto d, EmlakDbContext db) =>
+        // Kayıt kuralları masaüstüyle ortaktır (IMusteriServisi, IEvSahibiServisi).
+        g.MapPost("", async (MusteriDto d, IMusteriServisi musteriler, CancellationToken ct) =>
         {
-            var m = new Musteri(); m.Uygula(d);
-            db.Musteriler.Add(m); await db.SaveChangesAsync();
+            var m = await musteriler.OlusturAsync(d, ct);
             return Results.Created($"/api/musteriler/{m.Id}", m.ToDto());
         }).Dogrula();
-        g.MapPut("/{id:int}", async (int id, MusteriDto d, EmlakDbContext db) =>
+        g.MapPut("/{id:int}", async (int id, MusteriDto d, IMusteriServisi musteriler, CancellationToken ct) =>
+            Results.Ok((await musteriler.GuncelleAsync(id, d, ct)).ToDto())).Dogrula();
+        g.MapDelete("/{id:int}", async (int id, IMusteriServisi musteriler, CancellationToken ct) =>
         {
-            var m = await db.Musteriler.FindAsync(id);
-            if (m is null) return Yardimcilar.Hata(404, "Müşteri bulunamadı.");
-            m.Uygula(d); await db.SaveChangesAsync();
-            return Results.Ok(m.ToDto());
-        }).Dogrula();
-        g.MapDelete("/{id:int}", async (int id, EmlakDbContext db) =>
-        {
-            var m = await db.Musteriler.FindAsync(id);
-            if (m is null) return Yardimcilar.Hata(404, "Müşteri bulunamadı.");
-            db.Musteriler.Remove(m); await db.SaveChangesAsync();
+            await musteriler.SilAsync(id, ct);
             return Results.NoContent();
         });
         g.MapGet("/{id:int}/eslesen-ilanlar", async (int id, EmlakDbContext db, EslestirmeServisi es, int? minUyum) =>
@@ -52,25 +45,16 @@ public static class MusteriEndpoints
         e.MapGet("", async (EmlakDbContext db) => Results.Ok(await db.EvSahipleri.AsNoTracking().OrderBy(x => x.AdSoyad).Select(x => ESDto(x)).ToListAsync()));
         e.MapGet("/{id:int}", async (int id, EmlakDbContext db) =>
             await db.EvSahipleri.FindAsync(id) is { } x ? Results.Ok(ESDto(x)) : Yardimcilar.Hata(404, "Ev sahibi bulunamadı."));
-        e.MapPost("", async (EvSahibiDto d, EmlakDbContext db) =>
+        e.MapPost("", async (EvSahibiDto d, IEvSahibiServisi sahipler, CancellationToken ct) =>
         {
-            var x = new EvSahibi { AdSoyad = d.AdSoyad.Trim(), Telefon = d.Telefon, Email = d.Email, Not = d.Not };
-            db.EvSahipleri.Add(x); await db.SaveChangesAsync();
+            var x = await sahipler.OlusturAsync(d, ct);
             return Results.Created($"/api/ev-sahipleri/{x.Id}", ESDto(x));
         }).Dogrula();
-        e.MapPut("/{id:int}", async (int id, EvSahibiDto d, EmlakDbContext db) =>
+        e.MapPut("/{id:int}", async (int id, EvSahibiDto d, IEvSahibiServisi sahipler, CancellationToken ct) =>
+            Results.Ok(ESDto(await sahipler.GuncelleAsync(id, d, ct)))).Dogrula();
+        e.MapDelete("/{id:int}", async (int id, IEvSahibiServisi sahipler, CancellationToken ct) =>
         {
-            var x = await db.EvSahipleri.FindAsync(id);
-            if (x is null) return Yardimcilar.Hata(404, "Ev sahibi bulunamadı.");
-            x.AdSoyad = d.AdSoyad.Trim(); x.Telefon = d.Telefon; x.Email = d.Email; x.Not = d.Not;
-            await db.SaveChangesAsync();
-            return Results.Ok(ESDto(x));
-        }).Dogrula();
-        e.MapDelete("/{id:int}", async (int id, EmlakDbContext db) =>
-        {
-            var x = await db.EvSahipleri.FindAsync(id);
-            if (x is null) return Yardimcilar.Hata(404, "Ev sahibi bulunamadı.");
-            db.EvSahipleri.Remove(x); await db.SaveChangesAsync();
+            await sahipler.SilAsync(id, ct);
             return Results.NoContent();
         });
     }

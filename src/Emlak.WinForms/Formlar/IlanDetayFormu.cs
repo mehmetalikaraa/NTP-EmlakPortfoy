@@ -23,8 +23,10 @@ public sealed class IlanDetayFormu : XtraForm
     private readonly UygulamaBaglami _baglam;
     private readonly int _ilanId;
     private Ilan? _ilan;
-    private List<string?> _fotoYollari = new();
+    private List<IlanFotografi> _fotolar = new();
     private int _fotoSira;
+    private int _fotoIstegi; // hızlı gezinirken geç gelen eski fotoğraf yenisini ezmesin
+    private bool _kapandi;
 
     private readonly PictureEdit _foto = new() { Dock = DockStyle.Fill };
     private readonly SimpleButton _onceki = new() { Text = "‹", Dock = DockStyle.Left, Width = 48 };
@@ -105,8 +107,8 @@ public sealed class IlanDetayFormu : XtraForm
 
         var bilgiPaneli = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(16, 10, 16, 6) };
         bilgiPaneli.Controls.Add(_aciklama);
-        bilgiPaneli.Controls.Add(_sahipBlogu);
         bilgiPaneli.Controls.Add(aciklamaBaslik);
+        bilgiPaneli.Controls.Add(_sahipBlogu);
         bilgiPaneli.Controls.Add(_bilgiler);
         bilgiPaneli.Controls.Add(_konum);
         bilgiPaneli.Controls.Add(_fiyat);
@@ -150,9 +152,8 @@ public sealed class IlanDetayFormu : XtraForm
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        var eski = _foto.Image;
-        _foto.Image = null;
-        eski?.Dispose();
+        _kapandi = true;
+        FotoTemizle();
         base.OnFormClosed(e);
     }
 
@@ -169,11 +170,13 @@ public sealed class IlanDetayFormu : XtraForm
                     ad = (await k.EvSahipleri.ListeleAsync(ct)).FirstOrDefault(s => s.Id == sid) is { } es ? SahipMetni(es) : null;
                 return (i, ad);
             });
+            if (_kapandi || IsDisposed) return;
             _ilan = ilan;
             Doldur(ilan, sahipAdi);
         }
         catch (Exception ex)
         {
+            if (_kapandi || IsDisposed) return;
             _baglam.Mesajlar.Hata(HataCevirici.Cevir(ex));
             Close();
         }
@@ -240,9 +243,9 @@ public sealed class IlanDetayFormu : XtraForm
 
         _aciklama.Text = string.IsNullOrWhiteSpace(i.Aciklama) ? "(Açıklama girilmemiş)" : i.Aciklama;
 
-        _fotoYollari = i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).Select(f => _baglam.Fotograflar.TamYol(f)).ToList();
-        _fotoSira = Math.Clamp(_fotoSira, 0, Math.Max(0, _fotoYollari.Count - 1));
-        FotoGoster();
+        _fotolar = i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).ToList();
+        _fotoSira = Math.Clamp(_fotoSira, 0, Math.Max(0, _fotolar.Count - 1));
+        _ = FotoGosterAsync();
 
         var aktif = i.Durum == IlanDurumu.Aktif;
         _randevu.Enabled = aktif;
@@ -251,28 +254,52 @@ public sealed class IlanDetayFormu : XtraForm
 
     private void FotoGit(int yon)
     {
-        if (_fotoYollari.Count < 2) return;
-        _fotoSira = (_fotoSira + yon + _fotoYollari.Count) % _fotoYollari.Count;
-        FotoGoster();
+        if (_fotolar.Count < 2) return;
+        _fotoSira = (_fotoSira + yon + _fotolar.Count) % _fotolar.Count;
+        _ = FotoGosterAsync();
     }
 
-    private void FotoGoster()
+    private void FotoTemizle()
     {
         var eski = _foto.Image;
         _foto.Image = null;
         eski?.Dispose();
+    }
 
-        var cok = _fotoYollari.Count > 1;
+    /// <summary>Sıradaki fotoğrafı arka planda indirip açar; bu sırada pencere kullanılabilir kalır.</summary>
+    private async Task FotoGosterAsync()
+    {
+        var istek = ++_fotoIstegi;
+        FotoTemizle();
+
+        var cok = _fotolar.Count > 1;
         _onceki.Visible = _sonraki.Visible = cok;
-        if (_fotoYollari.Count == 0)
+        if (_fotolar.Count == 0)
         {
             _fotoSayaci.Text = "Bu ilanın fotoğrafı yok. \"Fotoğraflar\" düğmesiyle ekleyebilirsiniz.";
             return;
         }
-        _foto.Image = Gorseller.Yukle(_fotoYollari[_fotoSira]);
-        _fotoSayaci.Text = _foto.Image is null
-            ? $"{_fotoSira + 1} / {_fotoYollari.Count}  (bu fotoğraf gösterilemiyor)"
-            : $"{_fotoSira + 1} / {_fotoYollari.Count}" + (cok ? "   (‹ › düğmeleri ya da klavyedeki ok tuşlarıyla gezinin)" : "");
+        var foto = _fotolar[_fotoSira];
+        var sayac = $"{_fotoSira + 1} / {_fotolar.Count}";
+        _fotoSayaci.Text = sayac + "   Fotoğraf yükleniyor…";
+
+        Image? resim = null;
+        try
+        {
+            // Sırası gelmeden geçilen fotoğraf boşuna indirilmez.
+            resim = await Task.Run(() => istek == Volatile.Read(ref _fotoIstegi) ? Gorseller.Yukle(_baglam.Fotograflar.TamYol(foto)) : null);
+        }
+        catch (Exception) { /* indirilemedi: aşağıda "gösterilemiyor" yazılır */ }
+
+        if (istek != _fotoIstegi || _kapandi || IsDisposed)
+        {
+            resim?.Dispose();
+            return;
+        }
+        _foto.Image = resim;
+        _fotoSayaci.Text = resim is null
+            ? sayac + "  (bu fotoğraf gösterilemiyor)"
+            : sayac + (cok ? "   (‹ › düğmeleri ya da klavyedeki ok tuşlarıyla gezinin)" : "");
     }
 
     // ---------------- Eylemler ----------------
