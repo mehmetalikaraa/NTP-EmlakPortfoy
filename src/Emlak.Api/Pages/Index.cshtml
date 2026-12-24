@@ -127,6 +127,7 @@ else
       @if (i.M2 != null) { <span>@i.M2 m²</span> }
      </span>
      <span class="satir-konum">@VitrinYardimci.Konum(i.Il, i.Ilce, i.Mahalle)</span>
+     @if (!string.IsNullOrWhiteSpace(i.DanismanAdi)) { <span class="satir-danisman">Danışman: @i.DanismanAdi</span> }
     </span>
     <span class="satir-sag">
      <span class="satir-fiyat">@VitrinYardimci.Fiyat(i.Fiyat, i.Tur)</span>
