@@ -34,6 +34,7 @@ public sealed class RaporlarModulu : ModulKontrolu
         UiYardimcisi.Kolon(_view, nameof(IlanSatiri.Durum), "Durum", 80);
         UiYardimcisi.Kolon(_view, nameof(IlanSatiri.Goruntulenme), "Görüntülenme", 85);
         UiYardimcisi.KayitSayisiGoster(_view, baslik);
+        UiYardimcisi.BosDurum(_view, "Bu durumda ilan yok.", Tasarim.IkGrafik);
 
         var arac = UiYardimcisi.AracCubugu(
             ("Rapor önizleme", OnizlemeAsync),
@@ -42,18 +43,22 @@ public sealed class RaporlarModulu : ModulKontrolu
             ("Liste → Excel", () => GridDisaAktarAsync("Excel çalışma kitabı (*.xlsx)|*.xlsx", ".xlsx")),
             ("Liste → PDF", () => GridDisaAktarAsync("PDF dosyası (*.pdf)|*.pdf", ".pdf")));
         var akis = UiYardimcisi.AkisPaneli(arac);
-        _durumFiltresi.Width = 130;
-        _durumFiltresi.Margin = new System.Windows.Forms.Padding(12, 5, 0, 0);
+        _durumFiltresi.Width = Tasarim.Olcek(130);
+        _durumFiltresi.Margin = Tasarim.Olcek(new System.Windows.Forms.Padding(12, 5, 0, 0));
         _durumFiltresi.SelectedIndexChanged += async (_, _) => await YenileAsync();
-        akis.Controls.Add(new LabelControl { Text = "Durum:", Margin = new System.Windows.Forms.Padding(12, 10, 4, 0), AutoSizeMode = LabelAutoSizeMode.Default });
+        akis.Controls.Add(new LabelControl { Text = "Durum:", Margin = Tasarim.Olcek(new System.Windows.Forms.Padding(12, 10, 4, 0)), AutoSizeMode = LabelAutoSizeMode.Default });
         akis.Controls.Add(_durumFiltresi);
 
         _bilgi.Text = "Rapor ve dışa aktarımlar, listede o anda görünen (filtrelenmiş/sıralanmış) satırları içerir.";
 
-        IcerikAlani.Controls.Add(_grid);
+        var kart = new KartPaneli(ic: 6) { Dock = DockStyle.Fill };
+        kart.Controls.Add(_grid);
+        _bilgi.Appearance.ForeColor = Tasarim.YaziSoluk;
+        _bilgi.Padding = Tasarim.Olcek(new System.Windows.Forms.Padding(4, 8, 0, 0));
+        IcerikAlani.Controls.Add(kart);
         IcerikAlani.Controls.Add(_bilgi);
         IcerikAlani.Controls.Add(arac);
-        _grid.BringToFront();
+        kart.BringToFront();
     }
 
     protected override async Task VeriYukleAsync()

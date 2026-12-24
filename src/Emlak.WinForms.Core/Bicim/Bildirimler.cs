@@ -6,10 +6,21 @@ namespace Emlak.WinForms.Core.Bicim;
 
 public enum BildirimTuru { Randevu, Talep, Ilan }
 
-/// <summary>Zil menüsünde listelenen tek bir bildirim. <see cref="Anahtar"/> aynı olay için her yenilemede aynıdır (okundu takibi için).</summary>
-public sealed record Bildirim(string Anahtar, BildirimTuru Tur, string Baslik, string Aciklama);
+public enum HedefSayfa { BekleyenRandevular, OnayliRandevular, Ilanlar, Musteriler }
 
-/// <summary>Zil için bildirimleri üretir: bugünkü randevular, bekleyen talepler ve ilgi gören ama randevusu olmayan ilanlar.</summary>
+/// <summary>Bir bildirimin, özet kartının ya da liste satırının tıklanınca götürdüğü yer. KayitId boşsa yalnızca sayfa açılır.</summary>
+public sealed record KayitHedefi(HedefSayfa Sayfa, int? KayitId = null);
+
+/// <summary>
+/// Zil menüsünde listelenen tek bir bildirim. <see cref="Anahtar"/> aynı olay için her yenilemede aynıdır (okundu takibi için).
+/// <see cref="Sessiz"/> bildirim listede görünür ama okunmamış sayısına (rozete) katılmaz.
+/// </summary>
+public sealed record Bildirim(string Anahtar, BildirimTuru Tur, string Baslik, string Aciklama, KayitHedefi Hedef, bool Sessiz = false);
+
+/// <summary>
+/// Zil için bildirimleri üretir: bugünkü randevular, bekleyen talepler ve (tek satırda, rozete katılmadan) ilgi gören
+/// ama randevusu olmayan ilanların özeti.
+/// </summary>
 public static class BildirimOlusturucu
 {
     public static IReadOnlyList<Bildirim> Olustur(IEnumerable<RandevuSatiri> randevular, IEnumerable<IlanIlgiDto> ilgi, DateTime simdi)
@@ -23,26 +34,34 @@ public static class BildirimOlusturucu
         {
             sonuc.Add(new Bildirim($"randevu:{r.Id}:{r.Baslangic.Ticks}", BildirimTuru.Randevu,
                 $"Bugün {r.Baslangic:HH:mm} - {r.TalepEden}",
-                $"{r.IlanBaslik} · {KalanSure.Metin(r.Baslangic, simdi)}"));
+                $"{r.IlanBaslik} · {KalanSure.Metin(r.Baslangic, simdi)}",
+                new KayitHedefi(HedefSayfa.OnayliRandevular, r.Id)));
         }
 
         foreach (var r in liste.Where(r => r.DurumDeger == RandevuDurumu.Bekliyor && r.Bitis > simdi).OrderBy(r => r.Baslangic))
         {
             sonuc.Add(new Bildirim($"talep:{r.Id}", BildirimTuru.Talep,
                 $"Bekleyen talep: {r.TalepEden}",
-                $"{r.IlanBaslik} · {r.Baslangic:dd.MM.yyyy HH:mm}"));
+                $"{r.IlanBaslik} · {r.Baslangic:dd.MM.yyyy HH:mm}",
+                new KayitHedefi(HedefSayfa.BekleyenRandevular, r.Id)));
         }
 
         // Randevu sayılan talepler bekleyen ve onaylı olanlardır; reddedilen/iptal edilenler ilgi sayılmaz.
         var randevulu = liste.Where(r => r.DurumDeger is RandevuDurumu.Bekliyor or RandevuDurumu.Onaylandi)
             .Select(r => r.IlanId).ToHashSet();
-        foreach (var i in ilgi
-                     .Where(i => i.Goruntulenme >= IlanAnalizci.AzIlgiEsigi && !randevulu.Contains(i.IlanId))
-                     .OrderByDescending(i => i.Goruntulenme))
+        var randevusuz = ilgi
+            .Where(i => i.Goruntulenme >= IlanAnalizci.AzIlgiEsigi && !randevulu.Contains(i.IlanId))
+            .OrderByDescending(i => i.Goruntulenme)
+            .ToList();
+        if (randevusuz.Count > 0)
         {
-            sonuc.Add(new Bildirim($"ilan:{i.IlanId}", BildirimTuru.Ilan,
-                $"İlan randevu almıyor: {i.Baslik}",
-                $"{i.Goruntulenme} görüntülenme, {i.Favori} favori; henüz randevu yok."));
+            var ilk = randevusuz[0];
+            sonuc.Add(new Bildirim("ilan-ozeti", BildirimTuru.Ilan,
+                $"{randevusuz.Count} ilan ilgi görüyor ama randevu almıyor",
+                (randevusuz.Count > 1 ? "En çok bakılan: " : "") + $"{ilk.Baslik} ({ilk.Goruntulenme} görüntülenme)",
+                // Tek ilan varsa doğrudan onun ayrıntısına, birden çoksa ilan listesine gidilir.
+                new KayitHedefi(HedefSayfa.Ilanlar, randevusuz.Count == 1 ? ilk.IlanId : null),
+                Sessiz: true));
         }
 
         return sonuc;
@@ -56,7 +75,7 @@ public sealed class BildirimTakibi
 
     public IReadOnlyList<Bildirim> Bildirimler { get; private set; } = Array.Empty<Bildirim>();
 
-    public int OkunmamisSayisi => Bildirimler.Count(b => !_okunan.Contains(b.Anahtar));
+    public int OkunmamisSayisi => Bildirimler.Count(Okunmamis);
 
     public void Guncelle(IReadOnlyList<Bildirim> yeni)
     {
@@ -65,7 +84,7 @@ public sealed class BildirimTakibi
         _okunan.IntersectWith(yeni.Select(b => b.Anahtar));
     }
 
-    public bool Okunmamis(Bildirim b) => !_okunan.Contains(b.Anahtar);
+    public bool Okunmamis(Bildirim b) => !b.Sessiz && !_okunan.Contains(b.Anahtar);
 
     public void HepsiniOkunduYap()
     {

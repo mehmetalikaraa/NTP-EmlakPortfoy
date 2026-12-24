@@ -28,12 +28,12 @@ public abstract class ModulKontrolu : XtraUserControl, IModul
         {
             Dock = DockStyle.Fill,
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Padding = new Padding(28, 4, 28, 24)
+            Padding = Tasarim.Olcek(new Padding(28, 4, 28, 24))
         };
         IcerikAlani.Appearance.BackColor = Tasarim.Zemin;
         IcerikAlani.Appearance.Options.UseBackColor = true;
 
-        _baslikEtiketi = new LabelControl { Text = baslik, AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Top, Height = 40 };
+        _baslikEtiketi = new LabelControl { Text = baslik, AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Top, Height = Tasarim.Olcek(40) };
         _baslikEtiketi.Appearance.Font = Tasarim.Font(21f, FontStyle.Bold);
         _baslikEtiketi.Appearance.ForeColor = Tasarim.Yazi;
         _baslikEtiketi.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
@@ -43,7 +43,7 @@ public abstract class ModulKontrolu : XtraUserControl, IModul
         alt.Appearance.ForeColor = Tasarim.YaziSoluk;
         alt.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Top;
 
-        _yukleniyorEtiketi = new LabelControl { Text = "Yükleniyor…", AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Right, Width = 120, Visible = false };
+        _yukleniyorEtiketi = new LabelControl { Text = "Yükleniyor…", AutoSizeMode = LabelAutoSizeMode.None, Dock = DockStyle.Right, Width = Tasarim.Olcek(120), Visible = false };
         _yukleniyorEtiketi.Appearance.ForeColor = Tasarim.Birincil;
         _yukleniyorEtiketi.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
         _yukleniyorEtiketi.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Far;
@@ -51,9 +51,9 @@ public abstract class ModulKontrolu : XtraUserControl, IModul
         var ust = new PanelControl
         {
             Dock = DockStyle.Top,
-            Height = 88,
+            Height = Tasarim.Olcek(88),
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Padding = new Padding(28, 22, 28, 4)
+            Padding = Tasarim.Olcek(new Padding(28, 22, 28, 4))
         };
         ust.Appearance.BackColor = Tasarim.Zemin;
         ust.Appearance.Options.UseBackColor = true;

@@ -37,13 +37,13 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = false;
-        ClientSize = new Size(640, 560);
+        ClientSize = Tasarim.Olcek(new Size(640, 560));
 
         Yerlesim = new LayoutControl { Dock = DockStyle.Fill };
         Dogrulama = new DXValidationProvider { ValidationMode = ValidationMode.Manual };
 
-        _kaydet = new SimpleButton { Text = "Kaydet", Width = 110, Height = 32 };
-        _iptal = new SimpleButton { Text = "Vazgeç", Width = 110, Height = 32, DialogResult = DialogResult.Cancel };
+        _kaydet = new SimpleButton { Text = "Kaydet", Size = Tasarim.Olcek(new Size(110, 36)), Margin = Tasarim.Olcek(new System.Windows.Forms.Padding(8, 0, 0, 0)) };
+        _iptal = new SimpleButton { Text = "Vazgeç", Size = Tasarim.Olcek(new Size(110, 36)), Margin = Tasarim.Olcek(new System.Windows.Forms.Padding(8, 0, 0, 0)), DialogResult = DialogResult.Cancel };
         UiYardimcisi.DugmeStili(_kaydet, true);
         UiYardimcisi.DugmeStili(_iptal, false);
         _kaydet.Click += async (_, _) => await KaydetTiklandiAsync();
@@ -54,9 +54,9 @@ public abstract class KayitDuzenleFormu<TModel> : XtraForm where TModel : class,
         var alt = new PanelControl
         {
             Dock = DockStyle.Bottom,
-            Height = 52,
+            Height = Tasarim.Olcek(56),
             BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder,
-            Padding = new System.Windows.Forms.Padding(12, 8, 12, 8)
+            Padding = Tasarim.Olcek(new System.Windows.Forms.Padding(12, 10, 12, 10))
         };
         alt.Controls.Add(dugmeAkisi);
 

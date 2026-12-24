@@ -1,14 +1,17 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using Emlak.Shared;
 using Emlak.WinForms.Altyapi;
+using Emlak.WinForms.Core.Bicim;
 using Emlak.WinForms.Core.Modeller;
+using Emlak.WinForms.Formlar;
 using DXC = DevExpress.XtraCharts;
 using Padding = System.Windows.Forms.Padding;
 
 namespace Emlak.WinForms.Moduller;
 
-/// <summary>Panel: 3 özet kartı ve bugünkü randevular; 14 günlük grafik ve ilgi listesi isteğe bağlı açılır. Veri IPanelServisi'nden gelir.</summary>
+/// <summary>Panel: 3 özet kartı ve bugünkü randevular; 14 günlük grafik ve ilgi listesi isteğe bağlı açılır. Kartlar ve satırlar ilgili kayda götürür. Veri IPanelServisi'nden gelir.</summary>
 public sealed class PanelModulu : ModulKontrolu
 {
     private readonly OzetKarti _kartBekleyen = new("Bekleyen randevu", Tasarim.IkSaat, Tasarim.Turuncu);
@@ -18,13 +21,18 @@ public sealed class PanelModulu : ModulKontrolu
     private readonly GridControl _ilgiGrid;
     private readonly GridControl _bugunGrid;
 
-    public PanelModulu(UygulamaBaglami baglam) : base(baglam, "Panel")
+    /// <param name="git">Kart ya da randevu satırına tıklanınca ilgili sayfayı açan gezinme işlemi (ana form verir).</param>
+    public PanelModulu(UygulamaBaglami baglam, Func<KayitHedefi, Task> git) : base(baglam, "Panel")
     {
+        _kartBekleyen.Click += async (_, _) => await git(new KayitHedefi(HedefSayfa.BekleyenRandevular));
+        _kartAktif.Click += async (_, _) => await git(new KayitHedefi(HedefSayfa.Ilanlar));
+        _kartMusteri.Click += async (_, _) => await git(new KayitHedefi(HedefSayfa.Musteriler));
+
         var kartlar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = Color.Transparent };
         for (int i = 0; i < 3; i++) kartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         foreach (var (k, i) in new[] { (_kartBekleyen, 0), (_kartAktif, 1), (_kartMusteri, 2) })
         {
-            k.Margin = new Padding(0, 0, i == 2 ? 0 : 16, 0);
+            k.Margin = Tasarim.Olcek(new Padding(0, 0, i == 2 ? 0 : 16, 0));
             kartlar.Controls.Add(k, i, 0);
         }
 
@@ -33,6 +41,14 @@ public sealed class PanelModulu : ModulKontrolu
         UiYardimcisi.Kolon(ilgiView, nameof(IlgiSatiri.Baslik), "İlan", 260);
         UiYardimcisi.Kolon(ilgiView, nameof(IlgiSatiri.Goruntulenme), "Görüntülenme", 90);
         UiYardimcisi.Kolon(ilgiView, nameof(IlgiSatiri.Favori), "Favori", 60);
+        UiYardimcisi.BosDurum(ilgiView, "Aktif ilan yok.", Tasarim.IkEv);
+        UiYardimcisi.SatirTiklama(ilgiView, async () =>
+        {
+            if (UiYardimcisi.Secili<IlgiSatiri>(ilgiView) is not { } s) return;
+            using var f = new IlanDetayFormu(Baglam, s.IlanId);
+            f.ShowDialog(FindForm());
+            if (f.Degisti) await YenileAsync();
+        });
 
         _bugunGrid = UiYardimcisi.GridOlustur(out var bugunView);
         SadeGrid(bugunView);
@@ -41,6 +57,12 @@ public sealed class PanelModulu : ModulKontrolu
         UiYardimcisi.Kolon(bugunView, nameof(RandevuSatiri.TalepEden), "Kişi", 140);
         UiYardimcisi.Kolon(bugunView, nameof(RandevuSatiri.Telefon), "Telefon", 110);
         UiYardimcisi.Kolon(bugunView, nameof(RandevuSatiri.Durum), "Durum", 90);
+        UiYardimcisi.BosDurum(bugunView, "Bugün randevun yok", Tasarim.IkTakvim);
+        UiYardimcisi.SatirTiklama(bugunView, async () =>
+        {
+            if (UiYardimcisi.Secili<RandevuSatiri>(bugunView) is { } r)
+                await git(new KayitHedefi(r.DurumDeger == RandevuDurumu.Onaylandi ? HedefSayfa.OnayliRandevular : HedefSayfa.BekleyenRandevular, r.Id));
+        });
 
         var grafikGrubu = Grup("Son 14 gün görüntülenme", _grafik, sagBosluk: 16);
         var ilgiGrubu = Grup("En çok ilgi gören ilanlar", _ilgiGrid);
@@ -54,17 +76,17 @@ public sealed class PanelModulu : ModulKontrolu
 
         // Ana ekran sade: 3 özet kartı + bugünkü randevular. Grafik ve ilgi listesi "İlgi ayrıntıları" düğmesiyle açılır.
         var ana = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = Color.Transparent };
-        ana.RowStyles.Add(new RowStyle(SizeType.Absolute, 104f));
+        ana.RowStyles.Add(new RowStyle(SizeType.Absolute, Tasarim.Olcek(104f)));
         ana.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-        ana.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
+        ana.RowStyles.Add(new RowStyle(SizeType.Absolute, Tasarim.Olcek(52f)));
         ana.RowStyles.Add(new RowStyle(SizeType.Absolute, 0f));
         orta.Visible = false;
         var ayrinti = UiYardimcisi.Dugme("İlgi ayrıntıları ▾", () => Task.CompletedTask, 190);
-        ayrinti.Margin = new Padding(0, 14, 0, 0);
+        ayrinti.Location = new Point(0, Tasarim.Olcek(14));
         ayrinti.Click += (_, _) =>
         {
             orta.Visible = !orta.Visible;
-            ana.RowStyles[3].Height = orta.Visible ? 300f : 0f;
+            ana.RowStyles[3].Height = orta.Visible ? Tasarim.Olcek(300f) : 0f;
             ayrinti.Text = orta.Visible ? "İlgi ayrıntıları ▴" : "İlgi ayrıntıları ▾";
         };
         var ayrintiSatiri = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
@@ -85,12 +107,12 @@ public sealed class PanelModulu : ModulKontrolu
         v.OptionsFind.AlwaysVisible = false;
         v.OptionsFind.AllowFindPanel = false;
         v.OptionsView.ShowColumnHeaders = true;
-        v.RowHeight = 36;
+        v.RowHeight = Tasarim.Olcek(36);
     }
 
     private static KartPaneli Grup(string baslik, Control icerik, int sagBosluk = 0)
     {
-        var k = new KartPaneli(baslik) { Dock = DockStyle.Fill, Margin = new Padding(0, 16, sagBosluk, 0) };
+        var k = new KartPaneli(baslik) { Dock = DockStyle.Fill, Margin = Tasarim.Olcek(new Padding(0, 16, sagBosluk, 0)) };
         icerik.Dock = DockStyle.Fill;
         k.Controls.Add(icerik);
         return k;
@@ -120,7 +142,7 @@ public sealed class PanelModulu : ModulKontrolu
             xy.AxisY.NumericScaleOptions.GridAlignment = DXC.NumericGridAlignment.Ones;
             xy.AxisY.NumericScaleOptions.AutoGrid = false;
             xy.AxisY.NumericScaleOptions.CustomGridAlignment = 1;
-            xy.AxisY.GridLines.Color = Color.FromArgb(235, 239, 244);
+            xy.AxisY.GridLines.Color = Tasarim.Kenar;
             xy.AxisY.Label.TextColor = Tasarim.YaziSoluk;
             xy.AxisX.Label.TextColor = Tasarim.YaziSoluk;
             xy.AxisX.GridLines.Visible = false;

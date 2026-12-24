@@ -142,8 +142,8 @@ internal static class Program
     {
         try
         {
-            UserLookAndFeel.Default.SetSkinStyle(string.IsNullOrWhiteSpace(tema) ? UygulamaTercihleri.VarsayilanTema : tema);
-            if (string.IsNullOrWhiteSpace(tema) || tema == UygulamaTercihleri.VarsayilanTema) Tasarim.VurguRengiUygula();
+            // Listede olmayan (ör. eski sürümde seçilmiş koyu) tema yerine varsayılan açılır.
+            UserLookAndFeel.Default.SetSkinStyle(TemaSecenekleri.Gecerli(tema));
         }
         catch (Exception)
         {

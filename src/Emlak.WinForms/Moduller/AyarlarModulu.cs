@@ -1,6 +1,4 @@
-using DevExpress.Skins;
 using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraLayout;
 using Emlak.WinForms.Altyapi;
 using Emlak.WinForms.Core.Ayarlar;
@@ -12,7 +10,7 @@ namespace Emlak.WinForms.Moduller;
 /// <summary>Ayarlar: bağlantı bilgileri, görünüm (skin), emlakçı adı ve ilan sayfası adresi, yapay zeka durumu.</summary>
 public sealed class AyarlarModulu : ModulKontrolu
 {
-    private readonly ComboBoxEdit _tema = new();
+    private readonly ComboBoxEdit _tema = UiYardimcisi.SecenekKutusu(TemaSecenekleri.Hepsi);
     private readonly TextEdit _emlakci = new();
     private readonly TextEdit _genelUrl = new();
 
@@ -35,14 +33,8 @@ public sealed class AyarlarModulu : ModulKontrolu
         };
         yerlesim.AddItem("", not).TextVisible = false;
 
-        _tema.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
-        foreach (SkinContainer s in SkinManager.Default.Skins)
-            _tema.Properties.Items.Add(s.SkinName);
-        _tema.EditValue = baglam.Tercihler.Tema;
-        _tema.SelectedIndexChanged += (_, _) =>
-        {
-            if (_tema.EditValue is string ad) Program.TemaUygula(ad);
-        };
+        UiYardimcisi.SecimAyarla(_tema, TemaSecenekleri.Gecerli(baglam.Tercihler.Tema));
+        _tema.SelectedIndexChanged += (_, _) => Program.TemaUygula(UiYardimcisi.SecimOku<string>(_tema));
         yerlesim.AddItem("Görünüm teması", _tema);
 
         _emlakci.Text = baglam.Tercihler.EmlakciAdi;
@@ -61,7 +53,7 @@ public sealed class AyarlarModulu : ModulKontrolu
         yerlesim.AddItem("", klasor).TextVisible = false;
         yerlesim.EndUpdate();
 
-        var kart = new KartPaneli("Tercihler", 10) { Dock = DockStyle.Left, Width = 820 };
+        var kart = new KartPaneli("Tercihler", 10) { Dock = DockStyle.Left, Width = Tasarim.Olcek(820) };
         kart.Controls.Add(yerlesim);
         IcerikAlani.Controls.Add(kart);
     }
@@ -86,7 +78,7 @@ public sealed class AyarlarModulu : ModulKontrolu
             var t = Baglam.Tercihler;
             t.EmlakciAdi = _emlakci.Text.Trim();
             t.GenelUrl = _genelUrl.Text.Trim();
-            if (_tema.EditValue is string ad) t.Tema = ad;
+            t.Tema = UiYardimcisi.SecimOku<string>(_tema);
             Baglam.TercihDeposu.Kaydet(t);
             Mesajlar.Bilgi("Tercihler kaydedildi.");
         }

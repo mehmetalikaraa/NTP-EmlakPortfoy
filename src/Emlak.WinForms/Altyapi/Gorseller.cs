@@ -10,7 +10,8 @@ namespace Emlak.WinForms.Altyapi;
 /// </summary>
 public static class Gorseller
 {
-    public static readonly Size KapakBoyutu = new(150, 100);
+    /// <summary>Liste satırındaki küçük kapak; ekran ölçeğine çevrilmiş pikseldir.</summary>
+    public static readonly Size KapakBoyutu = Tasarim.Olcek(new Size(150, 100));
 
     /// <summary>İlan kartları için büyük kapak (2x çözünürlük, yüksek DPI'da keskin kalsın).</summary>
     public static readonly Size KartKapakBoyutu = new(600, 360);
@@ -86,10 +87,10 @@ public static class Gorseller
         var bmp = new Bitmap(KapakBoyutu.Width, KapakBoyutu.Height);
         using (var g = Graphics.FromImage(bmp))
         {
-            g.Clear(Color.FromArgb(236, 239, 243));
+            g.Clear(Tasarim.YerTutucu);
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            using var f = new Font("Segoe UI", 9f);
-            using var b = new SolidBrush(Color.FromArgb(120, 128, 140));
+            using var f = new Font("Segoe UI", 9f); // arka planda da çağrıldığı için ortak yazı önbelleği kullanılmaz
+            using var b = new SolidBrush(Tasarim.YaziSoluk);
             using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
             g.DrawString("Fotoğraf yok", f, b, new RectangleF(0, 0, KapakBoyutu.Width, KapakBoyutu.Height), sf);
         }

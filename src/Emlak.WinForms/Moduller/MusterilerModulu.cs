@@ -10,6 +10,8 @@ public sealed class MusterilerModulu : KayitListesiModulu<MusteriSatiri>
 {
     public MusterilerModulu(UygulamaBaglami baglam) : base(baglam, "Müşteriler", "müşteri") => Kur();
 
+    protected override string? BosDurumIkonu => Tasarim.IkKisiler;
+
     protected override void KolonlariOlustur(GridView view)
     {
         var ad = UiYardimcisi.Kolon(view, nameof(MusteriSatiri.AdSoyad), "Ad soyad", 180);
