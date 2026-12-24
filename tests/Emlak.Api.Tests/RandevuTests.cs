@@ -77,6 +77,25 @@ public class RandevuTests
     }
 
     [Fact]
+    public async Task Randevusu_olan_ilan_onaysiz_silinmez_satilinca_randevu_iptal_olur()
+    {
+        var (admin, ilan) = await HazirlaAsync();
+        var ekle = await admin.PostAsJsonAsync("/api/randevular", new RandevuEkleDto { IlanId = ilan.Id, TalepEdenAd = "A", TalepEdenTelefon = "1234567", Baslangic = GelecekSlot(20) }, ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Created, ekle.StatusCode);
+        var id = (await ekle.Content.ReadFromJsonAsync<RandevuDto>(ApiFactory.Json))!.Id;
+
+        var red = await admin.DeleteAsync($"/api/ilanlar/{ilan.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, red.StatusCode);
+        Assert.Contains("1 randevu", await red.Content.ReadAsStringAsync());
+
+        (await admin.PatchAsJsonAsync($"/api/ilanlar/{ilan.Id}/durum", new DurumDegistirDto(IlanDurumu.Satildi), ApiFactory.Json)).EnsureSuccessStatusCode();
+        var liste = (await admin.GetFromJsonAsync<List<RandevuDto>>("/api/randevular", ApiFactory.Json))!;
+        Assert.Equal(RandevuDurumu.Iptal, liste.Single(r => r.Id == id).Durum);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/ilanlar/{ilan.Id}?onay=true")).StatusCode);
+    }
+
+    [Fact]
     public async Task Slotlar_dolu_saati_gostermez_ve_red_sonrasi_yeniden_acilir()
     {
         var (admin, ilan) = await HazirlaAsync();

@@ -428,7 +428,8 @@ public sealed class KartListesi : FlowLayoutPanel
                 var satir = s;
                 var kart = new IlanKarti(satir, () => resimGetir(satir));
                 kart.SahipTiklandi += s => SahipTiklandi?.Invoke(s);
-                kart.MouseEnter += (_, _) => { if (!Focused) Focus(); };
+                // Fare tekerleği çalışsın diye odak alınır; kullanıcı arama kutusuna yazıyorsa odağı çalınmaz.
+                kart.MouseEnter += (_, _) => { if (!Focused && !YaziliyorMu()) Focus(); };
                 kart.MouseDown += (_, e) =>
                 {
                     Sec(kart);
@@ -443,6 +444,14 @@ public sealed class KartListesi : FlowLayoutPanel
         }
         finally { ResumeLayout(true); }
         Yerlestir();
+    }
+
+    /// <summary>Odak şu an arama kutusu, fiyat gibi bir giriş alanında mı?</summary>
+    private bool YaziliyorMu()
+    {
+        Control? odak = FindForm();
+        while (odak is ContainerControl { ActiveControl: { } ic }) odak = ic;
+        return odak is TextBoxBase or DevExpress.XtraEditors.BaseEdit;
     }
 
     private void Sec(IlanKarti kart, bool bildir = true)

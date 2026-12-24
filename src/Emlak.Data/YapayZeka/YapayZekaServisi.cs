@@ -41,7 +41,7 @@ public sealed class YapayZekaServisi : IYapayZekaServisi
             "SADECE tek bir JSON nesnesi döndür, başka metin veya kod bloğu yazma. Alanlar: " +
             "tur (\"satilik\" veya \"kiralik\"), minFiyat, maxFiyat (TL, sayı), il, ilce, minOda, maxOda (tam sayı), " +
             "minM2, maxM2 (tam sayı), tip (\"daire\", \"villa\", \"arsa\" veya \"isyeri\"). " +
-            "Metinde belirtilmeyen alanı null yap, tahmin etme. \"3+1\" gibi ifadede oda sayısı 3'tür (oda sayısı salon hariç sayılır). " +
+            "Metinde belirtilmeyen alanı null yap, tahmin etme. Oda sayısı salon dahil TOPLAM odadır: \"3+1\" için minOda ve maxOda 4, \"2+1\" için 3, \"1+0\" veya stüdyo için 1. " +
             GuvenlikNotu;
         var kullanici = $"<kullanici_metni>\n{Etiketsiz(Kirp(metin), "kullanici_metni")}\n</kullanici_metni>";
 
@@ -206,6 +206,7 @@ public sealed class YapayZekaServisi : IYapayZekaServisi
         sb.AppendLine("<musteri_verisi>");
         sb.AppendLine($"Ad: {Etiketsiz(musteri.AdSoyad, "musteri_verisi")}");
         if (musteri.ArananTur is not null) sb.AppendLine($"Aranan tür: {musteri.ArananTur}");
+        if (musteri.ArananTip is not null) sb.AppendLine($"Aranan tip: {musteri.ArananTip}");
         if (musteri.MinFiyat is not null || musteri.MaxFiyat is not null) sb.AppendLine($"Bütçe: {musteri.MinFiyat?.ToString("0") ?? "-"} - {musteri.MaxFiyat?.ToString("0") ?? "-"} TL");
         if (!string.IsNullOrWhiteSpace(musteri.ArananIl) || !string.IsNullOrWhiteSpace(musteri.ArananIlce)) sb.AppendLine($"Bölge: {Etiketsiz(musteri.ArananIl + " " + musteri.ArananIlce, "musteri_verisi").Trim()}");
         if (musteri.MinOda is not null || musteri.MaxOda is not null) sb.AppendLine($"Oda: {musteri.MinOda?.ToString() ?? "-"} - {musteri.MaxOda?.ToString() ?? "-"}");

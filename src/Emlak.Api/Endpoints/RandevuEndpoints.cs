@@ -24,32 +24,17 @@ public static class RandevuEndpoints
             return Results.Ok((await s.OrderBy(r => r.Baslangic).ToListAsync()).Select(r => r.ToDto()));
         });
 
-        g.MapPost("", async (RandevuEkleDto d, EmlakDbContext db) =>
+        // Kurallar masaüstüyle ortaktır (IRandevuServisi); hatalar Program.cs'te HTTP koduna çevrilir.
+        g.MapPost("", async (RandevuEkleDto d, IRandevuServisi randevular, CancellationToken ct) =>
         {
-            var ilan = await db.Ilanlar.AsNoTracking().FirstOrDefaultAsync(i => i.Id == d.IlanId);
-            if (ilan is null) return Yardimcilar.Hata(400, "İlan bulunamadı.");
-            if (ilan.EmlakciId != db.AktifEmlakciId)
-                return Yardimcilar.Hata(403, "Bu ilan başka bir emlakçıya ait; randevu için ilan sahibiyle iletişime geçin.");
-            if (d.MusteriId is not null && !await db.Musteriler.AnyAsync(m => m.Id == d.MusteriId)) return Yardimcilar.Hata(400, "Müşteri bulunamadı.");
-            var bas = Zaman.UtcDuzelt(d.Baslangic);
-            var bit = Zaman.UtcDuzelt(d.Bitis ?? bas + SlotServisi.SlotSuresi);
-            if (bit <= bas) return Yardimcilar.Hata(400, "Bitiş, başlangıçtan sonra olmalı.");
-            var r = new Randevu
-            {
-                EmlakciId = ilan.EmlakciId, IlanId = d.IlanId, MusteriId = d.MusteriId, TalepEdenAd = d.TalepEdenAd.Trim(), TalepEdenTelefon = d.TalepEdenTelefon.Trim(),
-                Baslangic = bas, Bitis = bit, Durum = RandevuDurumu.Onaylandi, Not = d.Not
-            };
-            db.Randevular.Add(r);
-            try { await db.SaveChangesAsync(); }
-            catch (DbUpdateException e) when (Yardimcilar.CakismaMi(e))
-            { return Yardimcilar.Hata(409, "Bu saat aralığında başka bir randevu var."); }
+            var r = await randevular.ElleEkleAsync(d, ct);
             return Results.Created($"/api/randevular/{r.Id}", r.ToDto());
         }).Dogrula();
 
-        g.MapPatch("/{id:int}/onayla", (int id, EmlakDbContext db) => DurumDegistir(db, id, RandevuDurumu.Onaylandi, RandevuDurumu.Bekliyor));
-        g.MapPatch("/{id:int}/reddet", (int id, EmlakDbContext db) => DurumDegistir(db, id, RandevuDurumu.Reddedildi, RandevuDurumu.Bekliyor));
-        g.MapPatch("/{id:int}/reddedir", (int id, EmlakDbContext db) => DurumDegistir(db, id, RandevuDurumu.Reddedildi, RandevuDurumu.Bekliyor)); // spec'teki yazım
-        g.MapPatch("/{id:int}/iptal", (int id, EmlakDbContext db) => DurumDegistir(db, id, RandevuDurumu.Iptal, RandevuDurumu.Bekliyor, RandevuDurumu.Onaylandi));
+        g.MapPatch("/{id:int}/onayla", async (int id, IRandevuServisi r, CancellationToken ct) => Results.Ok((await r.OnaylaAsync(id, ct)).ToDto()));
+        g.MapPatch("/{id:int}/reddet", async (int id, IRandevuServisi r, CancellationToken ct) => Results.Ok((await r.ReddetAsync(id, ct)).ToDto()));
+        g.MapPatch("/{id:int}/reddedir", async (int id, IRandevuServisi r, CancellationToken ct) => Results.Ok((await r.ReddetAsync(id, ct)).ToDto())); // spec'teki yazım
+        g.MapPatch("/{id:int}/iptal", async (int id, IRandevuServisi r, CancellationToken ct) => Results.Ok((await r.IptalAsync(id, ct)).ToDto()));
 
         g.MapPost("/{id:int}/musteri", async (int id, IRandevuServisi randevular, CancellationToken ct) =>
         {
@@ -79,15 +64,5 @@ public static class RandevuEndpoints
             await tx.CommitAsync();
             return Results.Ok(liste);
         });
-    }
-
-    private static async Task<IResult> DurumDegistir(EmlakDbContext db, int id, RandevuDurumu yeni, params RandevuDurumu[] izinliOnceki)
-    {
-        var r = await db.Randevular.Include(x => x.Ilan).FirstOrDefaultAsync(x => x.Id == id);
-        if (r is null) return Yardimcilar.Hata(404, "Randevu bulunamadı.");
-        if (!izinliOnceki.Contains(r.Durum)) return Yardimcilar.Hata(409, "Randevunun mevcut durumu bu işleme izin vermiyor.");
-        r.Durum = yeni;
-        await db.SaveChangesAsync();
-        return Results.Ok(r.ToDto());
     }
 }

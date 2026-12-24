@@ -84,7 +84,10 @@
   function oturumuKapat() {
     [TOKEN_ANAHTARI, AD_ANAHTARI, BITIS_ANAHTARI, ID_ANAHTARI, OKUNAN_ANAHTARI].forEach((k) => localStorage.removeItem(k));
   }
+  let gezinti = 0; // her sayfa geçişinde artar
   async function istek(yol, { method = 'GET', govde, form, blob } = {}) {
+    // Terk edilen sayfanın geç gelen okuması hiç sonuçlanmaz; böylece yeni açılan sayfanın üstüne yazamaz.
+    const sira = gezinti, eskidi = () => method === 'GET' && sira !== gezinti, bekletme = () => new Promise(() => {});
     const basliklar = {};
     const token = localStorage.getItem(TOKEN_ANAHTARI);
     if (token) basliklar.Authorization = 'Bearer ' + token;
@@ -93,11 +96,12 @@
     else if (govde !== undefined) { basliklar['Content-Type'] = 'application/json'; body = JSON.stringify(govde); }
     let yanit;
     try { yanit = await fetch('/api' + yol, { method, headers: basliklar, body, cache: 'no-store' }); }
-    catch { throw new ApiHatasi('Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.', 0); }
+    catch { if (eskidi()) return bekletme(); throw new ApiHatasi('Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.', 0); }
     if (yanit.status === 401 && yol !== '/auth/login') {
       oturumuKapat(); location.hash = '#/giris';
       throw new ApiHatasi('Oturum süresi doldu, tekrar giriş yapın.', 401);
     }
+    if (eskidi()) return bekletme();
     if (!yanit.ok) {
       let mesaj = 'İşlem başarısız (' + yanit.status + ').';
       try {
@@ -109,7 +113,8 @@
     }
     if (blob) return { blob: await yanit.blob(), ad: (/filename="?([^";]+)"?/.exec(yanit.headers.get('Content-Disposition') || '') || [])[1] };
     if (yanit.status === 204) return null;
-    return yanit.json();
+    const sonuc = await yanit.json();
+    return eskidi() ? bekletme() : sonuc;
   }
 
   // ---------- genel bileşenler ----------
@@ -129,9 +134,16 @@
   function fotoBuyut(urller, baslangic) {
     const liste = urller.filter(Boolean);
     if (!liste.length) return;
-    const kap = h('div', { class: 'fotoperde', onclick: () => kap.remove() },
+    // Geçmişe bir adım eklenir ki telefonun geri tuşu sayfayı değil fotoğrafı kapatsın.
+    let kapaniyor = false;
+    const kapat = () => { if (!kapaniyor) { kapaniyor = true; history.back(); } };
+    const tus = (e) => { if (e.key === 'Escape') kapat(); };
+    history.pushState({ foto: true }, '');
+    document.addEventListener('keydown', tus);
+    window.addEventListener('popstate', () => { kap.remove(); document.removeEventListener('keydown', tus); }, { once: true });
+    const kap = h('div', { class: 'fotoperde', onclick: kapat },
       h('div', { class: 'fotoserit' }, liste.map((u) => h('img', { src: u, alt: '' }))),
-      h('button', { type: 'button', class: 'fotokapat', 'aria-label': 'Kapat', onclick: () => kap.remove() }, '×'));
+      h('button', { type: 'button', class: 'fotokapat', 'aria-label': 'Kapat' }, '×'));
     document.body.appendChild(kap);
     kap.querySelector('.fotoserit').scrollLeft = kap.clientWidth * (baslangic || 0);
   }
@@ -160,6 +172,15 @@
       try { document.execCommand('copy'); bildir('Bağlantı kopyalandı'); } catch { bildir('Kopyalanamadı: ' + metin); }
       t.remove();
     }
+  }
+
+  /** Tarihi geçtiği hâlde yanıtlanmamış talep: artık onaylanamaz, bekleyen sayılmaz. */
+  const suresiGecti = (r) => r.durum === 'bekliyor' && new Date(r.bitis) <= new Date();
+  /** İlan kapanırken (satıldı/kiralandı) açık randevusu varsa sorar; sunucu bu randevuları iptal eder. */
+  async function kapatmaOnayi(ilanId, yeniDurum) {
+    if (!ilanId || (yeniDurum !== 'satildi' && yeniDurum !== 'kiralandi')) return true;
+    const acik = (await istek('/randevular')).filter((r) => r.ilanId === ilanId && (r.durum === 'bekliyor' || r.durum === 'onaylandi') && new Date(r.bitis) > new Date()).length;
+    return acik === 0 || confirm('Bu ilanın ' + acik + ' açık randevusu var; ilan ' + DURUM[yeniDurum].toLocaleLowerCase('tr-TR') + ' olunca iptal edilecek. Devam edilsin mi?');
   }
 
   // ---------- giriş ----------
@@ -276,9 +297,19 @@
     const durum = h('select', { onchange: async (ev) => {
       if (ev.target.value === kapanis && ilan.durum !== kapanis) { kapatYeri.replaceChildren(satisKapatFormu(ilan, kapanis, () => { kapatYeri.replaceChildren(); durum.value = ilan.durum; })); return; }
       kapatYeri.replaceChildren();
-      try { await istek('/ilanlar/' + id + '/durum', { method: 'PATCH', govde: { durum: ev.target.value } }); ilan.durum = ev.target.value; bildir('Durum güncellendi'); }
+      try {
+        if (!await kapatmaOnayi(id, ev.target.value)) { ev.target.value = ilan.durum; return; }
+        ilan.durum = (await istek('/ilanlar/' + id + '/durum', { method: 'PATCH', govde: { durum: ev.target.value } })).durum; bildir('Durum güncellendi'); bildirimleriYukle();
+      }
       catch (e) { bildir(e.message); ev.target.value = ilan.durum; }
     } }, secenekler(DURUM, ilan.durum));
+    // Durumu başka yerden kapatılmış ilanın satış bilgisi sonradan da girilebilsin.
+    if (benim && ilan.durum === kapanis) istek('/satislar').then((s) => {
+      if (s.some((x) => x.ilanId === ilan.id)) return;
+      const ac = h('button', { type: 'button', class: 'ikincil', onclick: () => kapatYeri.replaceChildren(satisKapatFormu(ilan, kapanis, () => kapatYeri.replaceChildren(ac))) },
+        ilan.tur === 'satilik' ? 'Satış bilgilerini gir' : 'Kiralama bilgilerini gir');
+      if (!kapatYeri.hasChildNodes()) kapatYeri.replaceChildren(ac);
+    }).catch(() => {});
     const eslesenYeri = h('div', null, h('div', { class: 'soluk' }, 'Yükleniyor…'));
     istek('/ilanlar/' + id + '/eslesen-musteriler').then((m) => {
       eslesenYeri.replaceChildren(...(m.length ? m.map((x) => h('a', { class: 'satir', href: '#/musteri/' + x.musteri.id, style: 'padding:6px 0;text-decoration:none;color:inherit' },
@@ -310,7 +341,15 @@
         h('a', { class: 'dugme', href: '#/ilan-duzenle/' + id }, 'Düzenle'),
         h('button', { class: 'tehlike', onclick: async () => {
           if (!confirm('Bu ilan ve fotoğrafları silinsin mi?')) return;
-          try { await istek('/ilanlar/' + id, { method: 'DELETE' }); bildir('İlan silindi'); location.hash = '#/ilanlar'; } catch (e) { bildir(e.message); }
+          try {
+            try { await istek('/ilanlar/' + id, { method: 'DELETE' }); }
+            catch (e) { // 409: ilanın randevu kayıtları var, ayrıca onay ister
+              if (e.durum !== 409) throw e;
+              if (!confirm(e.message + ' Yine de silinsin mi?')) return;
+              await istek('/ilanlar/' + id + '?onay=true', { method: 'DELETE' });
+            }
+            bildir('İlan silindi'); location.hash = '#/ilanlar';
+          } catch (e) { bildir(e.message); }
         } }, 'Sil')));
   }
 
@@ -335,10 +374,13 @@
     const hataYeri = h('div');
     const kaydet = h('button', { type: 'submit' }, satis ? 'Satışı kaydet' : 'Kiralamayı kaydet');
     const yalniz = h('button', { type: 'button', class: 'ikincil' }, 'Yalnızca durumu değiştir');
+    const dugmeler = (kapali) => { kaydet.disabled = yalniz.disabled = kapali; };
     async function calistir(is, mesaj) {
-      hataYeri.replaceChildren(); kaydet.disabled = yalniz.disabled = true;
-      try { await is(); bildir(mesaj); yenile(); }
-      catch (e) { hataYeri.replaceChildren(hataKutusu(e)); kaydet.disabled = yalniz.disabled = false; }
+      hataYeri.replaceChildren(); dugmeler(true);
+      try {
+        if (ilan.durum !== kapanis && !await kapatmaOnayi(ilan.id, kapanis)) { dugmeler(false); return; }
+        await is(); bildir(mesaj); bildirimleriYukle(); yenile();
+      } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); dugmeler(false); }
     }
     yalniz.addEventListener('click', () => calistir(() => istek('/ilanlar/' + ilan.id + '/durum', { method: 'PATCH', govde: { durum: kapanis } }), 'Durum güncellendi'));
     return h('form', { class: 'satis-kapat', onsubmit: (ev) => {
@@ -392,8 +434,8 @@
   function leafletYukle() {
     if (window.L) return Promise.resolve();
     return leafletSozu || (leafletSozu = new Promise((tamam, hata) => {
-      const css = h('link', { rel: 'stylesheet', href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=', crossOrigin: '' });
-      const js = h('script', { src: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=', crossOrigin: '' });
+      const css = h('link', { rel: 'stylesheet', href: '/lib/leaflet/leaflet.css?v=1.9.4' });
+      const js = h('script', { src: '/lib/leaflet/leaflet.js?v=1.9.4' });
       js.onload = () => tamam(); js.onerror = () => { leafletSozu = null; hata(new Error('leaflet')); };
       document.head.append(css, js);
     }));
@@ -477,9 +519,11 @@
         baslik: f.baslik.value.trim(), aciklama: metinOrNull(f.aciklama.value), tur: f.tur.value, tip: f.tip.value, fiyat: sayiOrNull(f.fiyat.value) ?? 0,
         il: f.il.value.trim(), ilce: f.ilce.value.trim(), mahalle: metinOrNull(f.mahalle.value), odaSayisi: metinOrNull(f.odaSayisi.value),
         m2: sayiOrNull(f.m2.value), binaYasi: sayiOrNull(f.binaYasi.value), kat: sayiOrNull(f.kat.value), durum: f.durum.value,
-        evSahibiId: i.evSahibiId ?? null, enlem, boylam
+        evSahibiId: i.evSahibiId ?? null, enlem, boylam,
+        bilinenGuncelleme: i.guncellemeTarihi ?? null // başka yerden değiştirildiyse sunucu reddeder
       };
       try {
+        if (govde.durum !== i.durum && !await kapatmaOnayi(id, govde.durum)) { kaydet.disabled = false; return; }
         const kayit = id ? await istek('/ilanlar/' + id, { method: 'PUT', govde }) : await istek('/ilanlar', { method: 'POST', govde });
         let basarisiz = 0;
         for (const d of kuyruk) {
@@ -555,7 +599,7 @@
       } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); }
       guncelle();
     });
-    const bilgi = [['Telefon', m.telefon], ['E-posta', m.email], ['Aranan', [m.arananTur ? TUR[m.arananTur] : null, m.arananIl, m.arananIlce].filter(Boolean).join(' / ')],
+    const bilgi = [['Telefon', m.telefon], ['E-posta', m.email], ['Aranan', [m.arananTur ? TUR[m.arananTur] : null, m.arananTip ? TIP[m.arananTip] : null, m.arananIl, m.arananIlce].filter(Boolean).join(' / ')],
       ['Bütçe', (m.minFiyat != null || m.maxFiyat != null) ? para(m.minFiyat) + ' – ' + para(m.maxFiyat) : null],
       ['Oda', (m.minOda != null || m.maxOda != null) ? (m.minOda ?? '?') + ' – ' + (m.maxOda ?? '?') : null],
       ['m²', (m.minM2 != null || m.maxM2 != null) ? (m.minM2 ?? '?') + ' – ' + (m.maxM2 ?? '?') : null], ['Not', m.not]].filter(([, v]) => v);
@@ -639,6 +683,7 @@
     const f = {
       adSoyad: g('adSoyad', m.adSoyad, { required: true, maxlength: 150 }), telefon: g('telefon', m.telefon, { type: 'tel' }), email: g('email', m.email, { type: 'email' }),
       not: h('textarea', { name: 'not' }), arananTur: h('select', { name: 'arananTur' }, secenekler(TUR, m.arananTur || '', 'Farketmez')),
+      arananTip: h('select', { name: 'arananTip' }, secenekler(TIP, m.arananTip || '', 'Farketmez')),
       minFiyat: g('minFiyat', m.minFiyat, { type: 'number', inputmode: 'decimal', step: 'any' }), maxFiyat: g('maxFiyat', m.maxFiyat, { type: 'number', inputmode: 'decimal', step: 'any' }),
       arananIl: g('arananIl', m.arananIl), arananIlce: g('arananIlce', m.arananIlce),
       minOda: g('minOda', m.minOda, { type: 'number', inputmode: 'numeric' }), maxOda: g('maxOda', m.maxOda, { type: 'number', inputmode: 'numeric' }),
@@ -649,7 +694,7 @@
     const form = h('form', { onsubmit: async (ev) => {
       ev.preventDefault(); hataYeri.replaceChildren(); kaydet.disabled = true;
       const govde = { adSoyad: f.adSoyad.value.trim(), telefon: metinOrNull(f.telefon.value), email: metinOrNull(f.email.value), not: metinOrNull(f.not.value),
-        arananTur: metinOrNull(f.arananTur.value), minFiyat: sayiOrNull(f.minFiyat.value), maxFiyat: sayiOrNull(f.maxFiyat.value),
+        arananTur: metinOrNull(f.arananTur.value), arananTip: metinOrNull(f.arananTip.value), minFiyat: sayiOrNull(f.minFiyat.value), maxFiyat: sayiOrNull(f.maxFiyat.value),
         arananIl: metinOrNull(f.arananIl.value), arananIlce: metinOrNull(f.arananIlce.value), minOda: sayiOrNull(f.minOda.value), maxOda: sayiOrNull(f.maxOda.value),
         minM2: sayiOrNull(f.minM2.value), maxM2: sayiOrNull(f.maxM2.value) };
       try {
@@ -658,7 +703,7 @@
       } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); kaydet.disabled = false; }
     } },
       alan('Ad soyad', f.adSoyad), alan('Telefon', f.telefon), alan('E-posta', f.email), alan('Not', f.not),
-      alan('Aranan tür', f.arananTur),
+      h('div', { class: 'iki' }, alan('Aranan tür', f.arananTur), alan('Aranan tip', f.arananTip)),
       h('div', { class: 'iki' }, alan('Min fiyat', f.minFiyat), alan('Max fiyat', f.maxFiyat)),
       h('div', { class: 'iki' }, alan('İl', f.arananIl), alan('İlçe', f.arananIlce)),
       h('div', { class: 'iki' }, alan('Min oda', f.minOda), alan('Max oda', f.maxOda)),
@@ -679,14 +724,14 @@
       try {
         const r = await istek('/randevular' + (randevuSekme ? '?durum=' + randevuSekme : ''));
         const bugun = new Date(); bugun.setHours(0, 0, 0, 0);
-        const gorunen = randevuSekme === 'onaylandi' ? r.filter((x) => new Date(x.bitis) >= bugun) : r;
+        const gorunen = randevuSekme === 'onaylandi' ? r.filter((x) => new Date(x.bitis) >= bugun) : randevuSekme === 'bekliyor' ? r.filter((x) => !suresiGecti(x)) : r;
         liste.replaceChildren(...(gorunen.length ? gorunen.map((x) => {
           const karar = async (islem) => {
-            try { await istek('/randevular/' + x.id + '/' + islem, { method: 'PATCH' }); bildir(islem === 'onayla' ? 'Randevu onaylandı' : 'Randevu reddedildi'); yukle(); }
+            try { await istek('/randevular/' + x.id + '/' + islem, { method: 'PATCH' }); bildir(islem === 'onayla' ? 'Randevu onaylandı' : 'Randevu reddedildi'); yukle(); bildirimleriYukle(); }
             catch (e) { bildir(e.message); yukle(); }
           };
           return h('div', { class: 'kart' },
-            h('div', { class: 'satir' }, h('strong', null, tarihSaat(x.baslangic) + ' – ' + saat(x.bitis)), h('span', { class: 'rozet ' + x.durum }, RDURUM[x.durum])),
+            h('div', { class: 'satir' }, h('strong', null, tarihSaat(x.baslangic) + ' – ' + saat(x.bitis)), suresiGecti(x) ? h('span', { class: 'rozet iptal' }, 'Süresi geçti') : h('span', { class: 'rozet ' + x.durum }, RDURUM[x.durum])),
             h('div', null, x.ilanBaslik || ('İlan #' + x.ilanId)),
             h('div', { class: 'soluk' }, x.talepEdenAd, ' · ', h('a', { href: 'tel:' + telGuvenli(x.talepEdenTelefon) }, x.talepEdenTelefon)),
             x.not ? h('div', { class: 'soluk' }, x.not) : null,
@@ -698,7 +743,7 @@
                 catch (e) { bildir(e.message); }
                 yukle();
               } }, 'Müşteriye çevir') : h('a', { class: 'dugme ikincil', href: '#/musteri/' + x.musteriId }, 'Müşteri')),
-            x.durum === 'bekliyor' ? h('div', { class: 'dugme-sirasi' },
+            x.durum === 'bekliyor' && !suresiGecti(x) ? h('div', { class: 'dugme-sirasi' },
               h('button', { onclick: () => karar('onayla') }, 'Onayla'), h('button', { class: 'tehlike', onclick: () => karar('reddet') }, 'Reddet')) : null);
         }) : [h('div', { class: 'bos' }, 'Randevu yok.')]));
       } catch (e) { if (e.durum !== 401) liste.replaceChildren(hataKutusu(e)); }
@@ -730,7 +775,7 @@
         .sort((a, b) => new Date(a.baslangic) - new Date(b.baslangic)).forEach((r) => liste.push({
           anahtar: 'randevu:' + r.id + ':' + r.baslangic, tur: 'randevu', simge: '📅', href: '#/randevular',
           baslik: 'Bugün ' + saat(r.baslangic) + ' - ' + r.talepEdenAd, aciklama: r.ilanBaslik || ('İlan #' + r.ilanId) }));
-      tum.filter((r) => r.durum === 'bekliyor').sort((a, b) => new Date(a.baslangic) - new Date(b.baslangic)).forEach((r) => liste.push({
+      tum.filter((r) => r.durum === 'bekliyor' && !suresiGecti(r)).sort((a, b) => new Date(a.baslangic) - new Date(b.baslangic)).forEach((r) => liste.push({
         anahtar: 'talep:' + r.id, tur: 'talep', simge: '⏳', href: '#/randevular',
         baslik: 'Bekleyen talep: ' + r.talepEdenAd, aciklama: (r.ilanBaslik || ('İlan #' + r.ilanId)) + ' · ' + tarihSaat(r.baslangic) }));
       aramalar.forEach((g) => liste.push({
@@ -754,7 +799,10 @@
     bildirimPaneli.replaceChildren(
       h('h2', null, 'Bildirimler'),
       ...(bildirimler.length === 0 ? [h('div', { class: 'bos' }, 'Şu an yeni bildirim yok.')] :
-        bildirimler.map((b) => h('a', { class: 'bildirim ' + b.tur + (oku.has(b.anahtar) ? '' : ' yeni'), href: b.href, onclick: bildirimPaneliniKapat },
+        bildirimler.map((b) => h('a', { class: 'bildirim ' + b.tur + (oku.has(b.anahtar) ? '' : ' yeni'), href: b.href, onclick: () => {
+          bildirimPaneliniKapat();
+          if (b.tur === 'talep') { randevuSekme = 'bekliyor'; if (location.hash === b.href) yonlendir(); } // zaten randevulardaysa sekme değişsin
+        } },
           h('span', { class: 'simge', 'aria-hidden': 'true' }, b.simge),
           h('span', { class: 'metin' }, h('strong', null, b.baslik), h('span', { class: 'soluk' }, b.aciklama))))));
     bildirimPaneli.hidden = false; zilDugme.setAttribute('aria-expanded', 'true');
@@ -779,7 +827,10 @@
     [/^#\/musteri\/(\d+)$/, 'musteriler', 'Müşteri', (m) => musteriDetayEkrani(+m[1])],
     [/^#\/randevular$/, 'randevular', 'Randevular', () => randevularEkrani()]
   ];
+  // Kapalı "Diğer bilgiler" içindeki geçersiz alan görünür olsun; yoksa kaydet düğmesi sessizce hiçbir şey yapmaz.
+  document.addEventListener('invalid', (e) => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
   function yonlendir() {
+    gezinti++;
     const hash = location.hash || '#/panel';
     if (!oturumAcik()) { if (hash !== '#/giris') { location.hash = '#/giris'; return; } girisEkrani(); return; }
     if (hash === '#/giris') { location.hash = '#/panel'; return; }

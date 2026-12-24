@@ -23,6 +23,9 @@ public static class EslesmeAciklayici
         var olumlu = new List<string>();
         var eksik = new List<string>();
 
+        // Tip (uyuşmayan ilan zaten listeye girmez)
+        if (m.ArananTip is { } tip && tip == i.Tip) olumlu.Add("istediği emlak tipi");
+
         // Fiyat
         if (m.MinFiyat is null && m.MaxFiyat is null) { /* kriter yok */ }
         else if (m.MaxFiyat is { } mx && i.Fiyat > mx)

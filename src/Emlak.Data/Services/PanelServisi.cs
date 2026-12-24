@@ -37,7 +37,7 @@ public class PanelServisi : IPanelServisi
 
         return new PanelDto(
             bugunku,
-            await _randevular.SayAsync(r => r.Durum == RandevuDurumu.Bekliyor, ct),
+            await _randevular.SayAsync(r => r.Durum == RandevuDurumu.Bekliyor && r.Bitis > simdi, ct),
             await ilanlarim.CountAsync(i => i.Durum == IlanDurumu.Aktif, ct),
             await _db.Musteriler.CountAsync(ct),
             ilgi.OrderByDescending(x => x.Goruntulenme).ToList(),

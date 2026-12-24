@@ -166,7 +166,7 @@ public sealed class SohbetVerisiToplayici
         }
     }
 
-    private static bool KriteriVar(Musteri m) => m.ArananTur is not null || m.MinFiyat is not null || m.MaxFiyat is not null
+    private static bool KriteriVar(Musteri m) => m.ArananTur is not null || m.ArananTip is not null || m.MinFiyat is not null || m.MaxFiyat is not null
         || !string.IsNullOrWhiteSpace(m.ArananIl) || !string.IsNullOrWhiteSpace(m.ArananIlce)
         || m.MinOda is not null || m.MaxOda is not null || m.MinM2 is not null || m.MaxM2 is not null;
 
@@ -175,6 +175,7 @@ public sealed class SohbetVerisiToplayici
         if (!KriteriVar(m)) return "arama kriteri girilmemiş";
         var p = new List<string>();
         if (m.ArananTur is { } t) p.Add(t == IlanTuru.Satilik ? "satılık" : "kiralık");
+        if (m.ArananTip is { } tip) p.Add(tip switch { IlanTipi.Daire => "daire", IlanTipi.Villa => "villa", IlanTipi.Arsa => "arsa", _ => "işyeri" });
         var yer = Temiz($"{m.ArananIlce} {m.ArananIl}", 60);
         if (yer.Length > 0) p.Add(yer);
         if (m.MinFiyat is not null || m.MaxFiyat is not null) p.Add($"bütçe {(m.MinFiyat is { } a ? Para(a) : "-")} ile {(m.MaxFiyat is { } b ? Para(b) : "-")} arası");

@@ -72,6 +72,10 @@ public class EmlakDbContext : DbContext
         m.Entity<FiyatDegisimi>().Property(x => x.YeniFiyat).HasPrecision(16, 2);
         m.Entity<Ilan>().HasIndex(x => x.HerkeseAcikKod).IsUnique();
         m.Entity<Ilan>().Property(x => x.Fiyat).HasPrecision(16, 2);
+        // İyimser eşzamanlılık: kayıt okunduktan sonra başkası değiştirdiyse yazma reddedilir (bkz. DegismisKayit).
+        // Görüntülenme sayacı bu alanları değiştirmediği için ziyaretler düzenlemeyi engellemez.
+        m.Entity<Ilan>().Property(x => x.GuncellemeTarihi).IsConcurrencyToken();
+        m.Entity<Randevu>().Property(x => x.Durum).IsConcurrencyToken();
         m.Entity<Ilan>().HasMany(x => x.Fotograflar).WithOne(x => x.Ilan).HasForeignKey(x => x.IlanId).OnDelete(DeleteBehavior.Cascade);
         m.Entity<Ilan>().HasOne(x => x.EvSahibi).WithMany().HasForeignKey(x => x.EvSahibiId).OnDelete(DeleteBehavior.SetNull);
         m.Entity<Musteri>().Property(x => x.MinFiyat).HasPrecision(16, 2);
@@ -87,14 +91,16 @@ public class EmlakDbContext : DbContext
     {
         SahiplikDenetle();
         FiyatDegisimleriniEkle();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        try { return base.SaveChanges(acceptAllChangesOnSuccess); }
+        catch (DbUpdateConcurrencyException e) when (IlanVeyaRandevu(e)) { throw DegismisKayit(e); }
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         SahiplikDenetle();
         FiyatDegisimleriniEkle();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        try { return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
+        catch (DbUpdateConcurrencyException e) when (IlanVeyaRandevu(e)) { throw DegismisKayit(e); }
     }
 
     private readonly List<FiyatDegisimi> _bekleyenFiyatlar = new();
@@ -121,6 +127,12 @@ public class EmlakDbContext : DbContext
             _bekleyenFiyatlar.Add(degisim);
         }
     }
+
+    private static bool IlanVeyaRandevu(DbUpdateConcurrencyException e) => e.Entries.Any(x => x.Entity is Ilan or Randevu);
+
+    private static CakismaHatasi DegismisKayit(Exception? ic = null) => new(DegismisKayitMesaji, ic);
+
+    public const string DegismisKayitMesaji = "Bu kayıt siz açtıktan sonra başka bir yerden değiştirildi. Kaybolmaması için kaydedilmedi; listeyi yenileyip tekrar deneyin.";
 
     /// <summary>
     /// Yazma yetkisinin tek denetim noktası: yeni kayıtlara aktif emlakçıyı sahip olarak yazar, başka emlakçıya ait

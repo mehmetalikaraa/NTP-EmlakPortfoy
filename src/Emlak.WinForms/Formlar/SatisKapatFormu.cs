@@ -142,6 +142,13 @@ public sealed class SatisKapatFormu : KayitDuzenleFormu<SatisKapatmaModeli>
         Model.Not = _not.Text;
     }
 
+    /// <summary>Açık randevular iptal edileceği için önce sorulur.</summary>
+    protected override Task<bool> KayitOnayiAsync()
+    {
+        YalnizcaDurum = false; // "yalnızca durum" seçilip pencere kapatılmaktan vazgeçilmiş olabilir
+        return IlanKapatma.OnaylaAsync(Baglam, Model.IlanId, KomisyonHesabi.KapanisDurumu(Model.Tur));
+    }
+
     protected override Task KaydetAsync(SatisKapatmaModeli model, ServisKapsami kapsam, CancellationToken ct) =>
         kapsam.Satislar.KapatAsync(model.DtoOlustur(), ct);
 }

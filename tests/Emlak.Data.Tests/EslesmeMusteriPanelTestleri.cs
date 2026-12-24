@@ -44,6 +44,18 @@ public class EslesmeTestleri : VeritabaniTestiTabani
     }
 
     [Fact]
+    public async Task EslesenIlanlar_BaskaTipVeButceyiCokAsan_Onerilmez()
+    {
+        var daire = await Kapsam.Ilanlar.OlusturAsync(YeniIlan("Daire", 6_000_000));
+        var sinirda = await Kapsam.Ilanlar.OlusturAsync(YeniIlan("%25 üstü", 7_500_000));
+        await Kapsam.Ilanlar.OlusturAsync(YeniIlan("%25'ten fazla", 7_500_001));
+        await Kapsam.Ilanlar.OlusturAsync(YeniIlan("Arsa", 6_000_000, oda: null) with { Tip = IlanTipi.Arsa });
+        var m = await Kapsam.Musteriler.OlusturAsync(new MusteriDto { AdSoyad = "A", ArananTip = IlanTipi.Daire, MaxFiyat = 6_000_000 });
+
+        Assert.Equal(new[] { daire.Id, sinirda.Id }, (await Kapsam.Portfoy.EslesenIlanlarAsync(m.Id)).Select(x => x.Ilan.Id));
+    }
+
+    [Fact]
     public async Task EslesenMusteriler_TersYonde_Siralanir()
     {
         var ilan = await Kapsam.Ilanlar.OlusturAsync(YeniIlan("Daire", 6_000_000, oda: "3+1", m2: 130));
@@ -159,8 +171,11 @@ public class PanelServisiTestleri : VeritabaniTestiTabani
 
         // Bugün yerel 12:00 onaylı randevu + yarın bekleyen talep.
         var bugun = Zaman.YerelTarih(DateTime.UtcNow);
-        await Kapsam.Randevular.ElleEkleAsync(new RandevuEkleDto
-        { IlanId = a1.Id, TalepEdenAd = "X", TalepEdenTelefon = "1", Baslangic = Zaman.UtcYap(bugun, new TimeOnly(12, 0)) });
+        // Servis geçmiş saate randevu eklemez; test günün her saatinde çalışsın diye kayıt doğrudan yazılır.
+        var oglen = Zaman.UtcYap(bugun, new TimeOnly(12, 0));
+        Kapsam.Db.Randevular.Add(new Randevu
+        { EmlakciId = a1.EmlakciId, IlanId = a1.Id, TalepEdenAd = "X", TalepEdenTelefon = "1", Baslangic = oglen, Bitis = oglen.AddMinutes(30), Durum = RandevuDurumu.Onaylandi });
+        await Kapsam.Db.SaveChangesAsync();
         var gelecek = bugun.AddDays(3);
         while (gelecek.DayOfWeek == DayOfWeek.Sunday) gelecek = gelecek.AddDays(1);
         await Kapsam.Randevular.TalepOlusturAsync(a2.HerkeseAcikKod, "Y", "1234567", Zaman.UtcYap(gelecek, new TimeOnly(10, 0)));

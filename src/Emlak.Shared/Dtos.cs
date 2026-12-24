@@ -48,6 +48,8 @@ public record IlanKaydetDto
     [Range(-5, 200)] public int? Kat { get; init; }
     public IlanDurumu? Durum { get; init; }
     public int? EvSahibiId { get; init; }
+    /// <summary>Düzenlemeye başlanan sürüm (ilanın o anki GuncellemeTarihi). Kayıt o zamandan beri değiştiyse güncelleme reddedilir; boşsa denetlenmez.</summary>
+    public DateTime? BilinenGuncelleme { get; init; }
     /// <summary>Haritadan seçilen konum; ikisi birlikte verilir ya da ikisi de boş bırakılır.</summary>
     [Range(-90, 90, ErrorMessage = "Enlem geçersiz.")] public double? Enlem { get; init; }
     [Range(-180, 180, ErrorMessage = "Boylam geçersiz.")] public double? Boylam { get; init; }
@@ -74,6 +76,7 @@ public record MusteriDto
     [EmailAddress(ErrorMessage = "E-posta geçersiz."), StringLength(200)] public string? Email { get; init; }
     [StringLength(2000)] public string? Not { get; init; }
     public IlanTuru? ArananTur { get; init; }
+    public IlanTipi? ArananTip { get; init; }
     public decimal? MinFiyat { get; init; }
     public decimal? MaxFiyat { get; init; }
     [StringLength(100)] public string? ArananIl { get; init; }

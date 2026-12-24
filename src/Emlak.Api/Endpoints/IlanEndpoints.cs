@@ -62,39 +62,19 @@ public static class IlanEndpoints
             return Results.Created($"/api/ilanlar/{ilan.Id}", ilan.ToDto());
         }).Dogrula();
 
-        g.MapPut("/{id:int}", async (int id, IlanKaydetDto d, EmlakDbContext db) =>
-        {
-            var ilan = await db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.Id == id);
-            if (ilan is null) return Yardimcilar.Hata(404, "İlan bulunamadı.");
-            if (Yardimcilar.SahipDegilse(db, ilan) is { } yasak) return yasak;
-            if (await EvSahibiGecersizMi(db, d.EvSahibiId)) return Yardimcilar.Hata(400, "Ev sahibi bulunamadı.");
-            Uygula(ilan, d);
-            if (d.Durum is { } durum) ilan.Durum = durum;
-            ilan.GuncellemeTarihi = DateTime.UtcNow;
-            await db.SaveChangesAsync();
-            return Results.Ok(ilan.ToDto());
-        }).Dogrula();
+        // Güncelleme, durum ve silme kuralları masaüstüyle ortaktır (IIlanServisi); hatalar Program.cs'te HTTP koduna çevrilir.
+        g.MapPut("/{id:int}", async (int id, IlanKaydetDto d, IIlanServisi ilanlar, CancellationToken ct) =>
+            Results.Ok((await ilanlar.GuncelleAsync(id, d, ct)).ToDto())).Dogrula();
 
-        g.MapPatch("/{id:int}/durum", async (int id, DurumDegistirDto d, EmlakDbContext db) =>
-        {
-            var ilan = await db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.Id == id);
-            if (ilan is null) return Yardimcilar.Hata(404, "İlan bulunamadı.");
-            if (Yardimcilar.SahipDegilse(db, ilan) is { } yasak) return yasak;
-            ilan.Durum = d.Durum;
-            ilan.GuncellemeTarihi = DateTime.UtcNow;
-            await db.SaveChangesAsync();
-            return Results.Ok(ilan.ToDto());
-        });
+        g.MapPatch("/{id:int}/durum", async (int id, DurumDegistirDto d, IIlanServisi ilanlar, CancellationToken ct) =>
+            Results.Ok((await ilanlar.DurumDegistirAsync(id, d.Durum, ct)).ToDto()));
 
-        g.MapDelete("/{id:int}", async (int id, EmlakDbContext db, DosyaDepolama depo) =>
+        // Randevu kaydı olan ilan ancak onay=true ile silinir; aksi hâlde 409 ve açıklama döner.
+        g.MapDelete("/{id:int}", async (int id, bool? onay, IIlanServisi ilanlar, EmlakDbContext db, DosyaDepolama depo, CancellationToken ct) =>
         {
-            var ilan = await db.Ilanlar.Include(i => i.Fotograflar).FirstOrDefaultAsync(i => i.Id == id);
-            if (ilan is null) return Yardimcilar.Hata(404, "İlan bulunamadı.");
+            var ilan = await ilanlar.GetirAsync(id, ct);
             if (Yardimcilar.SahipDegilse(db, ilan) is { } yasak) return yasak;
-            var dosyalar = ilan.Fotograflar.Select(f => f.DosyaYolu).ToList();
-            db.Ilanlar.Remove(ilan);
-            await db.SaveChangesAsync();
-            foreach (var d in dosyalar) DosyaSil(depo, d);
+            foreach (var d in await ilanlar.SilAsync(id, onay == true, ct)) DosyaSil(depo, d);
             return Results.NoContent();
         });
 
@@ -162,7 +142,7 @@ public static class IlanEndpoints
 
     private static void DosyaSil(DosyaDepolama depo, string goreli)
     {
-        try { var t = depo.TamYol(goreli); if (t is not null && File.Exists(t)) File.Delete(t); } catch (IOException) { }
+        try { var t = depo.YerelYol(goreli); if (t is not null && File.Exists(t)) File.Delete(t); } catch (IOException) { }
     }
 
     internal static string? UzantiBul(ReadOnlySpan<byte> b)

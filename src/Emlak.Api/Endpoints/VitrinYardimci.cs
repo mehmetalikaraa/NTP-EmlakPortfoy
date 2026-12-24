@@ -16,6 +16,17 @@ public static partial class VitrinYardimci
     public static string Tarih(DateTime utc) => Zaman.YerelDen(utc).ToString("d MMMM yyyy", Tr);
     public static string Konum(string il, string ilce, string? mahalle) => (string.IsNullOrWhiteSpace(mahalle) ? "" : mahalle + ", ") + ilce + " / " + il;
 
+    // 0,005 derecelik ızgara: Türkiye'de gerçek noktadan en fazla ~350 m sapar.
+    private const double KonumIzgarasi = 0.005;
+
+    /// <summary>
+    /// Müşteriye gösterilecek yaklaşık konum. Kesin koordinat herkese açık sayfaya yazılmaz; en yakın ızgara noktası verilir.
+    /// Sonuç rastgele değildir: aynı ev hep aynı noktayı verir, sayfa yenilenerek ortalaması alınamaz.
+    /// </summary>
+    public static (double Enlem, double Boylam) YaklasikKonum(double enlem, double boylam) => (Izgaraya(enlem), Izgaraya(boylam));
+
+    private static double Izgaraya(double derece) => Math.Round(Math.Round(derece / KonumIzgarasi) * KonumIzgarasi, 3);
+
     // Yüklenen dosyalar "{ilanId}/{guid}.jpg|png|webp" biçimindedir; başka her şey (.., mutlak yol, şema) reddedilir.
     [GeneratedRegex(@"^[0-9]+/[A-Za-z0-9]{8,64}\.(jpg|jpeg|png|webp)$", RegexOptions.IgnoreCase)]
     private static partial Regex FotoYoluDeseni();

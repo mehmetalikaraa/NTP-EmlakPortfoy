@@ -39,9 +39,19 @@ public class KriterAyristirmaTestleri
     [Fact]
     public async Task Citsiz_json_ayristirilir()
     {
-        var k = await Cikar("""{"tur":"satilik","minFiyat":1000000,"maxFiyat":3000000,"il":"İstanbul","ilce":"Kadıköy","minOda":3,"maxOda":3,"minM2":80,"maxM2":null,"tip":"daire"}""");
+        var k = await Cikar("""{"tur":"satilik","minFiyat":1000000,"maxFiyat":3000000,"il":"İstanbul","ilce":"Kadıköy","minOda":4,"maxOda":4,"minM2":80,"maxM2":null,"tip":"daire"}""");
         Assert.Equal("satilik", k.Tur); Assert.Equal(1000000m, k.MinFiyat); Assert.Equal(3000000m, k.MaxFiyat);
-        Assert.Equal("Kadıköy", k.Ilce); Assert.Equal(3, k.MinOda); Assert.Equal(80, k.MinM2); Assert.Null(k.MaxM2); Assert.Equal("daire", k.Tip);
+        Assert.Equal("Kadıköy", k.Ilce); Assert.Equal(4, k.MinOda); Assert.Equal(80, k.MinM2); Assert.Null(k.MaxM2); Assert.Equal("daire", k.Tip);
+    }
+
+    /// <summary>İlanda oda, "3+1" için 4 olarak saklanır; yapay zekaya da aynı kural anlatılmalı ki arama 3+1 ilanı bulsun.</summary>
+    [Fact]
+    public async Task Istem_odayi_toplam_oda_sayisi_olarak_tanimlar()
+    {
+        var u = new SahteUretici { Yanit = "{}" };
+        await new YapayZekaServisi(u, "sahte").DogalDildenKriterCikarAsync("kadıköyde 3+1");
+        Assert.Equal(4, Emlak.Data.Services.IlanKodUretici.OdaToplam("3+1"));
+        Assert.Contains("\"3+1\" için minOda ve maxOda 4", u.Sistem);
     }
 
     [Fact]

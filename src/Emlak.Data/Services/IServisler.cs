@@ -8,6 +8,9 @@ public record EslesenIlan(Ilan Ilan, int Uyum);
 public record EslesenMusteri(Musteri Musteri, int Uyum);
 /// <param name="Yeni">Müşteri bu işlemde mi açıldı (false: kayıtlı müşteri bulundu).</param>
 public record MusteriyeCevirmeSonucu(Musteri Musteri, bool Yeni);
+/// <param name="Acik">Henüz bitmemiş bekleyen/onaylı randevular.</param>
+/// <param name="Toplam">Geçmiş ve kapanmışlar dahil bütün randevular.</param>
+public record IlanRandevuOzeti(int Acik, int Toplam);
 public record PortfoyUretimSonucu(Portfoy Kayit, byte[] Pdf);
 
 /// <summary>İlan iş mantığı. Hatalar Emlak.Data.Hatalar altındaki özel istisnalarla bildirilir.</summary>
@@ -18,8 +21,13 @@ public interface IIlanServisi
     Task<Ilan> OlusturAsync(IlanKaydetDto dto, CancellationToken ct = default);
     Task<Ilan> GuncelleAsync(int id, IlanKaydetDto dto, CancellationToken ct = default);
     Task<Ilan> DurumDegistirAsync(int id, IlanDurumu durum, CancellationToken ct = default);
-    /// <summary>İlanı siler; diskten silinmesi gereken fotoğraf yollarını döndürür.</summary>
-    Task<IReadOnlyList<string>> SilAsync(int id, CancellationToken ct = default);
+    /// <summary>
+    /// İlanı siler; diskten silinmesi gereken fotoğraf yollarını döndürür. İlana ait randevu kaydı varsa ve
+    /// <paramref name="randevularlaBirlikte"/> false ise silmez, <see cref="Hatalar.GecersizIslemHatasi"/> fırlatır.
+    /// </summary>
+    Task<IReadOnlyList<string>> SilAsync(int id, bool randevularlaBirlikte = false, CancellationToken ct = default);
+    /// <summary>İlana ait randevu sayıları (satış ve silme öncesi uyarı için).</summary>
+    Task<IlanRandevuOzeti> RandevuOzetiAsync(int id, CancellationToken ct = default);
 }
 
 public interface IMusteriServisi

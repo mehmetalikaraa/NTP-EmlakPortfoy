@@ -37,6 +37,7 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     /// <summary>Yeni ilanda kaydetmeden önce seçilen fotoğraflar; ilan kaydedilince yüklenir.</summary>
     private readonly List<string> _bekleyenFotograflar = new();
     private double? _enlem, _boylam;
+    private IlanDurumu _ilkDurum;
 
     /// <summary>Fotoğraf penceresinde ekleme/silme yapıldıysa true (liste yenilensin diye).</summary>
     public bool FotograflarDegisti { get; private set; }
@@ -197,6 +198,7 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
 
     protected override void ModeldenDoldur()
     {
+        _ilkDurum = Model.Durum;
         _baslik.Text = Model.Baslik;
         _aciklama.Text = Model.Aciklama ?? "";
         UiYardimcisi.SecimAyarla(_tur, Model.Tur);
@@ -215,6 +217,9 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         _boylam = Model.Boylam;
         KonumuGoster();
     }
+
+    /// <summary>Harita konumu ve bekleyen fotoğraflar editörlerde tutulmaz; kapanırken bunların değişikliği de sorulur.</summary>
+    protected override string EkDurum() => $"{_enlem}|{_boylam}|{string.Join("|", _bekleyenFotograflar)}";
 
     protected override void ModeleAktar()
     {
@@ -245,6 +250,10 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         else
             YeniIlanId = (await kapsam.Ilanlar.OlusturAsync(dto, ct)).Id;
     }
+
+    /// <summary>İlan satıldı/kiralandı yapılıyorsa ve açık randevusu varsa iptal edileceklerini sorar.</summary>
+    protected override Task<bool> KayitOnayiAsync() =>
+        Model.Id is { } id && Model.Durum != _ilkDurum ? IlanKapatma.OnaylaAsync(Baglam, id, Model.Durum) : Task.FromResult(true);
 
     /// <summary>Yeni ilan eklendiyse, aranan kriterleri uyan müşterileri gösterir.</summary>
     protected override async Task KaydedildiktenSonraAsync()

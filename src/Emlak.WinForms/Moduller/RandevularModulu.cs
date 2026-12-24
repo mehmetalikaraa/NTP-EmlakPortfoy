@@ -104,7 +104,7 @@ public sealed class RandevularModulu : ModulKontrolu
 
         UiYardimcisi.SatirRengi<RandevuSatiri>(view, r => r.DurumDeger switch
         {
-            RandevuDurumu.Bekliyor => UiYardimcisi.DurumSari,
+            RandevuDurumu.Bekliyor when !r.SuresiGecti => UiYardimcisi.DurumSari,
             RandevuDurumu.Onaylandi => UiYardimcisi.DurumYesil,
             _ => UiYardimcisi.DurumGri
         });
@@ -140,15 +140,15 @@ public sealed class RandevularModulu : ModulKontrolu
             ? $"Uyarı: {cakisan} randevunun saati başka bir bekleyen/onaylı randevuyla çakışıyor. Birini reddedin veya iptal edin."
             : "";
 
-        var bekleyenler = satirlar.Where(r => r.DurumDeger == RandevuDurumu.Bekliyor).ToList();
+        var bekleyenler = satirlar.Where(r => r.Bekliyor).ToList();
         var onaylilar = satirlar.Where(r => r.DurumDeger == RandevuDurumu.Onaylandi).ToList();
-        var digerleri = satirlar.Where(r => r.DurumDeger is not (RandevuDurumu.Bekliyor or RandevuDurumu.Onaylandi)).ToList();
+        var digerleri = satirlar.Where(r => !r.Bekliyor && r.DurumDeger != RandevuDurumu.Onaylandi).ToList();
         _bekleyen.Grid.DataSource = bekleyenler;
         _onayli.Grid.DataSource = onaylilar;
         _gecmis.Grid.DataSource = digerleri;
         _bekleyen.Sayfa.Text = $"Bekleyen talepler ({bekleyenler.Count})";
         _onayli.Sayfa.Text = $"Onaylı randevular ({onaylilar.Count})";
-        _gecmis.Sayfa.Text = $"Geçmiş (reddedilen / iptal) ({digerleri.Count})";
+        _gecmis.Sayfa.Text = $"Geçmiş (reddedilen / iptal / süresi geçen) ({digerleri.Count})";
         UiYardimcisi.IdyeOdaklan(AktifSekme.View, odak);
         CevirDugmesiniGuncelle();
     }

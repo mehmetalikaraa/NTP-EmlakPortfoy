@@ -79,6 +79,7 @@ public sealed class MusteriSatiri : SatirModeli<Musteri>
         Telefon = m.Telefon ?? "";
         Email = m.Email ?? "";
         ArananTur = m.ArananTur is { } t ? Etiketler.Tur(t) : "Fark etmez";
+        if (m.ArananTip is { } tip) ArananTur += " " + Etiketler.Tip(tip).ToLower(Bicimlendirici.Tr);
         Butce = Bicimlendirici.Aralik(m.MinFiyat, m.MaxFiyat);
         Konum = string.Join(" / ", new[] { m.ArananIl, m.ArananIlce }.Where(s => !string.IsNullOrWhiteSpace(s)));
         Oda = Bicimlendirici.Aralik(m.MinOda, m.MaxOda, "oda");
@@ -123,8 +124,8 @@ public sealed class RandevuSatiri : SatirModeli<RandevuDto>
         Telefon = r.TalepEdenTelefon;
         Baslangic = Zaman.YerelDen(r.Baslangic);
         Bitis = Zaman.YerelDen(r.Bitis);
-        Durum = Etiketler.RandevuDurum(r.Durum);
         DurumDeger = r.Durum;
+        Durum = SuresiGecti ? "Süresi geçti" : Etiketler.RandevuDurum(r.Durum);
         Not = r.Not ?? "";
     }
 
@@ -148,7 +149,10 @@ public sealed class RandevuSatiri : SatirModeli<RandevuDto>
     public bool MusteriKayitli => Kaynak.MusteriId is not null;
 
     /// <summary>Yalnızca bekleyen randevu onaylanabilir/reddedilebilir.</summary>
-    public bool Bekliyor => DurumDeger == RandevuDurumu.Bekliyor;
+    public bool Bekliyor => DurumDeger == RandevuDurumu.Bekliyor && !SuresiGecti;
+
+    /// <summary>Saati geçtiği hâlde yanıtlanmamış talep; artık onaylanamaz.</summary>
+    public bool SuresiGecti => DurumDeger == RandevuDurumu.Bekliyor && Bitis <= Zaman.YerelDen(DateTime.UtcNow);
 
     /// <summary>İptal edilebilir: bekleyen veya onaylı.</summary>
     public bool IptalEdilebilir => DurumDeger is RandevuDurumu.Bekliyor or RandevuDurumu.Onaylandi;

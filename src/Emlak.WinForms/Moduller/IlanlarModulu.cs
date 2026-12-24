@@ -50,6 +50,7 @@ public sealed class IlanlarModulu : ModulKontrolu
     private Dictionary<int, string> _sahipAdlari = new();
     private Dictionary<int, string?> _kapakYollari = new();
     private bool _filtreGuncelleniyor;
+    private int _yuklemeSirasi; // eski yenilemenin yenisini ezmesini önler
 
     public IlanlarModulu(UygulamaBaglami baglam) : base(baglam, "İlanlarım")
     {
@@ -479,6 +480,9 @@ public sealed class IlanlarModulu : ModulKontrolu
 
     protected override async Task VeriYukleAsync()
     {
+        var sira = ++_yuklemeSirasi;
+        bool Eskidi() => sira != _yuklemeSirasi || IsDisposed;
+
         var (ilanlar, sahipler) = await Baglam.Servisler.CalistirAsync(async (k, ct) =>
         {
             // İlanlarım: yalnızca oturum açan emlakçının ilanları. Diğer emlakçıların ilanları Harita'da görünür.
@@ -486,9 +490,12 @@ public sealed class IlanlarModulu : ModulKontrolu
             var s = await k.EvSahipleri.ListeleAsync(ct);
             return (i, s);
         });
+        if (Eskidi()) return;
         _tumIlanlar = ilanlar;
         _sahipAdlari = sahipler.ToDictionary(x => x.Id, x => x.AdSoyad);
-        _kapakYollari = ilanlar.ToDictionary(i => i.Id, i => i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).FirstOrDefault() is { } f ? Baglam.Fotograflar.TamYol(f) : null);
+        // Yollar indirme yapılmadan çözülür; dosyalar aşağıda arka planda iner, o sırada kartlar yer tutucu çizer.
+        var kapaklar = ilanlar.ToDictionary(i => i.Id, i => i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).FirstOrDefault());
+        _kapakYollari = kapaklar.ToDictionary(k => k.Key, k => k.Value is { } f ? Baglam.Fotograflar.YerelYol(f) : null);
 
         _filtreGuncelleniyor = true;
         try
@@ -499,18 +506,24 @@ public sealed class IlanlarModulu : ModulKontrolu
         finally { _filtreGuncelleniyor = false; }
         FiltreUygula();
 
-        // Kapak küçük resimleri arka planda hazırlanır; hazır olunca liste yeniden çizilir.
-        var eksik = _kapakYollari.Values.OfType<string>().Where(y => Gorseller.OnbellektenKapak(y) is null).Distinct().ToList();
-        if (eksik.Count > 0)
+        // Kapaklar arka planda indirilip küçültülür (veritabanı bulutta olabilir); her biri hazır oldukça liste yeniden çizilir.
+        foreach (var foto in kapaklar.Values.OfType<IlanFotografi>())
         {
-            await Task.Run(() => Gorseller.KapaklariHazirla(eksik));
-            if (!IsDisposed) _grid.Invalidate(true);
-        }
-        var eksikKart = _kapakYollari.Values.OfType<string>().Where(y => Gorseller.OnbellektenKart(y) is null).Distinct().ToList();
-        if (eksikKart.Count > 0)
-        {
-            await Task.Run(() => Gorseller.KartKapaklariniHazirla(eksikKart));
-            if (!IsDisposed) _kartlar.Invalidate(true);
+            var yerel = Baglam.Fotograflar.YerelYol(foto);
+            if (yerel is null || (Gorseller.OnbellektenKapak(yerel) is not null && Gorseller.OnbellektenKart(yerel) is not null)) continue;
+            try
+            {
+                await Task.Run(() =>
+                {
+                    if (Baglam.Fotograflar.TamYol(foto) is not { } yol) return;
+                    Gorseller.KartKapaklariniHazirla(new[] { yol });
+                    Gorseller.KapaklariHazirla(new[] { yol });
+                });
+            }
+            catch (Exception) when (Eskidi()) { return; } // sayfa kapandı ya da yeniden yüklendi: eski hata gösterilmez
+            if (Eskidi()) return;
+            _kartlar.Invalidate(true);
+            _grid.Invalidate(true);
         }
     }
 
@@ -542,10 +555,16 @@ public sealed class IlanlarModulu : ModulKontrolu
     private async Task SilAsync()
     {
         if (SeciliyiZorunluKil() is not { } satir) return;
-        if (!Mesajlar.Onay($"\"{satir.Baslik}\" ilanı ve fotoğrafları silinecek. Emin misiniz?", "İlanı sil")) return;
+        var ozet = await GuvenliGetirAsync(() => Baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.RandevuOzetiAsync(satir.Id, ct)));
+        if (ozet is null) return;
+        var soru = $"\"{satir.Baslik}\" ilanı ve fotoğrafları silinecek. Emin misiniz?";
+        if (ozet.Toplam > 0)
+            soru = $"\"{satir.Baslik}\" ilanına ait {ozet.Toplam} randevu kaydı var ({ozet.Acik} tanesi açık). İlanı silerseniz bunlar ve görüşülen kişilerin bilgileri de silinir."
+                 + $"{Environment.NewLine}{Environment.NewLine}Kayıtları korumak için ilanı silmek yerine durumunu \"Pasif\" yapabilirsiniz.{Environment.NewLine}{Environment.NewLine}Yine de silinsin mi?";
+        if (!Mesajlar.Onay(soru, "İlanı sil")) return;
         var basarili = await GuvenliCalistirAsync(async () =>
         {
-            var dosyalar = await Baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.SilAsync(satir.Id, ct));
+            var dosyalar = await Baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.SilAsync(satir.Id, ozet.Toplam > 0, ct));
             Baglam.Fotograflar.DosyalariSil(dosyalar);
         });
         if (basarili) await YenileAsync();
@@ -591,9 +610,14 @@ public sealed class IlanlarModulu : ModulKontrolu
     {
         if (satir.DurumDeger == durum) return;
         if (durum == KomisyonHesabi.KapanisDurumu(satir.Kaynak.Tur) && !await SatisKapatAsync(satir, durumSecenegi: true)) return;
-        var basarili = await GuvenliCalistirAsync(() =>
-            Baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.DurumDegistirAsync(satir.Id, durum, ct)));
-        if (basarili) await YenileAsync();
+        var degisti = false;
+        await GuvenliCalistirAsync(async () =>
+        {
+            if (!await IlanKapatma.OnaylaAsync(Baglam, satir.Id, durum)) return;
+            await Baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.DurumDegistirAsync(satir.Id, durum, ct));
+            degisti = true;
+        });
+        if (degisti) await YenileAsync();
     }
 
     /// <summary>Satıra sağ tıklayınca: Detay, Düzenle, Fotoğraflar, İlan linkini kopyala, Sil.</summary>

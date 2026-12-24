@@ -75,6 +75,7 @@ CREATE TABLE musteriler (
     email            varchar(200),
     "not"            text,
     aranan_tur       varchar(20) CHECK (aranan_tur IN ('satilik','kiralik')),
+    aranan_tip       varchar(20) CHECK (aranan_tip IN ('daire','villa','arsa','isyeri')), -- boşsa fark etmez
     min_fiyat        numeric(16,2),
     max_fiyat        numeric(16,2),
     aranan_il        varchar(100),

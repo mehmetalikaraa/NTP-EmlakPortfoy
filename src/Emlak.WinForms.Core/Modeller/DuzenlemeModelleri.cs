@@ -48,12 +48,14 @@ public sealed class IlanDuzenlemeModeli : DuzenlemeModeli<IlanKaydetDto>
     /// <summary>Haritadan seçilen konum (ikisi birlikte dolu ya da boş).</summary>
     public double? Enlem { get; set; }
     public double? Boylam { get; set; }
+    /// <summary>Düzenlemeye başlandığında kaydın sürümü; arada başka yerden değiştirildiyse kayıt reddedilir.</summary>
+    public DateTime? BilinenGuncelleme { get; set; }
 
     public static IlanDuzenlemeModeli Ilandan(Ilan i) => new()
     {
         Id = i.Id, Baslik = i.Baslik, Aciklama = i.Aciklama, Tur = i.Tur, Tip = i.Tip, Fiyat = i.Fiyat, Il = i.Il, Ilce = i.Ilce,
         Mahalle = i.Mahalle, OdaSayisi = i.OdaSayisi, M2 = i.M2, BinaYasi = i.BinaYasi, Kat = i.Kat, Durum = i.Durum, EvSahibiId = i.EvSahibiId,
-        Enlem = i.Enlem, Boylam = i.Boylam
+        Enlem = i.Enlem, Boylam = i.Boylam, BilinenGuncelleme = i.GuncellemeTarihi
     };
 
     /// <summary>AI açıklaması gibi işlemler için, henüz kaydedilmemiş değerlerden geçici Ilan nesnesi.</summary>
@@ -87,7 +89,7 @@ public sealed class IlanDuzenlemeModeli : DuzenlemeModeli<IlanKaydetDto>
     {
         Baslik = Baslik.Trim(), Aciklama = Kirp(Aciklama), Tur = Tur, Tip = Tip, Fiyat = Fiyat, Il = Il.Trim(), Ilce = Ilce.Trim(),
         Mahalle = Kirp(Mahalle), OdaSayisi = Kirp(OdaSayisi)?.Replace(" ", ""), M2 = M2, BinaYasi = BinaYasi, Kat = Kat,
-        Durum = Durum, EvSahibiId = EvSahibiId, Enlem = Enlem, Boylam = Boylam
+        Durum = Durum, EvSahibiId = EvSahibiId, Enlem = Enlem, Boylam = Boylam, BilinenGuncelleme = BilinenGuncelleme
     };
 }
 
@@ -98,6 +100,7 @@ public sealed class MusteriDuzenlemeModeli : DuzenlemeModeli<MusteriDto>
     public string? Email { get; set; }
     public string? Not { get; set; }
     public IlanTuru? ArananTur { get; set; }
+    public IlanTipi? ArananTip { get; set; }
     public decimal? MinFiyat { get; set; }
     public decimal? MaxFiyat { get; set; }
     public string? ArananIl { get; set; }
@@ -109,7 +112,7 @@ public sealed class MusteriDuzenlemeModeli : DuzenlemeModeli<MusteriDto>
 
     public static MusteriDuzenlemeModeli Musteriden(Musteri m) => new()
     {
-        Id = m.Id, AdSoyad = m.AdSoyad, Telefon = m.Telefon, Email = m.Email, Not = m.Not, ArananTur = m.ArananTur,
+        Id = m.Id, AdSoyad = m.AdSoyad, Telefon = m.Telefon, Email = m.Email, Not = m.Not, ArananTur = m.ArananTur, ArananTip = m.ArananTip,
         MinFiyat = m.MinFiyat, MaxFiyat = m.MaxFiyat, ArananIl = m.ArananIl, ArananIlce = m.ArananIlce,
         MinOda = m.MinOda, MaxOda = m.MaxOda, MinM2 = m.MinM2, MaxM2 = m.MaxM2
     };
@@ -128,7 +131,7 @@ public sealed class MusteriDuzenlemeModeli : DuzenlemeModeli<MusteriDto>
 
     public override MusteriDto DtoOlustur() => new()
     {
-        Id = Id ?? 0, AdSoyad = AdSoyad.Trim(), Telefon = Kirp(Telefon), Email = Kirp(Email), Not = Kirp(Not), ArananTur = ArananTur,
+        Id = Id ?? 0, AdSoyad = AdSoyad.Trim(), Telefon = Kirp(Telefon), Email = Kirp(Email), Not = Kirp(Not), ArananTur = ArananTur, ArananTip = ArananTip,
         MinFiyat = MinFiyat, MaxFiyat = MaxFiyat, ArananIl = Kirp(ArananIl), ArananIlce = Kirp(ArananIlce),
         MinOda = MinOda, MaxOda = MaxOda, MinM2 = MinM2, MaxM2 = MaxM2
     };

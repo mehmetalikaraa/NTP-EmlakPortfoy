@@ -1,6 +1,7 @@
 using Emlak.Data.Hatalar;
 using Emlak.Data.Repositories;
 using Emlak.Shared;
+using Microsoft.EntityFrameworkCore;
 
 namespace Emlak.Data.Tests;
 
@@ -42,6 +43,55 @@ public class IlanServisiTestleri : VeritabaniTestiTabani
         var dosyalar = await Kapsam.Ilanlar.SilAsync(ilan.Id);
         Assert.Empty(dosyalar);
         await Assert.ThrowsAsync<KayitBulunamadiHatasi>(() => Kapsam.Ilanlar.GetirAsync(ilan.Id));
+    }
+
+    [Fact]
+    public async Task Guncelle_EskiSurumle_CakismaVerir_DegisikligiEzmez()
+    {
+        var ilk = await Kapsam.Ilanlar.OlusturAsync(YeniIlan());
+        var surum = (await YenidenOkuAsync(ilk.Id)).GuncellemeTarihi;
+
+        using (var baska = Vt.Fabrika.Olustur())
+            await baska.Ilanlar.GuncelleAsync(ilk.Id, YeniIlan("Telefondan değişti") with { BilinenGuncelleme = surum });
+
+        using var eski = Vt.Fabrika.Olustur();
+        await Assert.ThrowsAsync<CakismaHatasi>(() => eski.Ilanlar.GuncelleAsync(ilk.Id, YeniIlan("Eski form") with { BilinenGuncelleme = surum }));
+        var son = await YenidenOkuAsync(ilk.Id);
+        Assert.Equal("Telefondan değişti", son.Baslik);
+
+        // Güncel sürümle ve sürüm göndermeyen eski istemciyle kayıt çalışır.
+        using var yeni = Vt.Fabrika.Olustur();
+        await yeni.Ilanlar.GuncelleAsync(ilk.Id, YeniIlan("Güncel") with { BilinenGuncelleme = son.GuncellemeTarihi });
+        await yeni.Ilanlar.GuncelleAsync(ilk.Id, YeniIlan("Sürümsüz"));
+    }
+
+    [Fact]
+    public async Task Guncelle_OkumaIleYazmaArasindaDegisirse_CakismaVerir()
+    {
+        var id = (await Kapsam.Ilanlar.OlusturAsync(YeniIlan())).Id;
+        using var a = Vt.Fabrika.Olustur();
+        using var b = Vt.Fabrika.Olustur();
+        await a.Ilanlar.GetirAsync(id);
+        var izlenen = await a.Db.Ilanlar.SingleAsync(i => i.Id == id);
+        await b.Ilanlar.DurumDegistirAsync(id, IlanDurumu.Pasif);
+        izlenen.Baslik = "Geç kalan"; izlenen.GuncellemeTarihi = DateTime.UtcNow;
+        await Assert.ThrowsAsync<CakismaHatasi>(() => a.Db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Sema_EskiVeritabanina_ArananTipKolonunuEkler()
+    {
+        await Kapsam.Db.Database.ExecuteSqlRawAsync("ALTER TABLE musteriler DROP COLUMN aranan_tip");
+        await Emlak.Data.Services.VeritabaniHazirlayici.SemaUygulaAsync(Kapsam.Db, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var m = await Kapsam.Musteriler.OlusturAsync(new MusteriDto { AdSoyad = "A", ArananTip = IlanTipi.Villa });
+        using var k = Vt.Fabrika.Olustur();
+        Assert.Equal(IlanTipi.Villa, (await k.Musteriler.GetirAsync(m.Id)).ArananTip);
+    }
+
+    private async Task<Emlak.Data.Models.Ilan> YenidenOkuAsync(int id)
+    {
+        using var k = Vt.Fabrika.Olustur();
+        return await k.Ilanlar.GetirAsync(id);
     }
 
     [Fact]

@@ -19,6 +19,8 @@ public sealed class MusteriDuzenleFormu : KayitDuzenleFormu<MusteriDuzenlemeMode
     {
         new("Fark etmez", null), new("Satılık", IlanTuru.Satilik), new("Kiralık", IlanTuru.Kiralik)
     });
+    private readonly ComboBoxEdit _tip = UiYardimcisi.SecenekKutusu(
+        Etiketler.Tipler().Select(t => new Secenek<IlanTipi?>(t.Etiket, t.Deger)).Prepend(new("Fark etmez", null)).ToList());
     private readonly TextEdit _minFiyat = new();
     private readonly TextEdit _maxFiyat = new();
     private readonly TextEdit _il = new();
@@ -31,7 +33,7 @@ public sealed class MusteriDuzenleFormu : KayitDuzenleFormu<MusteriDuzenlemeMode
     public MusteriDuzenleFormu(UygulamaBaglami baglam, MusteriDuzenlemeModeli model)
         : base(baglam, model, model.YeniKayit ? "Yeni müşteri" : "Müşteriyi düzenle")
     {
-        ClientSize = new Size(620, 640);
+        ClientSize = new Size(620, 670);
     }
 
     protected override void AlanlariOlustur()
@@ -45,6 +47,7 @@ public sealed class MusteriDuzenleFormu : KayitDuzenleFormu<MusteriDuzenlemeMode
         not.MaxSize = new Size(0, 110);
 
         Ekle("Aranan tür", _tur);
+        Ekle("Aranan tip", _tip);
         Ekle("En düşük fiyat (₺)", _minFiyat);
         Ekle("En yüksek fiyat (₺)", _maxFiyat);
         Ekle("İl", _il);
@@ -65,6 +68,7 @@ public sealed class MusteriDuzenleFormu : KayitDuzenleFormu<MusteriDuzenlemeMode
         _email.Text = Model.Email ?? "";
         _not.Text = Model.Not ?? "";
         UiYardimcisi.SecimAyarla(_tur, Model.ArananTur);
+        UiYardimcisi.SecimAyarla(_tip, Model.ArananTip);
         _minFiyat.Text = Model.MinFiyat?.ToString("N0", Bicimlendirici.Tr) ?? "";
         _maxFiyat.Text = Model.MaxFiyat?.ToString("N0", Bicimlendirici.Tr) ?? "";
         _il.Text = Model.ArananIl ?? "";
@@ -82,6 +86,7 @@ public sealed class MusteriDuzenleFormu : KayitDuzenleFormu<MusteriDuzenlemeMode
         Model.Email = _email.Text;
         Model.Not = _not.Text;
         Model.ArananTur = UiYardimcisi.SecimOku<IlanTuru?>(_tur);
+        Model.ArananTip = UiYardimcisi.SecimOku<IlanTipi?>(_tip);
         Model.MinFiyat = GirdiAyristirici.Ondalik(_minFiyat.Text, "En düşük fiyat");
         Model.MaxFiyat = GirdiAyristirici.Ondalik(_maxFiyat.Text, "En yüksek fiyat");
         Model.ArananIl = _il.Text;

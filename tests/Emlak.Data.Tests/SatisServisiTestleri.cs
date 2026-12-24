@@ -32,6 +32,16 @@ public class SatisServisiTestleri : VeritabaniTestiTabani
     }
 
     [Fact]
+    public async Task Kapat_AcikRandevulariIptalEder()
+    {
+        var ilan = await Kapsam.Ilanlar.OlusturAsync(YeniIlan());
+        var r = await Kapsam.Randevular.ElleEkleAsync(new RandevuEkleDto { IlanId = ilan.Id, TalepEdenAd = "Ali", TalepEdenTelefon = "0532 111 22 33", Baslangic = DateTime.UtcNow.AddDays(2) });
+        await Kapsam.Satislar.KapatAsync(Dto(ilan.Id));
+        using var k = Vt.Fabrika.Olustur();
+        Assert.Equal(RandevuDurumu.Iptal, (await k.Randevular.ListeleAsync()).Single(x => x.Id == r.Id).Durum);
+    }
+
+    [Fact]
     public async Task Kapat_KayitliSatisVarsaReddeder_KayitsizSatilmisIlanaIzinVerir()
     {
         var ilan = await Kapsam.Ilanlar.OlusturAsync(YeniIlan());

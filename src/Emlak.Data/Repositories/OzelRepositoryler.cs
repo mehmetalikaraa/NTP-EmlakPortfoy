@@ -111,6 +111,9 @@ public class RandevuRepository : Repository<Randevu>, IRandevuRepository
         return l.Select(x => (x.Baslangic, x.Bitis)).ToList();
     }
 
+    public Task<List<Randevu>> IlaninAcikRandevulariAsync(int ilanId, DateTime simdiUtc, CancellationToken ct = default) =>
+        Db.Randevular.Where(r => r.IlanId == ilanId && r.Bitis > simdiUtc && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi)).ToListAsync(ct);
+
     public Task<List<Randevu>> AktifRandevularAsync(DateTime basUtc, DateTime bitUtc, CancellationToken ct = default) =>
         Db.Randevular.AsNoTracking().Include(r => r.Ilan)
             .Where(r => r.Baslangic >= basUtc && r.Baslangic < bitUtc && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Onaylandi))

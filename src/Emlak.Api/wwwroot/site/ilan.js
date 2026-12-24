@@ -4,15 +4,6 @@
   var kok = document.getElementById('ilan-detay'); if (!kok) return;
   var kod = kok.getAttribute('data-kod');
 
-  /* ---- Konum haritası (Leaflet + OpenStreetMap; konum girilmiş ilanlarda) ---- */
-  var haritaKutu = document.getElementById('ilan-harita');
-  if (haritaKutu && window.L) {
-    var nokta = [parseFloat(haritaKutu.getAttribute('data-enlem')), parseFloat(haritaKutu.getAttribute('data-boylam'))];
-    var harita = L.map(haritaKutu, { scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView(nokta, 15);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(harita);
-    L.marker(nokta).addTo(harita);
-  }
-
   /* ---- Galeri ---- */
   var galeri = document.getElementById('galeri');
   if (galeri) {
@@ -134,4 +125,44 @@
     basari.hidden = true; form.hidden = false; not.value = ''; slotlariYukle(false);
   });
   ilkMusaitGunuBul().then(function () { slotlariYukle(false); });
+})();
+
+/* Konum haritası (Leaflet + OpenStreetMap; konum girilmiş ilanlarda). Galeri ve randevudan sonra, onlardan bağımsız yüklenir. */
+(function () {
+  'use strict';
+  var kutu = document.getElementById('ilan-harita'); if (!kutu) return;
+  var LEAFLET = '/lib/leaflet/leaflet', SURUM = '?v=1.9.4';
+
+  /** Harita yüklenemezse bölüm sessizce kaldırılır; konum metni sayfanın başında zaten yazıyor. */
+  function gizle() { (document.getElementById('konum-bolumu') || kutu).hidden = true; }
+
+  function ekle(etiket, ozellikler) {
+    return new Promise(function (tamam, hata) {
+      var e = document.createElement(etiket);
+      Object.keys(ozellikler).forEach(function (k) { e[k] = ozellikler[k]; });
+      e.onload = tamam; e.onerror = hata;
+      document.head.appendChild(e);
+    });
+  }
+
+  function ciz() {
+    var nokta = [parseFloat(kutu.getAttribute('data-enlem')), parseFloat(kutu.getAttribute('data-boylam'))];
+    var harita = L.map(kutu, { scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView(nokta, 14);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(harita);
+    // Nokta yaklaşık olduğu için işaretçi yerine evin içinde bulunduğu bölge çizilir (yarıçap metre).
+    L.circle(nokta, { radius: 400, interactive: false }).addTo(harita);
+  }
+
+  function yukle() {
+    Promise.all([ekle('link', { rel: 'stylesheet', href: LEAFLET + '.css' + SURUM }), ekle('script', { src: LEAFLET + '.js' + SURUM })])
+      .then(ciz).catch(gizle);
+  }
+
+  // Harita ekrana yaklaşınca yüklenir; desteklemeyen tarayıcıda hemen.
+  if (!('IntersectionObserver' in window)) { yukle(); return; }
+  var gozcu = new IntersectionObserver(function (girisler) {
+    if (!girisler.some(function (g) { return g.isIntersecting; })) return;
+    gozcu.disconnect(); yukle();
+  }, { rootMargin: '300px' });
+  gozcu.observe(kutu);
 })();

@@ -166,7 +166,7 @@ public static class Tasarim
 
     public static void Rozet(Graphics g, string metin, Point sol, Color zemin, Color yazi, float punto = 8.5f)
     {
-        using var f = Font(punto, FontStyle.Bold);
+        var f = Font(punto, FontStyle.Bold); // ortak önbellekten gelir, burada kapatılmaz
         var boyut = TextRenderer.MeasureText(g, metin, f, new Size(400, 40), TextFormatFlags.NoPadding);
         var r = new RectangleF(sol.X, sol.Y, boyut.Width + 18, boyut.Height + 8);
         using var yol = Yuvarlak(r, r.Height / 2);
