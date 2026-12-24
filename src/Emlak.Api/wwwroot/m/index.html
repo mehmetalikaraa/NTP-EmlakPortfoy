@@ -8,12 +8,15 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="ikon/icon.svg">
   <link rel="apple-touch-icon" href="ikon/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header id="ust" hidden>
     <h1 id="baslik">Emlak</h1>
-    <button id="cikis" class="ikon-dugme" type="button" aria-label="Çıkış yap">Çıkış</button>
+    <div class="ust-sag">
+      <button id="zil" class="zil" type="button" aria-label="Bildirimler" aria-expanded="false" aria-controls="bildirim-paneli"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21a2 2 0 0 0 4 0"/></svg><span id="zil-sayi" hidden></span></button>
+      <button id="cikis" class="ikon-dugme" type="button" aria-label="Çıkış yap">Çıkış</button>
+    </div>
   </header>
   <main id="icerik"></main>
   <nav id="alt" hidden>
@@ -24,6 +27,6 @@
   </nav>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript>Bu uygulama için JavaScript gerekli.</noscript>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

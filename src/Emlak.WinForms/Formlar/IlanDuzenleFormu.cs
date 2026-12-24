@@ -47,7 +47,7 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     public IlanDuzenleFormu(UygulamaBaglami baglam, IlanDuzenlemeModeli model)
         : base(baglam, model, model.YeniKayit ? "Yeni ilan" : "İlanı düzenle")
     {
-        ClientSize = new Size(680, 730);
+        ClientSize = new Size(680, 560);
     }
 
     protected override void AlanlariOlustur()
@@ -70,35 +70,40 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         _sahip.Properties.ShowHeader = false;
         _sahip.Properties.NullText = "(Yok)";
 
+        // Zorunlu/temel alanlar üstte; geri kalanı "Diğer bilgiler" altında açılıp kapanır (varsayılan kapalı).
         Ekle("Başlık *", _baslik);
-        var aciklamaOgesi = Ekle("Açıklama", _aciklama);
-        aciklamaOgesi.SizeConstraintsType = SizeConstraintsType.Custom;
-        aciklamaOgesi.MinSize = new Size(100, 110);
-        aciklamaOgesi.MaxSize = new Size(0, 160);
-        Ekle("", _aiAciklama).TextVisible = false;
         Ekle("Tür", _tur);
         Ekle("Tip", _tip);
         Ekle("Fiyat (₺) *", _fiyat);
         Ekle("İl *", _il);
         Ekle("İlçe *", _ilce);
-        Ekle("Mahalle", _mahalle);
-        Ekle("Haritada konum", _konum);
         Ekle("Oda sayısı", _oda);
         Ekle("Metrekare", _m2);
-        Ekle("Bina yaşı", _binaYasi);
-        Ekle("Kat", _kat);
-        Ekle("Durum", _durum);
-        Ekle("Ev sahibi", _sahip);
-        Ekle("Fotoğraflar", _fotograflar);
+
+        var diger = Yerlesim.AddGroup("Diğer bilgiler");
+        diger.ExpandButtonVisible = true;
+        var aciklamaOgesi = diger.AddItem("Açıklama", _aciklama);
+        aciklamaOgesi.SizeConstraintsType = SizeConstraintsType.Custom;
+        aciklamaOgesi.MinSize = new Size(100, 110);
+        aciklamaOgesi.MaxSize = new Size(0, 160);
+        diger.AddItem("", _aiAciklama).TextVisible = false;
+        diger.AddItem("Mahalle", _mahalle);
+        diger.AddItem("Haritada konum", _konum);
+        diger.AddItem("Bina yaşı", _binaYasi);
+        diger.AddItem("Kat", _kat);
+        diger.AddItem("Durum", _durum);
+        diger.AddItem("Ev sahibi", _sahip);
+        diger.AddItem("Fotoğraflar", _fotograflar);
         if (Model.Id is null)
         {
             // Yeni ilan: dosyalar kuyruğa alınır, Kaydet'ten sonra yüklenir.
             _fotograflar.Text = "Fotoğraf ekle…";
             _fotograflar.ToolTip = "Seçilen fotoğraflar ilan kaydedilince yüklenir.";
-            Ekle("", _bekleyenTemizle).TextVisible = false;
-            Ekle("", _bekleyenBilgi).TextVisible = false;
+            diger.AddItem("", _bekleyenTemizle).TextVisible = false;
+            diger.AddItem("", _bekleyenBilgi).TextVisible = false;
             _bekleyenTemizle.Click += (_, _) => { _bekleyenFotograflar.Clear(); BekleyenleriGoster(); };
         }
+        diger.Expanded = false;
 
         // DXValidationProvider kuralları (Kaydet'te çalışır; hatalı editörde simge çıkar)
         Dogrulama.SetValidationRule(_baslik, Kurallar.Gerekli("Başlık gerekli."));
