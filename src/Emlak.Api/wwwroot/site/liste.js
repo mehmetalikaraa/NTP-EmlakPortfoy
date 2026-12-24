@@ -14,14 +14,20 @@
   }
   if (il) { il.addEventListener('change', ilceleriSuz); ilceleriSuz(); }
 
-  var kutu = document.getElementById('filtre-kutu');
-  if (kutu && window.matchMedia('(min-width:760px)').matches) kutu.open = true;
-
   function bosOlanlariKapat(form) {
     Array.prototype.forEach.call(form.elements, function (e) { if (e.name && e.value === '') e.disabled = true; });
   }
   var f = document.getElementById('filtre-form');
-  if (f) f.addEventListener('submit', function () { bosOlanlariKapat(f); });
+  if (f) {
+    f.addEventListener('submit', function () { bosOlanlariKapat(f); });
+    // Kapalı bölümdeki hatalı alan tarayıcı uyarısını gösteremez; bölümü aç.
+    f.addEventListener('invalid', function (e) { var d = e.target.closest('details'); if (d) d.open = true; }, true);
+  }
+  // Geri tuşuyla dönülünce kapatılan boş alanlar yeniden kullanılabilsin.
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) Array.prototype.forEach.call(document.querySelectorAll('form :disabled'), function (x) { x.disabled = false; });
+    ilceleriSuz();
+  });
 
   var s = document.getElementById('sirala-form'), sec = document.getElementById('f-sirala');
   if (s && sec) {

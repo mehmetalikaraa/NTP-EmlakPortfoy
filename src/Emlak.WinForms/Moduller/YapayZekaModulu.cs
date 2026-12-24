@@ -24,6 +24,8 @@ public sealed class YapayZekaModulu : ModulKontrolu
     private readonly SohbetSekmesi _sohbet;
     private readonly EslestirmeSekmesi _eslestirme;
     private readonly IlanAnaliziSekmesi _analiz;
+    private readonly SegmentSecici _sekmeler = new("Sohbet", "Müşteri eşleştir", "Fiyat ve performans", "Doğal dille ara");
+    private readonly Control[] _sayfalar;
 
     public YapayZekaModulu(UygulamaBaglami baglam) : base(baglam, "Yapay Zeka Asistanı")
     {
@@ -34,22 +36,23 @@ public sealed class YapayZekaModulu : ModulKontrolu
         _sorgu.Properties.NullValuePrompt = "Örn. Kadıköy'de 6 milyona kadar 3+1 satılık daire, en az 120 m²";
         _sorgu.Properties.NullValuePromptShowForEmptyValue = true;
 
-        var cikar = UiYardimcisi.Dugme("Kriterleri çıkar ve ara", CikarVeAraAsync, 190);
-        var ara = UiYardimcisi.Dugme("Düzeltilen kriterlerle ara", DuzeltilmisAraAsync, 210);
+        var cikar = UiYardimcisi.Dugme("Çıkar ve ara", CikarVeAraAsync, birincil: true);
+        var ara = UiYardimcisi.Dugme("Düzeltilenle ara", DuzeltilmisAraAsync);
 
-        var dugmeler = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
+        var dugmeler = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(48), FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
+        dugmeler.Padding = new Padding(0, LogicalToDeviceUnits(10), 0, 0);
         dugmeler.Controls.Add(cikar);
         dugmeler.Controls.Add(ara);
 
-        var solUst = new GroupControl { Text = "Doğal dille ara", Dock = DockStyle.Fill };
+        var solUst = new KartPaneli("İstediğiniz ilanı yazın") { Dock = DockStyle.Fill };
         solUst.Controls.Add(_sorgu);
         solUst.Controls.Add(dugmeler);
         _sorgu.BringToFront();
 
-        var sagUst = new GroupControl { Text = "Çıkarılan kriterler (düzenleyebilirsiniz)", Dock = DockStyle.Fill };
+        var sagUst = new KartPaneli("Çıkarılan kriterler (düzenleyebilirsiniz)") { Dock = DockStyle.Fill };
         sagUst.Controls.Add(_kriterler);
 
-        var ust = new TableLayoutPanel { Dock = DockStyle.Top, Height = 330, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent };
+        var ust = new TableLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(350), ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent };
         ust.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
         ust.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
         ust.Controls.Add(solUst, 0, 0);
@@ -65,38 +68,42 @@ public sealed class YapayZekaModulu : ModulKontrolu
         UiYardimcisi.Kolon(_view, nameof(IlanSatiri.OdaSayisi), "Oda", 55);
         UiYardimcisi.Kolon(_view, nameof(IlanSatiri.M2), "m²", 60);
         UiYardimcisi.KayitSayisiGoster(_view, baslik);
+        UiYardimcisi.BosDurum(_view, "Kriterlere uyan aktif ilan yok. Kriterleri gevşetip tekrar deneyin.", Tasarim.IkEv);
 
         _durum.Text = baglam.Ai.DurumMetni;
-        _durum.Appearance.ForeColor = baglam.Ai.Etkin ? Color.FromArgb(21, 128, 61) : Color.FromArgb(180, 83, 9);
+        _durum.Appearance.ForeColor = baglam.Ai.Etkin ? Tasarim.Yesil : Tasarim.Uyari;
 
-        // Sekmeler: sohbet + müşteri eşleştirme + ilan fiyat/performans analizi + doğal dil araması.
-        var aramaSayfasi = new Panel { BackColor = Color.Transparent };
-        aramaSayfasi.Controls.Add(_grid);
+        // Sekmeler: sohbet + müşteri eşleştirme + ilan fiyat/performans analizi + doğal dil araması; yalnızca seçilen sayfa görünür.
+        var sonuclar = new KartPaneli(ic: 6) { Dock = DockStyle.Fill };
+        sonuclar.Controls.Add(_grid);
+        var aramaSayfasi = new Panel { Dock = DockStyle.Fill, BackColor = Tasarim.Zemin };
+        aramaSayfasi.Controls.Add(sonuclar);
         aramaSayfasi.Controls.Add(_sonucBilgisi);
         aramaSayfasi.Controls.Add(ust);
-        _grid.BringToFront();
+        sonuclar.BringToFront();
 
-        var sayfalar = new Control[] { _sohbet, _eslestirme, _analiz, aramaSayfasi };
-        var sayfaAlani = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
-        foreach (var s in sayfalar)
-        {
-            s.Dock = DockStyle.Fill;
-            s.Visible = s == _sohbet;
-            sayfaAlani.Controls.Add(s);
-        }
+        _sayfalar = new Control[] { _sohbet, _eslestirme, _analiz, aramaSayfasi };
+        _sekmeler.SeciliDegisti += (_, _) => SayfayiGoster();
+        SayfayiGoster();
 
-        var secici = new SegmentSecici("Sohbet", "Müşteri eşleştir", "Fiyat ve performans", "Doğal dille ara") { Dock = DockStyle.Left };
-        secici.SeciliDegisti += (_, _) =>
-        {
-            for (int i = 0; i < sayfalar.Length; i++) sayfalar[i].Visible = i == secici.SeciliIndeks;
-        };
-        var sekmeSatiri = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 12) };
-        sekmeSatiri.Controls.Add(secici);
+        _sekmeler.Dock = DockStyle.Left;
+        var sekmeSatiri = new Panel { Dock = DockStyle.Top, Height = _sekmeler.Height + LogicalToDeviceUnits(12), BackColor = Color.Transparent };
+        sekmeSatiri.Padding = new Padding(0, 0, 0, LogicalToDeviceUnits(12));
+        sekmeSatiri.Controls.Add(_sekmeler);
 
-        IcerikAlani.Controls.Add(sayfaAlani);
-        IcerikAlani.Controls.Add(sekmeSatiri);
+        var orta = new Panel { Dock = DockStyle.Fill, BackColor = Tasarim.Zemin };
+        orta.Controls.AddRange(_sayfalar);
+        orta.Controls.Add(sekmeSatiri);
+
+        _durum.Padding = new Padding(0, 0, 0, LogicalToDeviceUnits(8));
+        IcerikAlani.Controls.Add(orta);
         IcerikAlani.Controls.Add(_durum);
-        sayfaAlani.BringToFront();
+        orta.BringToFront();
+    }
+
+    private void SayfayiGoster()
+    {
+        for (int i = 0; i < _sayfalar.Length; i++) _sayfalar[i].Visible = i == _sekmeler.SeciliIndeks;
     }
 
     protected override async Task VeriYukleAsync()
@@ -148,7 +155,7 @@ public sealed class YapayZekaModulu : ModulKontrolu
 
         _grid.DataSource = IlanSatiri.Listele(ilanlar);
         _sonucBilgisi.Text = ilanlar.Count == 0
-            ? "Kriterlere uyan aktif ilan bulunamadı. Kriterleri gevşetip tekrar deneyin."
+            ? ""
             : $"{ilanlar.Count} aktif ilan bulundu.";
     }
 }

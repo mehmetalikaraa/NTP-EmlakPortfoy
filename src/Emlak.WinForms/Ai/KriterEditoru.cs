@@ -29,7 +29,8 @@ public sealed class KriterEditoru : XtraUserControl
     public KriterEditoru()
     {
         Dock = DockStyle.Fill;
-        var yerlesim = new LayoutControl { Dock = DockStyle.Fill };
+        BackColor = Tasarim.Kart;
+        var yerlesim = new LayoutControl { Dock = DockStyle.Fill, BackColor = Tasarim.Kart };
         yerlesim.BeginUpdate();
         yerlesim.AddItem("Tür", _tur);
         yerlesim.AddItem("Tip", _tip);

@@ -8,77 +8,81 @@
     if (Model.FiltreVar || Model.Sonuc.Sayfa > 1) { ViewData["Robots"] = "noindex, follow"; }
     var s = Model.Sonuc;
     var tr = VitrinYardimci.Tr;
+    // "Daha fazla filtre" altındaki alanlardan kaçı kullanılıyor? (bölüm buna göre açık gelir)
+    var ekFiltre = Model.FiltreParametreleri(sirala: false).Count(p => p.Ad is not ("q" or "tur" or "il"));
 }
 <section class="baslik-alani">
  <h1>@Model.BaslikMetni</h1>
 </section>
 
-<details class="filtre-kutu" id="filtre-kutu" @(Model.FiltreVar ? "open" : null)>
- <summary>Filtrele</summary>
- <form method="get" action="/" class="filtre" id="filtre-form" role="search" aria-label="İlan filtreleri">
-  <div class="alan alan-genis">
-   <label for="f-q">Ara</label>
-   <input id="f-q" name="q" type="search" value="@Model.Q" maxlength="80" placeholder="Başlık, mahalle, açıklama...">
+<form method="get" action="/" class="filtre @(Model.FiltreVar ? "filtre-var" : "")" id="filtre-form" role="search" aria-label="İlan filtreleri">
+ <div class="alan alan-genis">
+  <label for="f-q">Ara</label>
+  <input id="f-q" name="q" type="search" value="@Model.Q" maxlength="80" placeholder="Başlık, mahalle, açıklama...">
+ </div>
+ <div class="alan">
+  <label for="f-tur">İlan türü</label>
+  <select id="f-tur" name="tur">
+   <option value="">Hepsi</option>
+   <option value="satilik" selected="@(Model.Tur == IlanTuru.Satilik)">Satılık</option>
+   <option value="kiralik" selected="@(Model.Tur == IlanTuru.Kiralik)">Kiralık</option>
+  </select>
+ </div>
+ <div class="alan">
+  <label for="f-il">İl</label>
+  <select id="f-il" name="il">
+   <option value="">Tüm iller</option>
+   @foreach (var il in Model.Secenekler.Iller) { <option value="@il" selected="@string.Equals(il, Model.Il, StringComparison.OrdinalIgnoreCase)">@il</option> }
+  </select>
+ </div>
+ <details class="acilir ek-filtre" id="ek-filtre" open="@(ekFiltre > 0)">
+  <summary>Daha fazla filtre @if (ekFiltre > 0) {<span class="sayi-etiket"><span class="gizli-metin">, kullanılan: </span>@ekFiltre</span>}</summary>
+  <div class="ek-alanlar">
+   <div class="alan">
+    <label for="f-tip">Emlak tipi</label>
+    <select id="f-tip" name="tip">
+     <option value="">Hepsi</option>
+     @foreach (var tp in Enum.GetValues<IlanTipi>()) { <option value="@tp.ToString().ToLowerInvariant()" selected="@(Model.Tip == tp)">@VitrinYardimci.Tip(tp)</option> }
+    </select>
+   </div>
+   <div class="alan">
+    <label for="f-ilce">İlçe</label>
+    <select id="f-ilce" name="ilce">
+     <option value="">Tüm ilçeler</option>
+     @foreach (var (il, ilce) in Model.Secenekler.Ilceler) { <option value="@ilce" data-il="@il" selected="@string.Equals(ilce, Model.Ilce, StringComparison.OrdinalIgnoreCase)">@ilce</option> }
+    </select>
+   </div>
+   <div class="alan alan-genis">
+    <label for="f-oda">Oda sayısı</label>
+    <select id="f-oda" name="oda">
+     <option value="">Hepsi</option>
+     @foreach (var o in Model.Secenekler.Odalar) { <option value="@o" selected="@(o == Model.Oda)">@o</option> }
+    </select>
+   </div>
+   <div class="alan">
+    <label for="f-min">En az fiyat (₺)</label>
+    <input id="f-min" name="min" type="number" inputmode="numeric" min="0" step="1" value="@Model.Min" placeholder="Örn. 1000000">
+   </div>
+   <div class="alan">
+    <label for="f-max">En çok fiyat (₺)</label>
+    <input id="f-max" name="max" type="number" inputmode="numeric" min="0" step="1" value="@Model.Max" placeholder="Örn. 5000000">
+   </div>
+   <div class="alan">
+    <label for="f-minm2">En az m²</label>
+    <input id="f-minm2" name="minm2" type="number" inputmode="numeric" min="0" step="1" value="@Model.MinM2">
+   </div>
+   <div class="alan">
+    <label for="f-maxm2">En çok m²</label>
+    <input id="f-maxm2" name="maxm2" type="number" inputmode="numeric" min="0" step="1" value="@Model.MaxM2">
+   </div>
   </div>
-  <div class="alan">
-   <label for="f-tur">İlan türü</label>
-   <select id="f-tur" name="tur">
-    <option value="">Hepsi</option>
-    <option value="satilik" selected="@(Model.Tur == IlanTuru.Satilik)">Satılık</option>
-    <option value="kiralik" selected="@(Model.Tur == IlanTuru.Kiralik)">Kiralık</option>
-   </select>
-  </div>
-  <div class="alan">
-   <label for="f-tip">Emlak tipi</label>
-   <select id="f-tip" name="tip">
-    <option value="">Hepsi</option>
-    @foreach (var tp in Enum.GetValues<IlanTipi>()) { <option value="@tp.ToString().ToLowerInvariant()" selected="@(Model.Tip == tp)">@VitrinYardimci.Tip(tp)</option> }
-   </select>
-  </div>
-  <div class="alan">
-   <label for="f-il">İl</label>
-   <select id="f-il" name="il">
-    <option value="">Tüm iller</option>
-    @foreach (var il in Model.Secenekler.Iller) { <option value="@il" selected="@string.Equals(il, Model.Il, StringComparison.OrdinalIgnoreCase)">@il</option> }
-   </select>
-  </div>
-  <div class="alan">
-   <label for="f-ilce">İlçe</label>
-   <select id="f-ilce" name="ilce">
-    <option value="">Tüm ilçeler</option>
-    @foreach (var (il, ilce) in Model.Secenekler.Ilceler) { <option value="@ilce" data-il="@il" selected="@string.Equals(ilce, Model.Ilce, StringComparison.OrdinalIgnoreCase)">@ilce</option> }
-   </select>
-  </div>
-  <div class="alan">
-   <label for="f-oda">Oda sayısı</label>
-   <select id="f-oda" name="oda">
-    <option value="">Hepsi</option>
-    @foreach (var o in Model.Secenekler.Odalar) { <option value="@o" selected="@(o == Model.Oda)">@o</option> }
-   </select>
-  </div>
-  <div class="alan">
-   <label for="f-min">En az fiyat (₺)</label>
-   <input id="f-min" name="min" type="number" inputmode="numeric" min="0" step="1" value="@Model.Min" placeholder="Örn. 1000000">
-  </div>
-  <div class="alan">
-   <label for="f-max">En çok fiyat (₺)</label>
-   <input id="f-max" name="max" type="number" inputmode="numeric" min="0" step="1" value="@Model.Max" placeholder="Örn. 5000000">
-  </div>
-  <div class="alan">
-   <label for="f-minm2">En az m²</label>
-   <input id="f-minm2" name="minm2" type="number" inputmode="numeric" min="0" step="1" value="@Model.MinM2">
-  </div>
-  <div class="alan">
-   <label for="f-maxm2">En çok m²</label>
-   <input id="f-maxm2" name="maxm2" type="number" inputmode="numeric" min="0" step="1" value="@Model.MaxM2">
-  </div>
-  <input type="hidden" name="sirala" value="@Model.SiralaDeger">
-  <div class="filtre-dugmeler">
-   <button type="submit" class="dugme">İlanları göster</button>
-   @if (Model.FiltreVar) { <a class="dugme ikincil" href="/">Temizle</a> }
-  </div>
- </form>
-</details>
+ </details>
+ <input type="hidden" name="sirala" value="@Model.SiralaDeger">
+ <div class="filtre-dugmeler">
+  <button type="submit" class="dugme">İlanları göster</button>
+  @if (Model.FiltreVar) { <a class="dugme ikincil" href="/">Temizle</a> }
+ </div>
+</form>
 
 <div class="sonuc-cubugu">
  <p class="sonuc-sayi" role="status">@s.Toplam.ToString("N0", tr) ilan bulundu</p>

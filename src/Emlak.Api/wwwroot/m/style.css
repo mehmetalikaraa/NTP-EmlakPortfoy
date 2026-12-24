@@ -22,13 +22,14 @@ main{padding:16px;max-width:720px;margin:0 auto}
 .satir.kaydir{flex-wrap:wrap}
 .soluk{color:var(--soluk);font-size:13px}
 .sayi-izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
-.sayi{border-radius:var(--r);padding:14px 10px;text-align:center;color:#fff;box-shadow:var(--golge)}
+.sayi{border-radius:var(--r);padding:14px 10px;text-align:center;background:var(--kart);color:var(--yazi);box-shadow:var(--golge);text-decoration:none}
+.sayi::before{content:'';display:block;width:24px;height:4px;border-radius:2px;margin:0 auto 8px;background:var(--vurgu)}
 .sayi b{display:block;font-size:30px;line-height:1.1;font-weight:800}
-.sayi span{font-size:12px;opacity:.9;font-weight:600}
-.sayi.tur-a{background:linear-gradient(135deg,#f59e0b,#f97316)}
-.sayi.tur-b{background:linear-gradient(135deg,#0f766e,#14b8a6)}
-.sayi.tur-c{background:linear-gradient(135deg,#6366f1,#8b5cf6)}
-.randevu{display:flex;gap:12px;align-items:center}
+.sayi span{display:block;font-size:12px;line-height:1.3;margin-top:4px;color:var(--soluk);font-weight:600}
+.sayi.tur-a{--vurgu:#f97316}
+.sayi.tur-b{--vurgu:#0f766e}
+.sayi.tur-c{--vurgu:#6366f1}
+.randevu{display:flex;gap:12px;align-items:center;text-decoration:none}
 .randevu .saat{background:var(--ana-acik);color:var(--ana-koyu);font-weight:800;border-radius:12px;padding:10px;font-size:15px}
 .randevu .metin,.sira .metin{flex:1;min-width:0}
 .sira{display:flex;gap:12px;align-items:center;text-decoration:none}
@@ -48,6 +49,10 @@ button,.dugme{font:inherit;font-weight:700;border:0;border-radius:12px;padding:1
 button:active,.dugme:active{transform:scale(.97)}
 button.ikincil,.dugme.ikincil{background:#e8eeed;color:var(--yazi)}
 button.tehlike{background:var(--hata)}
+button.sessiz{background:transparent;color:var(--hata);font-weight:600}
+.dugme-sirasi>.sessiz{flex:0 0 auto}
+.ret-onayi{margin-top:12px}
+.ret-onayi .dugme-sirasi{margin-top:8px}
 button.kucuk{padding:7px 10px;font-size:14px}
 button:disabled{opacity:.55}
 .dugme-sirasi{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -66,6 +71,15 @@ button:disabled{opacity:.55}
 .foto{position:relative;flex:none}
 .foto img{width:120px;height:120px;object-fit:cover;border-radius:14px;display:block;cursor:zoom-in}
 .foto button{position:absolute;top:4px;right:4px;padding:2px 9px;font-size:14px;background:rgba(0,0,0,.7);border-radius:999px}
+.foto-baslik>.soluk{font-weight:600}
+.foto-baslik button{padding:10px 14px;min-height:44px;font-size:15px}
+.foto-secim{padding:10px 0 4px}
+.foto-secim:empty{display:none}
+.foto-secim .foto img,.foto-secim .resimsiz{width:88px;height:88px;border-radius:12px;cursor:default}
+.foto-secim .resimsiz{display:grid;place-items:center;text-align:center;font-size:12px;color:#475569;background:#e5e7eb}
+/* Görünen daire küçük, dokunma alanı 44px */
+.foto-secim .foto button{top:0;right:0;width:44px;height:44px;padding:4px;background:none;border-radius:12px;display:flex;justify-content:flex-end;align-items:flex-start}
+.foto-secim .foto button span{width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.7);line-height:25px;font-size:16px}
 .hata{background:#fee2e2;color:var(--hata);padding:12px;border-radius:12px;margin:10px 0}
 .bos{text-align:center;color:var(--soluk);padding:24px}
 .giris{max-width:380px;margin:10vh auto 0}
@@ -104,9 +118,11 @@ button:disabled{opacity:.55}
 .bildirim .metin{min-width:0;flex:1;display:flex;flex-direction:column}
 .bildirim strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bildirim .soluk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ayrinti.ilgi-ozeti>summary{padding:14px 16px;font-size:14px;gap:12px}
+.ilgi-ozeti>.bildirim{border-top:1px solid var(--cizgi);border-bottom:0}
 
 /* Sadeleştirme: ayrıntılar dokununca açılır */
-details.ayrinti>summary{cursor:pointer;list-style:none;font-weight:700;color:var(--ana);padding:10px 4px;display:flex;justify-content:space-between;align-items:center}
+details.ayrinti>summary{cursor:pointer;list-style:none;font-weight:700;color:var(--ana);padding:11px 4px;display:flex;justify-content:space-between;align-items:center}
 details.ayrinti>summary::-webkit-details-marker{display:none}
 details.ayrinti>summary::after{content:'▾';transition:transform .15s}
 details.ayrinti[open]>summary::after{transform:rotate(180deg)}

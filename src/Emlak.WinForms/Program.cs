@@ -115,11 +115,15 @@ internal static class Program
         fabrika = null;
         try
         {
-            var f = new ServisFabrikasi(dize, yuklemeKlasoru);
             var ornek = string.Equals(Environment.GetEnvironmentVariable("EMLAK_ORNEK_VERI"), "1", StringComparison.Ordinal)
                 || string.Equals(Environment.GetEnvironmentVariable("EMLAK_ORNEK_VERI"), "true", StringComparison.OrdinalIgnoreCase);
-            // Başlangıçta SynchronizationContext yok; Task.Run ile arayüz iş parçacığı kilitlenmez.
-            Task.Run(() => VeritabaniBaglantisi.HazirlaAsync(f, ornek)).GetAwaiter().GetResult();
+            // İş arka planda yürür, açılış ekranı bu iş parçacığında boyanır; ekran, burası dönmeden (yani bir pencere ya da mesaj açılmadan) kapanır.
+            ServisFabrikasi? f = null;
+            AcilisEkrani.Calistir("Veritabanına bağlanılıyor…", async () =>
+            {
+                f = new ServisFabrikasi(dize, yuklemeKlasoru);
+                await VeritabaniBaglantisi.HazirlaAsync(f, ornek);
+            });
             fabrika = f;
             return null;
         }
@@ -142,8 +146,8 @@ internal static class Program
     {
         try
         {
-            UserLookAndFeel.Default.SetSkinStyle(string.IsNullOrWhiteSpace(tema) ? UygulamaTercihleri.VarsayilanTema : tema);
-            if (string.IsNullOrWhiteSpace(tema) || tema == UygulamaTercihleri.VarsayilanTema) Tasarim.VurguRengiUygula();
+            // Listede olmayan (ör. eski sürümde seçilmiş koyu) tema yerine varsayılan açılır.
+            UserLookAndFeel.Default.SetSkinStyle(TemaSecenekleri.Gecerli(tema));
         }
         catch (Exception)
         {

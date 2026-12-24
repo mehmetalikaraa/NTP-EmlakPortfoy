@@ -207,14 +207,19 @@
   async function panelEkrani() {
     const p = await istek('/panel');
     const ad = (localStorage.getItem(AD_ANAHTARI) || '').trim().split(/\s+/)[0];
-    const sayi = (n, e, renk) => h('div', { class: 'sayi ' + renk }, h('b', null, String(n)), h('span', null, e));
+    const sayi = (n, e, renk, href, onclick) => h('a', { class: 'sayi ' + renk, href, onclick }, h('b', null, String(n)), h('span', null, e));
+    // Kartlar ilgili listeye, doğru sekme/filtre seçili olarak götürür.
+    const randevulara = (sekme) => () => { randevuSekme = sekme; };
     const enCok = Math.max(1, ...p.ilanBasinaIlgi.map((i) => i.goruntulenme));
     ekranaKoy(
       h('div', { class: 'karsila' }, h('small', null, new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })), h('h2', null, ad ? 'Merhaba, ' + ad + ' 👋' : 'Merhaba 👋')),
-      h('div', { class: 'sayi-izgara' }, sayi(p.bekleyenRandevuSayisi, 'Bekleyen randevu', 'tur-a'), sayi(p.aktifIlanSayisi, 'Aktif ilan', 'tur-b'), sayi(p.musteriSayisi, 'Müşteri', 'tur-c')),
+      h('div', { class: 'sayi-izgara' },
+        sayi(p.bekleyenRandevuSayisi, 'Bekleyen randevu', 'tur-a', '#/randevular', randevulara('bekliyor')),
+        sayi(p.aktifIlanSayisi, 'Aktif ilan', 'tur-b', '#/ilanlar', () => Object.assign(filtre, { q: '', durum: 'aktif', tur: '', tip: '', sayfa: 1 })),
+        sayi(p.musteriSayisi, 'Müşteri', 'tur-c', '#/musteriler')),
       h('div', { class: 'baslik2' }, 'Bugünkü randevular'),
       p.bugunkuRandevular.length === 0 ? h('div', { class: 'kart bos' }, 'Bugün randevu yok.') :
-        p.bugunkuRandevular.map((r) => h('div', { class: 'kart randevu' },
+        p.bugunkuRandevular.map((r) => h('a', { class: 'kart randevu', href: '#/randevular', onclick: randevulara(r.durum === 'onaylandi' || r.durum === 'bekliyor' ? r.durum : '') },
           h('div', { class: 'saat' }, saat(r.baslangic)),
           h('div', { class: 'metin' },
             h('strong', null, r.ilanBaslik || ('İlan #' + r.ilanId)),
@@ -495,7 +500,11 @@
       setTimeout(() => leafletHarita.invalidateSize(), 0);
     }
     const kuyruk = []; // yüklenecek yeni dosyalar
-    const mevcut = h('div', { class: 'fotolar' });
+    const onizleme = new Map(); // dosya -> geçici adres; ekrandan çıkınca bırakılır
+    const onizlemeAdresi = (d) => { if (!onizleme.has(d)) onizleme.set(d, URL.createObjectURL(d)); return onizleme.get(d); };
+    const onizlemeyiBirak = (d) => { URL.revokeObjectURL(onizleme.get(d)); onizleme.delete(d); };
+    window.addEventListener('hashchange', () => [...onizleme.keys()].forEach(onizlemeyiBirak), { once: true });
+    const mevcut = h('div', { class: 'fotolar foto-secim' });
     const bekleyen = h('div', { class: 'soluk' });
     function fotolariCiz() {
       mevcut.replaceChildren(...i.fotograflar.map((ft) => h('div', { class: 'foto' }, h('img', { src: fotoUrl(ft.url), alt: '' }),
@@ -503,7 +512,12 @@
           if (!confirm('Fotoğraf silinsin mi?')) return;
           try { await istek('/ilanlar/' + id + '/fotograf/' + ft.id, { method: 'DELETE' }); i.fotograflar = i.fotograflar.filter((x) => x.id !== ft.id); fotolariCiz(); }
           catch (e) { bildir(e.message); }
-        } }, '×'))));
+        } }, h('span', null, '×')))), ...kuyruk.map((d) => h('div', { class: 'foto' },
+        h('img', { src: onizlemeAdresi(d), alt: 'Yeni fotoğraf', onerror: (ev) => ev.target.replaceWith(h('div', { class: 'resimsiz' }, 'Önizleme yok')) }),
+        h('button', { type: 'button', 'aria-label': 'Yeni fotoğrafı çıkar', onclick: () => {
+          if (kaydet.disabled) return; // yükleme sürerken kuyruk değişmesin
+          kuyruk.splice(kuyruk.indexOf(d), 1); onizlemeyiBirak(d); fotolariCiz();
+        } }, h('span', null, '×')))));
       bekleyen.textContent = kuyruk.length ? kuyruk.length + ' yeni fotoğraf kaydedilince yüklenecek.' : '';
     }
     const dosyaSec = (capture) => h('input', { type: 'file', accept: 'image/*', multiple: !capture, capture: capture ? 'environment' : null, hidden: true,
@@ -537,6 +551,11 @@
         location.hash = '#/ilan/' + kayit.id;
       } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); kaydet.disabled = false; }
     } },
+      h('div', { class: 'satir foto-baslik' }, h('span', { class: 'soluk' }, 'Fotoğraflar'),
+        h('div', { class: 'satir' },
+          h('button', { type: 'button', class: 'ikincil', onclick: () => kamera.click() }, 'Kamera'),
+          h('button', { type: 'button', class: 'ikincil', onclick: () => galeri.click() }, 'Galeri'), kamera, galeri)),
+      mevcut, bekleyen,
       alan('Başlık', f.baslik),
       h('div', { class: 'iki' }, alan('Tür', f.tur), alan('Tip', f.tip)),
       alan('Fiyat (₺)', f.fiyat),
@@ -547,11 +566,7 @@
         alan('Açıklama', f.aciklama),
         alan('Mahalle', f.mahalle),
         h('div', { class: 'iki' }, alan('Bina yaşı', f.binaYasi), alan('Kat', f.kat)),
-        alan('Durum', f.durum),
-        h('label', null, 'Fotoğraflar'), mevcut, bekleyen,
-        h('div', { class: 'dugme-sirasi' },
-          h('button', { type: 'button', class: 'ikincil', onclick: () => kamera.click() }, 'Kamera'),
-          h('button', { type: 'button', class: 'ikincil', onclick: () => galeri.click() }, 'Galeri'), kamera, galeri)),
+        alan('Durum', f.durum)),
       hataYeri,
       h('div', { class: 'dugme-sirasi' }, kaydet, h('a', { class: 'dugme ikincil', href: id ? '#/ilan/' + id : '#/ilanlar' }, 'Vazgeç')));
     ekranaKoy(h('div', { class: 'kart' }, form));
@@ -690,6 +705,12 @@
       minM2: g('minM2', m.minM2, { type: 'number', inputmode: 'numeric' }), maxM2: g('maxM2', m.maxM2, { type: 'number', inputmode: 'numeric' })
     };
     f.not.value = m.not || '';
+    const digerDolu = [m.email, m.not, m.minFiyat, m.arananIl, m.minOda, m.maxOda, m.minM2, m.maxM2].some((v) => v !== null && v !== undefined && v !== '');
+    const diger = h('details', { class: 'ayrinti', open: digerDolu }, h('summary', null, 'Diğer bilgiler'),
+      alan('İl', f.arananIl), alan('En az fiyat (₺)', f.minFiyat),
+      h('div', { class: 'iki' }, alan('En az oda', f.minOda), alan('En çok oda', f.maxOda)),
+      h('div', { class: 'iki' }, alan('En az m²', f.minM2), alan('En çok m²', f.maxM2)),
+      alan('E-posta', f.email), alan('Not', f.not));
     const hataYeri = h('div'); const kaydet = h('button', { type: 'submit' }, 'Kaydet');
     const form = h('form', { onsubmit: async (ev) => {
       ev.preventDefault(); hataYeri.replaceChildren(); kaydet.disabled = true;
@@ -700,15 +721,19 @@
       try {
         const k = id ? await istek('/musteriler/' + id, { method: 'PUT', govde }) : await istek('/musteriler', { method: 'POST', govde });
         bildir('Müşteri kaydedildi'); location.hash = '#/musteri/' + k.id;
-      } catch (e) { hataYeri.replaceChildren(hataKutusu(e)); kaydet.disabled = false; }
+      } catch (e) {
+        hataYeri.replaceChildren(hataKutusu(e)); kaydet.disabled = false;
+        // Sunucunun geri çevirdiği değer kapalı bölümde olabilir.
+        if (e.durum === 400 && [...diger.querySelectorAll('input,textarea')].some((x) => x.value)) { diger.open = true; hataYeri.scrollIntoView({ block: 'center' }); }
+      }
     } },
-      alan('Ad soyad', f.adSoyad), alan('Telefon', f.telefon), alan('E-posta', f.email), alan('Not', f.not),
+      alan('Ad soyad', f.adSoyad), alan('Telefon', f.telefon),
       h('div', { class: 'iki' }, alan('Aranan tür', f.arananTur), alan('Aranan tip', f.arananTip)),
-      h('div', { class: 'iki' }, alan('Min fiyat', f.minFiyat), alan('Max fiyat', f.maxFiyat)),
-      h('div', { class: 'iki' }, alan('İl', f.arananIl), alan('İlçe', f.arananIlce)),
-      h('div', { class: 'iki' }, alan('Min oda', f.minOda), alan('Max oda', f.maxOda)),
-      h('div', { class: 'iki' }, alan('Min m²', f.minM2), alan('Max m²', f.maxM2)),
+      h('div', { class: 'iki' }, alan('En çok fiyat (₺)', f.maxFiyat), alan('İlçe', f.arananIlce)),
+      diger,
       hataYeri, h('div', { class: 'dugme-sirasi' }, kaydet, h('a', { class: 'dugme ikincil', href: id ? '#/musteri/' + id : '#/musteriler' }, 'Vazgeç')));
+    // Kapalı bölümdeki geçersiz alan görünsün: tarayıcı uyarısı gizli alanda çıkamaz.
+    form.addEventListener('invalid', (ev) => { const b = ev.target.closest('details'); if (b) b.open = true; }, true);
     ekranaKoy(h('div', { class: 'kart' }, form));
   }
 
@@ -730,11 +755,26 @@
             try { await istek('/randevular/' + x.id + '/' + islem, { method: 'PATCH' }); bildir(islem === 'onayla' ? 'Randevu onaylandı' : 'Randevu reddedildi'); yukle(); bildirimleriYukle(); }
             catch (e) { bildir(e.message); yukle(); }
           };
+          const eylemler = h('div');
+          const eylemDugmesi = (metin, sinif, onclick) => h('button', { type: 'button', class: sinif, onclick }, metin);
+          const gonder = (islem) => () => { eylemler.querySelectorAll('button').forEach((b) => { b.disabled = true; }); karar(islem); };
+          const eylemleriCiz = () => eylemler.replaceChildren(h('div', { class: 'dugme-sirasi' },
+            eylemDugmesi('Onayla', null, gonder('onayla')), eylemDugmesi('Reddet', 'sessiz', reddiSor)));
+          // Reddetme tek dokunuşla olmaz: aynı kartta onay istenir.
+          function reddiSor() {
+            const vazgec = eylemDugmesi('Vazgeç', 'ikincil', () => { eylemleriCiz(); eylemler.querySelector('.sessiz').focus(); });
+            eylemler.replaceChildren(h('div', { class: 'ret-onayi', role: 'group', 'aria-label': 'Reddedilsin mi?' },
+              h('strong', null, 'Reddedilsin mi?'),
+              h('div', { class: 'dugme-sirasi' }, eylemDugmesi('Evet, reddet', 'tehlike', gonder('reddet')), vazgec)));
+            vazgec.focus();
+          }
+          if (x.durum === 'bekliyor') eylemleriCiz();
           return h('div', { class: 'kart' },
             h('div', { class: 'satir' }, h('strong', null, tarihSaat(x.baslangic) + ' – ' + saat(x.bitis)), suresiGecti(x) ? h('span', { class: 'rozet iptal' }, 'Süresi geçti') : h('span', { class: 'rozet ' + x.durum }, RDURUM[x.durum])),
             h('div', null, x.ilanBaslik || ('İlan #' + x.ilanId)),
             h('div', { class: 'soluk' }, x.talepEdenAd, ' · ', h('a', { href: 'tel:' + telGuvenli(x.talepEdenTelefon) }, x.talepEdenTelefon)),
             x.not ? h('div', { class: 'soluk' }, x.not) : null,
+            x.durum === 'bekliyor' && !suresiGecti(x) ? eylemler : null,
             h('div', { class: 'dugme-sirasi' },
               whatsappDugmesi(x.talepEdenTelefon, randevuMesaji(x)),
               x.musteriId === null ? h('button', { class: 'ikincil', onclick: async (ev) => {
@@ -742,9 +782,7 @@
                 try { const s = await istek('/randevular/' + x.id + '/musteri', { method: 'POST' }); bildir(s.yeni ? 'Müşteri eklendi' : 'Kayıtlı müşteriye bağlandı: ' + s.musteri.adSoyad); }
                 catch (e) { bildir(e.message); }
                 yukle();
-              } }, 'Müşteriye çevir') : h('a', { class: 'dugme ikincil', href: '#/musteri/' + x.musteriId }, 'Müşteri')),
-            x.durum === 'bekliyor' && !suresiGecti(x) ? h('div', { class: 'dugme-sirasi' },
-              h('button', { onclick: () => karar('onayla') }, 'Onayla'), h('button', { class: 'tehlike', onclick: () => karar('reddet') }, 'Reddet')) : null);
+              } }, 'Müşteriye çevir') : h('a', { class: 'dugme ikincil', href: '#/musteri/' + x.musteriId }, 'Müşteri')));
         }) : [h('div', { class: 'bos' }, 'Randevu yok.')]));
       } catch (e) { if (e.durum !== 401) liste.replaceChildren(hataKutusu(e)); }
     }
@@ -762,7 +800,8 @@
   const okunanlar = () => { try { return new Set(JSON.parse(localStorage.getItem(OKUNAN_ANAHTARI) || '[]')); } catch { return new Set(); } };
   function sayaciGuncelle() {
     const oku = okunanlar();
-    const n = bildirimler.filter((b) => !oku.has(b.anahtar)).length;
+    // Rozet yalnızca iş bekleyenleri sayar; ilgi gören ilanlar bilgi amaçlıdır.
+    const n = bildirimler.filter((b) => b.tur !== 'ilan' && !oku.has(b.anahtar)).length;
     zilSayi.hidden = n === 0; zilSayi.textContent = n > 9 ? '9+' : String(n);
   }
   /** Bugünkü onaylı randevular, bekleyen talepler, günü gelen aramalar ve ilgi gören ama randevusu olmayan ilanlar. */
@@ -785,7 +824,7 @@
       p.ilanBasinaIlgi.filter((i) => i.goruntulenme >= ILGI_ESIGI && !randevulu.has(i.ilanId))
         .sort((a, b) => b.goruntulenme - a.goruntulenme).forEach((i) => liste.push({
           anahtar: 'ilan:' + i.ilanId, tur: 'ilan', simge: '📈', href: '#/ilan/' + i.ilanId,
-          baslik: 'İlan randevu almıyor: ' + i.baslik, aciklama: i.goruntulenme + ' görüntülenme, ' + i.favori + ' favori; henüz randevu yok.' }));
+          baslik: i.baslik, aciklama: i.goruntulenme + ' görüntülenme, ' + i.favori + ' favori' }));
       bildirimler = liste;
       // Listeden kalkan bildirimler okundu kaydından da silinir; geri gelirse yeniden "yeni" olur.
       const oku = okunanlar(), gecerli = new Set(liste.map((b) => b.anahtar));
@@ -796,15 +835,20 @@
   function bildirimPaneliniKapat() { bildirimPaneli.hidden = true; zilDugme.setAttribute('aria-expanded', 'false'); }
   function bildirimPaneliniAc() {
     const oku = okunanlar();
+    const isler = bildirimler.filter((b) => b.tur !== 'ilan'), ilgiler = bildirimler.filter((b) => b.tur === 'ilan');
     bildirimPaneli.replaceChildren(
       h('h2', null, 'Bildirimler'),
       ...(bildirimler.length === 0 ? [h('div', { class: 'bos' }, 'Şu an yeni bildirim yok.')] :
-        bildirimler.map((b) => h('a', { class: 'bildirim ' + b.tur + (oku.has(b.anahtar) ? '' : ' yeni'), href: b.href, onclick: () => {
+        isler.map((b) => h('a', { class: 'bildirim ' + b.tur + (oku.has(b.anahtar) ? '' : ' yeni'), href: b.href, onclick: () => {
           bildirimPaneliniKapat();
-          if (b.tur === 'talep') { randevuSekme = 'bekliyor'; if (location.hash === b.href) yonlendir(); } // zaten randevulardaysa sekme değişsin
+          if (b.tur !== 'ilan') { randevuSekme = b.tur === 'talep' ? 'bekliyor' : 'onaylandi'; if (location.hash === b.href) yonlendir(); } // zaten randevulardaysa sekme değişsin
         } },
           h('span', { class: 'simge', 'aria-hidden': 'true' }, b.simge),
-          h('span', { class: 'metin' }, h('strong', null, b.baslik), h('span', { class: 'soluk' }, b.aciklama))))));
+          h('span', { class: 'metin' }, h('strong', null, b.baslik), h('span', { class: 'soluk' }, b.aciklama))))),
+      ...(ilgiler.length === 0 ? [] : [h('details', { class: 'ayrinti ilgi-ozeti' },
+        h('summary', null, ilgiler.length + ' ilan ilgi görüyor ama randevu almıyor'),
+        ilgiler.map((b) => h('a', { class: 'bildirim ilan', href: b.href, onclick: bildirimPaneliniKapat },
+          h('span', { class: 'metin' }, h('strong', null, b.baslik), h('span', { class: 'soluk' }, b.aciklama)))))]));
     bildirimPaneli.hidden = false; zilDugme.setAttribute('aria-expanded', 'true');
     localStorage.setItem(OKUNAN_ANAHTARI, JSON.stringify(bildirimler.map((b) => b.anahtar)));
     sayaciGuncelle();

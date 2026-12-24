@@ -33,7 +33,7 @@ public sealed class MusteriDuzenleFormu : KayitDuzenleFormu<MusteriDuzenlemeMode
     public MusteriDuzenleFormu(UygulamaBaglami baglam, MusteriDuzenlemeModeli model)
         : base(baglam, model, model.YeniKayit ? "Yeni müşteri" : "Müşteriyi düzenle")
     {
-        ClientSize = new Size(620, 670);
+        this.BoyutAyarla(620, 670);
     }
 
     protected override void AlanlariOlustur()
@@ -43,8 +43,8 @@ public sealed class MusteriDuzenleFormu : KayitDuzenleFormu<MusteriDuzenlemeMode
         Ekle("E-posta", _email);
         var not = Ekle("Not", _not);
         not.SizeConstraintsType = SizeConstraintsType.Custom;
-        not.MinSize = new Size(100, 70);
-        not.MaxSize = new Size(0, 110);
+        not.MinSize = LogicalToDeviceUnits(new Size(100, 70));
+        not.MaxSize = LogicalToDeviceUnits(new Size(0, 110));
 
         Ekle("Aranan tür", _tur);
         Ekle("Aranan tip", _tip);

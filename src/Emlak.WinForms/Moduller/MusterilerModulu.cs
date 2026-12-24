@@ -10,6 +10,8 @@ public sealed class MusterilerModulu : KayitListesiModulu<MusteriSatiri>
 {
     public MusterilerModulu(UygulamaBaglami baglam) : base(baglam, "Müşteriler", "müşteri") => Kur();
 
+    protected override string? BosDurumIkonu => Tasarim.IkKisiler;
+
     protected override void KolonlariOlustur(GridView view)
     {
         var ad = UiYardimcisi.Kolon(view, nameof(MusteriSatiri.AdSoyad), "Ad soyad", 180);
@@ -53,6 +55,9 @@ public sealed class MusterilerModulu : KayitListesiModulu<MusteriSatiri>
 
     protected override Task SilAsync(MusteriSatiri satir) =>
         Baglam.Servisler.CalistirAsync((k, ct) => k.Musteriler.SilAsync(satir.Id, ct));
+
+    /// <summary>Bildirimden gelen müşteriyi listede seçili yapar.</summary>
+    public void MusteriyeGit(int id) => UiYardimcisi.IdyeOdaklan(Gorunum, id);
 
     private Task GorusmeleriAcAsync()
     {

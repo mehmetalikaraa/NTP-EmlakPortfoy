@@ -15,7 +15,7 @@ public sealed class IlanFotograflariFormu : XtraForm
 
     private readonly UygulamaBaglami _baglam;
     private readonly int _ilanId;
-    private readonly ListBoxControl _liste = new() { Dock = DockStyle.Left, Width = 240, DisplayMember = nameof(FotoOge.Ad) };
+    private readonly ListBoxControl _liste = new() { Dock = DockStyle.Left, DisplayMember = nameof(FotoOge.Ad) };
     private readonly PictureEdit _onizleme = new() { Dock = DockStyle.Fill };
     private readonly LabelControl _bilgi = new() { Dock = DockStyle.Top, AutoSizeMode = LabelAutoSizeMode.Vertical };
 
@@ -32,7 +32,9 @@ public sealed class IlanFotograflariFormu : XtraForm
 
         Text = $"Fotoğraflar - {ilanBaslik}";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(900, 560);
+        this.BoyutAyarla(900, 560);
+        _liste.Width = LogicalToDeviceUnits(240);
+        _bilgi.Padding = this.Bosluk(12, 8, 12, 8);
         MinimizeBox = false;
         ShowInTaskbar = false;
 
@@ -41,16 +43,10 @@ public sealed class IlanFotograflariFormu : XtraForm
         _onizleme.Properties.NullText = "Önizleme için listeden bir fotoğraf seçin";
         _liste.SelectedIndexChanged += (_, _) => _ = OnizlemeGosterAsync();
 
-        var ekle = UiYardimcisi.Dugme("Fotoğraf ekle…", EkleAsync, 150);
-        var sil = UiYardimcisi.Dugme("Seçileni sil", SilAsync, 130);
-        var kapat = new SimpleButton { Text = "Kapat", Width = 100, Height = 32, DialogResult = DialogResult.OK };
-
-        var akis = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
-        akis.Controls.Add(ekle);
-        akis.Controls.Add(sil);
-        akis.Controls.Add(kapat);
-        var alt = new PanelControl { Dock = DockStyle.Bottom, Height = 52, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
-        alt.Controls.Add(akis);
+        var ekle = FormDuzeni.Dugme("Fotoğraf ekle…", EkleAsync, birincil: true);
+        var sil = FormDuzeni.Dugme("Seçileni sil", SilAsync);
+        var kapat = FormDuzeni.SonucDugmesi("Kapat", DialogResult.OK);
+        var alt = FormDuzeni.AltCubuk(new Control[] { kapat }, ekle, sil);
 
         Controls.Add(_onizleme);
         Controls.Add(_liste);

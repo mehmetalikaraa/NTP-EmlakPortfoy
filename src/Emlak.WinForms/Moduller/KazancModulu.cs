@@ -30,11 +30,10 @@ public sealed class KazancModulu : ModulKontrolu
         UiYardimcisi.Kolon(_view, nameof(SatisSatiri.AliciAd), "Alıcı / kiracı", 150);
         UiYardimcisi.ParaKolonu(_view, nameof(SatisSatiri.SonFiyat), "Son fiyat (₺)", 120);
         var komisyon = UiYardimcisi.ParaKolonu(_view, nameof(SatisSatiri.Komisyon), "Komisyon (₺)", 120);
-        komisyon.AppearanceCell.ForeColor = Tasarim.Birincil;
-        komisyon.AppearanceCell.Font = Tasarim.Yari(10f);
         UiYardimcisi.KayitSayisiGoster(_view, tarih);
         komisyon.Summary.Add(DevExpress.Data.SummaryItemType.Sum, komisyon.FieldName, "{0:N0} ₺");
         UiYardimcisi.SatirCiftTiklama(_view, AyrintiAsync);
+        UiYardimcisi.BosDurum(_view, "Henüz kapatılmış satış veya kiralama yok.", Tasarim.IkGrafik);
 
         var arac = UiYardimcisi.AracCubugu(
             ("Rapor önizleme", OnizlemeAsync),
@@ -47,17 +46,17 @@ public sealed class KazancModulu : ModulKontrolu
         foreach (var (k, i) in new[] { (_kartBuAy, 0), (_kartYil, 1), (_kartAdet, 2) })
         {
             kartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
-            k.Margin = new Padding(0, 0, i == 2 ? 0 : 16, 0);
+            k.Margin = Tasarim.Olcek(new Padding(0, 0, i == 2 ? 0 : 16, 0));
             kartlar.Controls.Add(k, i, 0);
         }
 
-        var grafikKarti = new KartPaneli("Aylık komisyon (₺)") { Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
+        var grafikKarti = new KartPaneli("Aylık komisyon (₺)") { Dock = DockStyle.Fill, Margin = Tasarim.Olcek(new Padding(0, 16, 0, 0)) };
         grafikKarti.Controls.Add(_grafik);
-        var listeKarti = new KartPaneli(ic: 6) { Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
+        var listeKarti = new KartPaneli(ic: 6) { Dock = DockStyle.Fill, Margin = Tasarim.Olcek(new Padding(0, 16, 0, 0)) };
         listeKarti.Controls.Add(_grid);
 
         var ana = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.Transparent };
-        ana.RowStyles.Add(new RowStyle(SizeType.Absolute, 104f));
+        ana.RowStyles.Add(new RowStyle(SizeType.Absolute, Tasarim.Olcek(104f)));
         ana.RowStyles.Add(new RowStyle(SizeType.Percent, 45f));
         ana.RowStyles.Add(new RowStyle(SizeType.Percent, 55f));
         ana.Controls.Add(kartlar, 0, 0);

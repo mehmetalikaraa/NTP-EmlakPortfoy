@@ -25,7 +25,7 @@ public sealed class SohbetSekmesi : XtraUserControl
     private readonly UygulamaBaglami _baglam;
     private readonly List<SohbetMesaji> _gecmis = new();
     private readonly Panel _akis = new() { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.White };
-    private readonly FlowLayoutPanel _ornekler = new() { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.White, Padding = new Padding(0, 6, 0, 0) };
+    private readonly FlowLayoutPanel _ornekler = new() { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(48), FlowDirection = FlowDirection.LeftToRight, BackColor = Color.White, Padding = Tasarim.Olcek(new Padding(0, 6, 0, 0)) };
     private readonly TextEdit _soru = new() { Dock = DockStyle.Fill };
     private readonly SimpleButton _gonder;
     private readonly SimpleButton _temizle;
@@ -52,11 +52,11 @@ public sealed class SohbetSekmesi : XtraUserControl
         _temizle = UiYardimcisi.Dugme("Temizle", TemizleAsync, 100);
         foreach (var soru in OrnekSorular) _ornekler.Controls.Add(UiYardimcisi.Dugme(soru, () => SorAsync(soru)));
 
-        var giris = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 48, ColumnCount = 3, RowCount = 1, BackColor = Color.White, Padding = new Padding(0, 6, 0, 0) };
+        var giris = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(48), ColumnCount = 3, RowCount = 1, BackColor = Color.White, Padding = Tasarim.Olcek(new Padding(0, 6, 0, 0)) };
         giris.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
         giris.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         giris.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _soru.Margin = new Padding(0, 4, 8, 0);
+        _soru.Margin = Tasarim.Olcek(new Padding(0, 4, 8, 0));
         giris.Controls.Add(_soru, 0, 0);
         giris.Controls.Add(_gonder, 1, 0);
         giris.Controls.Add(_temizle, 2, 0);
@@ -159,14 +159,14 @@ public sealed class SohbetSekmesi : XtraUserControl
     {
         // Kaydırma çubuğunun yeri hep ayrılır; çubuk belirince yatay kaydırma oluşmaz.
         var genislik = _akis.Width - SystemInformation.VerticalScrollBarWidth;
-        if (genislik < 80) return;
+        if (genislik < Tasarim.Olcek(80)) return;
         _akis.SuspendLayout();
-        var y = 8 + _akis.AutoScrollPosition.Y;
+        var y = Tasarim.Olcek(8) + _akis.AutoScrollPosition.Y;
         foreach (var b in _akis.Controls.OfType<SohbetBalonu>())
         {
-            b.Olc(Math.Min(720, genislik * 3 / 4));
-            b.Location = new Point(b.Benden ? genislik - b.Width - 12 : 4, y);
-            y += b.Height + 10;
+            b.Olc(Math.Min(Tasarim.Olcek(720), genislik * 3 / 4));
+            b.Location = new Point(b.Benden ? genislik - b.Width - Tasarim.Olcek(12) : Tasarim.Olcek(4), y);
+            y += b.Height + Tasarim.Olcek(10);
         }
         _akis.ResumeLayout();
     }
@@ -180,7 +180,7 @@ public sealed class SohbetSekmesi : XtraUserControl
 /// <summary>Yuvarlak köşeli tek bir sohbet balonu; sağ tıkla metni kopyalanır.</summary>
 internal sealed class SohbetBalonu : Control
 {
-    private const int Ic = 12;
+    private static readonly int Ic = Tasarim.Olcek(12);
     private const TextFormatFlags Bicim = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl;
     private static readonly Color AsistanZemin = Color.FromArgb(241, 245, 249);
     private string _metin;
@@ -215,7 +215,7 @@ internal sealed class SohbetBalonu : Control
         var g = e.Graphics;
         g.Clear(BackColor);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var yol = Tasarim.Yuvarlak(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 12))
+        using (var yol = Tasarim.Yuvarlak(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), Tasarim.Olcek(12f)))
         using (var f = new SolidBrush(Benden ? Tasarim.Birincil : AsistanZemin))
             g.FillPath(f, yol);
         TextRenderer.DrawText(g, _metin, Tasarim.Font(10.5f), new Rectangle(Ic, Ic, Width - 2 * Ic, Height - 2 * Ic), Benden ? Color.White : Tasarim.Yazi, Bicim);

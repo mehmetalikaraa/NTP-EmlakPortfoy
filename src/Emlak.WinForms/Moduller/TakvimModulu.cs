@@ -24,8 +24,8 @@ public sealed class TakvimModulu : ModulKontrolu
 
     private readonly SchedulerDataStorage _depo = new();
     private readonly SchedulerControl _takvim = new() { Dock = DockStyle.Fill };
-    private readonly SegmentSecici _gorunum = new("Gün", "Hafta", "Ay") { Margin = new Padding(0, 0, 16, 0) };
-    private readonly Label _aralik = new() { AutoSize = true, ForeColor = Tasarim.Yazi, Font = Tasarim.Yari(11.5f), Margin = new Padding(8, 8, 16, 0) };
+    private readonly SegmentSecici _gorunum = new("Gün", "Hafta", "Ay") { Margin = Tasarim.Olcek(new Padding(0, 0, 16, 0)) };
+    private readonly Label _aralik = new() { AutoSize = true, ForeColor = Tasarim.Yazi, Font = Tasarim.Yari(11.5f), Margin = Tasarim.Olcek(new Padding(8, 8, 16, 0)) };
 
     public TakvimModulu(UygulamaBaglami baglam) : base(baglam, "Takvim")
     {
@@ -40,17 +40,17 @@ public sealed class TakvimModulu : ModulKontrolu
             ("›", () => { _takvim.Services.DateTimeNavigation.NavigateForward(); return Task.CompletedTask; }),
             ("Yenile", YenileAsync));
         var akis = UiYardimcisi.AkisPaneli(arac);
-        foreach (var ok in akis.Controls.OfType<SimpleButton>().Where(d => d.Text is "‹" or "›")) ok.Width = 44;
+        foreach (var ok in akis.Controls.OfType<SimpleButton>().Where(d => d.Text is "‹" or "›")) ok.Width = Tasarim.Olcek(44);
         akis.Controls.Add(_gorunum);
         akis.Controls.Add(_aralik);
         _gorunum.SeciliDegisti += (_, _) => _takvim.ActiveViewType = Gorunumler[_gorunum.SeciliIndeks];
         _gorunum.SeciliIndeks = 1;
 
-        var renkler = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 28, BackColor = Color.Transparent, Padding = new Padding(0, 6, 0, 0) };
+        var renkler = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(28), BackColor = Color.Transparent, Padding = Tasarim.Olcek(new Padding(0, 6, 0, 0)) };
         foreach (var (metin, renk) in new[] { ("Bekliyor", BekleyenRengi), ("Onaylandı", OnayliRengi), ("Geçmiş", GecmisRengi) })
         {
-            renkler.Controls.Add(new Panel { Size = new Size(14, 14), BackColor = renk, Margin = new Padding(0, 2, 6, 0) });
-            renkler.Controls.Add(new Label { Text = metin, AutoSize = true, ForeColor = Tasarim.YaziSoluk, Font = Tasarim.Font(9f), Margin = new Padding(0, 0, 18, 0) });
+            renkler.Controls.Add(new Panel { Size = Tasarim.Olcek(new Size(14, 14)), BackColor = renk, Margin = Tasarim.Olcek(new Padding(0, 2, 6, 0)) });
+            renkler.Controls.Add(new Label { Text = metin, AutoSize = true, ForeColor = Tasarim.YaziSoluk, Font = Tasarim.Font(9f), Margin = Tasarim.Olcek(new Padding(0, 0, 18, 0)) });
         }
 
         var kart = new KartPaneli(ic: 6) { Dock = DockStyle.Fill };

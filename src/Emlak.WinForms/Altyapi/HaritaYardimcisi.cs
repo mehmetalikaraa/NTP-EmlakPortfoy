@@ -36,7 +36,7 @@ public static class HaritaYardimcisi
         // OSM lisansı gereği harita verisinin kaynağı görünür yazılır.
         var kaynak = new DevExpress.XtraEditors.LabelControl { Text = "© OpenStreetMap katkıcıları", AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Default };
         kaynak.Appearance.BackColor = Color.FromArgb(220, Color.White);
-        kaynak.Padding = new System.Windows.Forms.Padding(4, 1, 4, 1);
+        kaynak.Padding = Tasarim.Olcek(new System.Windows.Forms.Padding(4, 1, 4, 1));
         harita.Controls.Add(kaynak);
         void Yerlestir() => kaynak.Location = new Point(harita.Width - kaynak.Width - 2, harita.Height - kaynak.Height - 2);
         harita.Resize += (_, _) => Yerlestir();

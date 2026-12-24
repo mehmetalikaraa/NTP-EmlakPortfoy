@@ -16,8 +16,8 @@ public sealed class RandevuDetayFormu : XtraForm
 {
     private readonly UygulamaBaglami _baglam;
     private RandevuSatiri _satir;
-    private readonly Label _baslik = new() { Dock = DockStyle.Top, Height = 34, ForeColor = Tasarim.Yazi, Font = Tasarim.Font(14f, FontStyle.Bold), AutoEllipsis = true };
-    private readonly Label _bilgi = new() { Dock = DockStyle.Fill, ForeColor = Tasarim.Yazi, Font = Tasarim.Font(10.5f), Padding = new Padding(0, 6, 0, 0) };
+    private readonly Label _baslik = new() { Dock = DockStyle.Top, Height = Tasarim.Olcek(34), ForeColor = Tasarim.Yazi, Font = Tasarim.Font(14f, FontStyle.Bold), AutoEllipsis = true };
+    private readonly Label _bilgi = new() { Dock = DockStyle.Fill, ForeColor = Tasarim.Yazi, Font = Tasarim.Font(10.5f), Padding = Tasarim.Olcek(new Padding(0, 6, 0, 0)) };
     private readonly SimpleButton _onayla, _reddet, _iptal, _whatsapp, _cevir;
 
     /// <summary>Pencere açıkken randevu değiştiyse true (liste/takvim yenilenir).</summary>
@@ -29,7 +29,7 @@ public sealed class RandevuDetayFormu : XtraForm
         _satir = satir;
         Text = "Randevu";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(620, 330);
+        ClientSize = Tasarim.Olcek(new Size(620, 330));
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         ShowInTaskbar = false;
@@ -39,16 +39,16 @@ public sealed class RandevuDetayFormu : XtraForm
         _iptal = UiYardimcisi.Dugme("İptal et", () => DurumAsync((k, ct) => k.Randevular.IptalAsync(_satir.Id, ct), "Randevu iptal edilsin mi?"));
         _whatsapp = UiYardimcisi.Dugme("WhatsApp", WhatsAppAsync);
         _cevir = UiYardimcisi.Dugme("Müşteriye çevir", CevirAsync);
-        var kapat = new SimpleButton { Text = "Kapat", Width = 90, Height = 36, DialogResult = DialogResult.Cancel, Dock = DockStyle.Right };
+        var kapat = new SimpleButton { Text = "Kapat", Width = Tasarim.Olcek(90), Height = Tasarim.Olcek(36), DialogResult = DialogResult.Cancel, Dock = DockStyle.Right };
 
         var akis = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
         akis.Controls.AddRange(new Control[] { _onayla, _reddet, _iptal, _whatsapp, _cevir });
-        var alt = new Panel { Dock = DockStyle.Bottom, Height = 40, BackColor = Color.Transparent };
+        var alt = new Panel { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(40), BackColor = Color.Transparent };
         alt.Controls.Add(akis);
         alt.Controls.Add(kapat);
         akis.BringToFront();
 
-        Padding = new Padding(22, 18, 22, 16);
+        Padding = Tasarim.Olcek(new Padding(22, 18, 22, 16));
         Controls.Add(_bilgi);
         Controls.Add(_baslik);
         Controls.Add(alt);

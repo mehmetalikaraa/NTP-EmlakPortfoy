@@ -11,7 +11,7 @@ namespace Emlak.WinForms.Moduller;
 /// <summary>Portföy PDF sihirbazı: müşteri seç, uyan ilanları işaretle, PDF (ve isteğe bağlı AI notu) üret.</summary>
 public sealed class PortfoyModulu : ModulKontrolu
 {
-    private readonly LookUpEdit _musteri = new() { Width = 320 };
+    private readonly LookUpEdit _musteri = new() { Width = Tasarim.Olcek(320) };
     private readonly EslesenIlanlarPaneli _panel;
 
     public PortfoyModulu(UygulamaBaglami baglam) : base(baglam, "Portföy PDF")
@@ -25,9 +25,9 @@ public sealed class PortfoyModulu : ModulKontrolu
         _musteri.Properties.NullText = "Müşteri seçin…";
         _musteri.EditValueChanged += async (_, _) => await MusteriDegistiAsync();
 
-        var akis = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
-        akis.Controls.Add(new LabelControl { Text = "Müşteri:", Margin = new Padding(0, 10, 8, 0), AutoSizeMode = LabelAutoSizeMode.Default });
-        _musteri.Margin = new Padding(0, 4, 0, 0);
+        var akis = new FlowLayoutPanel { Dock = DockStyle.Top, Height = Tasarim.Olcek(40), FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
+        akis.Controls.Add(new LabelControl { Text = "Müşteri:", Margin = Tasarim.Olcek(new Padding(0, 10, 8, 0)), AutoSizeMode = LabelAutoSizeMode.Default });
+        _musteri.Margin = Tasarim.Olcek(new Padding(0, 4, 0, 0));
         akis.Controls.Add(_musteri);
 
         IcerikAlani.Controls.Add(_panel);

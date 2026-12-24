@@ -22,7 +22,7 @@ public sealed class EslesenIlanlarPaneli : XtraUserControl
     private readonly UygulamaBaglami _baglam;
     private readonly GridControl _grid;
     private readonly GridView _view;
-    private readonly SpinEdit _esik = new() { Width = 70 };
+    private readonly SpinEdit _esik = new();
     private readonly LabelControl _bilgi = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.Vertical };
     private int? _musteriId;
     private string _musteriAdi = "";
@@ -44,6 +44,11 @@ public sealed class EslesenIlanlarPaneli : XtraUserControl
         UiYardimcisi.Kolon(_view, nameof(EslesenIlanSatiri.M2), "m²", 60);
         _view.SortInfo.Add(_view.Columns[nameof(EslesenIlanSatiri.Uyum)], DevExpress.Data.ColumnSortOrder.Descending);
 
+        UiYardimcisi.BosDurum(_view, () => _musteriId is null
+            ? "Uygun ilanları görmek için bir müşteri seçin."
+            : "Bu müşteriye uyan aktif ilan yok. Uyum eşiğini düşürmeyi deneyin.", Tasarim.IkEv);
+
+        _esik.Width = LogicalToDeviceUnits(70);
         _esik.Properties.MinValue = 0;
         _esik.Properties.MaxValue = 100;
         _esik.Properties.IsFloatValue = false;
@@ -79,7 +84,7 @@ public sealed class EslesenIlanlarPaneli : XtraUserControl
         if (_musteriId is not { } id)
         {
             _grid.DataSource = new List<EslesenIlanSatiri>();
-            _bilgi.Text = "Bir müşteri seçin.";
+            _bilgi.Text = "";
             return;
         }
 
@@ -89,7 +94,7 @@ public sealed class EslesenIlanlarPaneli : XtraUserControl
             var eslesenler = await _baglam.Servisler.CalistirAsync((k, ct) => k.Portfoy.EslesenIlanlarAsync(id, esik, ct));
             _grid.DataSource = eslesenler.Select(e => new EslesenIlanSatiri(e)).ToList();
             _bilgi.Text = eslesenler.Count == 0
-                ? "Bu müşterinin kriterlerine uyan aktif ilan bulunamadı. Uyum eşiğini düşürmeyi veya müşteri kriterlerini genişletmeyi deneyin."
+                ? ""
                 : $"{eslesenler.Count} ilan bulundu. Portföye eklemek istediklerinizi işaretleyin.";
         }
         catch (Exception e)

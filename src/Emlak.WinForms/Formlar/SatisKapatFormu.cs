@@ -30,7 +30,7 @@ public sealed class SatisKapatFormu : KayitDuzenleFormu<SatisKapatmaModeli>
         : base(baglam, model, (model.Tur == IlanTuru.Satilik ? "Satışı kapat - " : "Kiralamayı kapat - ") + model.IlanBaslik)
     {
         _durumSecenegi = durumSecenegi;
-        ClientSize = new Size(600, durumSecenegi ? 510 : 460);
+        ClientSize = Tasarim.Olcek(new Size(600, durumSecenegi ? 510 : 460));
     }
 
     /// <summary>Kullanıcı satış bilgisi girmeden yalnızca ilanın durumunu değiştirmeyi seçti.</summary>
@@ -76,8 +76,8 @@ public sealed class SatisKapatFormu : KayitDuzenleFormu<SatisKapatmaModeli>
         Ekle("Tarih *", _tarih);
         var notOgesi = Ekle("Not", _not);
         notOgesi.SizeConstraintsType = SizeConstraintsType.Custom;
-        notOgesi.MinSize = new Size(100, 60);
-        notOgesi.MaxSize = new Size(0, 90);
+        notOgesi.MinSize = Tasarim.Olcek(new Size(100, 60));
+        notOgesi.MaxSize = Tasarim.Olcek(new Size(0, 90));
         if (_durumSecenegi)
         {
             var yalniz = UiYardimcisi.Dugme("Bilgi girmeden yalnızca durumu değiştir", YalnizcaDurumAsync, 320);

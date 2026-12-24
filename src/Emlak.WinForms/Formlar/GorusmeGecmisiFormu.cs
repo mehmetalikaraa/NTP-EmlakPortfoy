@@ -20,7 +20,7 @@ public sealed class GorusmeGecmisiFormu : XtraForm
     private readonly int _musteriId;
     private readonly SegmentSecici _tur = new(Turler.Select(GorusmeSatiri.TurEtiketi).ToArray());
     private readonly MemoEdit _not = new() { Dock = DockStyle.Fill };
-    private readonly DateEdit _sonraki = new() { Width = 170, Margin = new Padding(0, 4, 16, 0) };
+    private readonly DateEdit _sonraki = new() { Width = Tasarim.Olcek(170), Margin = Tasarim.Olcek(new Padding(0, 4, 16, 0)) };
     private readonly GridControl _grid;
     private readonly GridView _view;
     private bool _mesgul;
@@ -31,12 +31,12 @@ public sealed class GorusmeGecmisiFormu : XtraForm
         _musteriId = musteriId;
         Text = $"Görüşmeler - {musteriAdi}";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(760, 640);
-        MinimumSize = new Size(640, 480);
+        ClientSize = Tasarim.Olcek(new Size(760, 640));
+        MinimumSize = Tasarim.Olcek(new Size(640, 480));
         MinimizeBox = false;
         ShowInTaskbar = false;
         BackColor = Tasarim.Zemin;
-        Padding = new Padding(16);
+        Padding = Tasarim.Olcek(new Padding(16));
 
         _not.Properties.MaxLength = 2000;
         _not.Properties.NullValuePrompt = "Ne konuşuldu?";
@@ -47,12 +47,12 @@ public sealed class GorusmeGecmisiFormu : XtraForm
         _sonraki.Properties.MinValue = Zaman.YerelDen(DateTime.UtcNow).Date;
         _sonraki.EditValue = null;
 
-        var turSatiri = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Color.White };
+        var turSatiri = new Panel { Dock = DockStyle.Top, Height = Tasarim.Olcek(48), BackColor = Color.White };
         turSatiri.Controls.Add(_tur);
-        var altSatir = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, Padding = new Padding(0, 8, 0, 0), WrapContents = false, BackColor = Color.White };
+        var altSatir = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(48), Padding = Tasarim.Olcek(new Padding(0, 8, 0, 0)), WrapContents = false, BackColor = Color.White };
         altSatir.Controls.Add(_sonraki);
         altSatir.Controls.Add(UiYardimcisi.Dugme("Görüşmeyi ekle", EkleAsync, 150, birincil: true));
-        var ekleKarti = new KartPaneli("Yeni görüşme") { Dock = DockStyle.Top, Height = 246 };
+        var ekleKarti = new KartPaneli("Yeni görüşme") { Dock = DockStyle.Top, Height = Tasarim.Olcek(246) };
         ekleKarti.Controls.Add(_not);
         ekleKarti.Controls.Add(turSatiri);
         ekleKarti.Controls.Add(altSatir);
@@ -62,6 +62,7 @@ public sealed class GorusmeGecmisiFormu : XtraForm
         _view.OptionsFind.AlwaysVisible = false;
         _view.OptionsView.RowAutoHeight = true;
         UiYardimcisi.GizliIdKolonu(_view);
+        UiYardimcisi.BosDurum(_view, "Henüz görüşme kaydı yok. Yukarıdan ekleyebilirsiniz.", Tasarim.IkTelefon);
         UiYardimcisi.TarihKolonu(_view, nameof(GorusmeSatiri.Tarih), "Tarih", genislik: 120);
         UiYardimcisi.Kolon(_view, nameof(GorusmeSatiri.Tur), "Tür", 70);
         var memo = new RepositoryItemMemoEdit { WordWrap = true };
@@ -78,7 +79,7 @@ public sealed class GorusmeGecmisiFormu : XtraForm
         _grid.BringToFront();
 
         Controls.Add(gecmis);
-        Controls.Add(new Panel { Dock = DockStyle.Top, Height = 12, BackColor = Tasarim.Zemin });
+        Controls.Add(new Panel { Dock = DockStyle.Top, Height = Tasarim.Olcek(12), BackColor = Tasarim.Zemin });
         Controls.Add(ekleKarti);
         gecmis.BringToFront();
     }
