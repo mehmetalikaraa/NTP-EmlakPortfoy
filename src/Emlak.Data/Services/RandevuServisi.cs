@@ -86,6 +86,45 @@ public class RandevuServisi : IRandevuServisi
         return r;
     }
 
+    public async Task<MusteriyeCevirmeSonucu> MusteriyeCevirAsync(int randevuId, CancellationToken ct = default)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var emlakciId = await _db.Randevular.Where(x => x.Id == randevuId).Select(x => x.EmlakciId).FirstOrDefaultAsync(ct);
+        // Aynı anda iki kez basılırsa iki müşteri açılmasın: emlakçının çevirme işlemleri sıraya girer.
+        await _db.Database.ExecuteSqlAsync($"SELECT 1 FROM kullanicilar WHERE id = {emlakciId} FOR UPDATE", ct);
+        var r = await _randevular.DetayliGetirAsync(randevuId, ct) ?? throw new KayitBulunamadiHatasi("Randevu", randevuId);
+        await _db.Entry(r).ReloadAsync(ct);
+        if (r.MusteriId is { } mevcutId && await _db.Musteriler.FirstOrDefaultAsync(m => m.Id == mevcutId, ct) is { } bagli)
+            return new MusteriyeCevirmeSonucu(bagli, false);
+
+        var anahtar = TelefonNumarasi.Anahtar(r.TalepEdenTelefon);
+        var ad = r.TalepEdenAd.Trim();
+        // Telefon yazımları farklı olabildiği için karşılaştırma bellekte yapılır. Aynı numarada birden çok kayıt varsa adı tutan önce gelir.
+        var musteri = anahtar is null ? null
+            : (await _db.Musteriler.Where(m => m.EmlakciId == r.EmlakciId && m.Telefon != null).OrderBy(m => m.Id).ToListAsync(ct))
+                .Where(m => TelefonNumarasi.Anahtar(m.Telefon) == anahtar)
+                .OrderByDescending(m => string.Equals(m.AdSoyad, ad, StringComparison.CurrentCultureIgnoreCase)).FirstOrDefault();
+        var yeni = musteri is null;
+        if (musteri is null)
+        {
+            musteri = new Musteri
+            {
+                EmlakciId = r.EmlakciId, AdSoyad = ad, Telefon = r.TalepEdenTelefon.Trim(),
+                ArananTur = r.Ilan?.Tur, ArananIl = r.Ilan?.Il, ArananIlce = r.Ilan?.Ilce
+            };
+            _db.Musteriler.Add(musteri);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        r.MusteriId = musteri.Id;
+        if (anahtar is not null)
+            foreach (var diger in await _db.Randevular.Where(x => x.EmlakciId == r.EmlakciId && x.MusteriId == null && x.Id != r.Id).ToListAsync(ct))
+                if (TelefonNumarasi.Anahtar(diger.TalepEdenTelefon) == anahtar) diger.MusteriId = musteri.Id;
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new MusteriyeCevirmeSonucu(musteri, yeni);
+    }
+
     /// <summary>Oturum açmış emlakçının o günkü boş slotları.</summary>
     public Task<List<DateTime>> BosSlotlarAsync(DateOnly tarih, CancellationToken ct = default) =>
         EmlakciBosSlotlariAsync(_db.AktifEmlakciId, tarih, ct);

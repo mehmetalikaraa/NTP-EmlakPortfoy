@@ -6,6 +6,8 @@ namespace Emlak.Data.Services;
 
 public record EslesenIlan(Ilan Ilan, int Uyum);
 public record EslesenMusteri(Musteri Musteri, int Uyum);
+/// <param name="Yeni">Müşteri bu işlemde mi açıldı (false: kayıtlı müşteri bulundu).</param>
+public record MusteriyeCevirmeSonucu(Musteri Musteri, bool Yeni);
 public record PortfoyUretimSonucu(Portfoy Kayit, byte[] Pdf);
 
 /// <summary>İlan iş mantığı. Hatalar Emlak.Data.Hatalar altındaki özel istisnalarla bildirilir.</summary>
@@ -48,6 +50,11 @@ public interface IRandevuServisi
     Task<Randevu> OnaylaAsync(int id, CancellationToken ct = default);
     Task<Randevu> ReddetAsync(int id, CancellationToken ct = default);
     Task<Randevu> IptalAsync(int id, CancellationToken ct = default);
+    /// <summary>
+    /// Talep sahibini müşteri yapar: aynı telefonlu müşteri varsa onu kullanır, yoksa talepten (ad, telefon, ilanın türü ve bölgesi) yeni müşteri açar.
+    /// Bu kişinin henüz bağlanmamış diğer randevuları da aynı müşteriye bağlanır. Tekrar çağrılırsa bağlı müşteriyi döndürür.
+    /// </summary>
+    Task<MusteriyeCevirmeSonucu> MusteriyeCevirAsync(int randevuId, CancellationToken ct = default);
     Task<List<DateTime>> BosSlotlarAsync(DateOnly tarih, CancellationToken ct = default);
     Task<List<DateTime>> EmlakciBosSlotlariAsync(int? emlakciId, DateOnly tarih, CancellationToken ct = default);
     Task<List<MusaitSaat>> MusaitSaatleriGetirAsync(CancellationToken ct = default);

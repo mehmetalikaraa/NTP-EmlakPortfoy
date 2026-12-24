@@ -51,6 +51,12 @@ public static class RandevuEndpoints
         g.MapPatch("/{id:int}/reddedir", (int id, EmlakDbContext db) => DurumDegistir(db, id, RandevuDurumu.Reddedildi, RandevuDurumu.Bekliyor)); // spec'teki yazım
         g.MapPatch("/{id:int}/iptal", (int id, EmlakDbContext db) => DurumDegistir(db, id, RandevuDurumu.Iptal, RandevuDurumu.Bekliyor, RandevuDurumu.Onaylandi));
 
+        g.MapPost("/{id:int}/musteri", async (int id, IRandevuServisi randevular, CancellationToken ct) =>
+        {
+            var s = await randevular.MusteriyeCevirAsync(id, ct);
+            return Results.Ok(new MusteriyeCevirDto(s.Musteri.ToDto(), s.Yeni));
+        });
+
         api.MapGet("/musait-saatler", async (EmlakDbContext db) =>
             Results.Ok(await db.MusaitSaatler.AsNoTracking().OrderBy(s => s.GunHaftasi).ThenBy(s => s.Baslangic)
                 .Select(s => new MusaitSaatDto(s.GunHaftasi, s.Baslangic, s.Bitis)).ToListAsync()));

@@ -568,6 +568,7 @@ public sealed class IlanlarModulu : ModulKontrolu
             durum.DropDownItems.Add(oge);
         }
         menu.Items.Add(durum);
+        Oge("WhatsApp ile gönder…", WhatsAppGonderAsync);
         Oge("İlan linkini kopyala", LinkKopyalaAsync);
         menu.Items.Add(new ToolStripSeparator());
         Oge("Sil", SilAsync);
@@ -651,6 +652,11 @@ public sealed class IlanlarModulu : ModulKontrolu
         using var f = new IlanFotograflariFormu(Baglam, satir.Id, satir.Baslik);
         f.ShowDialog(FindForm());
         if (f.Degisti) await YenileAsync();
+    }
+
+    private async Task WhatsAppGonderAsync()
+    {
+        if (SeciliyiZorunluKil() is { } satir) await WhatsAppGonderici.IlanGonderAsync(FindForm(), Baglam, satir.Kaynak);
     }
 
     private Task LinkKopyalaAsync()
