@@ -66,3 +66,27 @@ public interface IPortfoyServisi
     Task<PortfoyUretimSonucu> PdfOlusturAsync(PortfoyOlusturDto dto, string emlakciAdi, string genelUrl, CancellationToken ct = default);
     Task<List<Portfoy>> GecmisAsync(CancellationToken ct = default);
 }
+
+/// <summary>Satış ve kiralama kapatma; aylık kazanç (komisyon) özeti.</summary>
+public interface ISatisServisi
+{
+    /// <summary>İlanı kapatır: satış kaydını ekler ve ilanı Satıldı/Kiralandı yapar (tek işlem).</summary>
+    Task<Satis> KapatAsync(SatisKapatDto dto, CancellationToken ct = default);
+    /// <summary>Yanlış girilen satışı siler ve ilanı yeniden Aktif yapar.</summary>
+    Task GeriAlAsync(int id, CancellationToken ct = default);
+    Task<List<Satis>> ListeleAsync(DateOnly? baslangic = null, DateOnly? bitis = null, CancellationToken ct = default);
+    /// <summary>Son <paramref name="aySayisi"/> ay (boş aylar 0 olarak dahil), eskiden yeniye.</summary>
+    Task<KazancOzetiDto> KazancAsync(int aySayisi = 12, CancellationToken ct = default);
+}
+
+/// <summary>Müşteri görüşme geçmişi ve sonraki arama hatırlatmaları.</summary>
+public interface IGorusmeServisi
+{
+    Task<List<Gorusme>> ListeleAsync(int musteriId, CancellationToken ct = default);
+    /// <summary>Görüşmeyi ekler; aynı müşterinin açık hatırlatmaları tamamlanmış sayılır.</summary>
+    Task<Gorusme> EkleAsync(int musteriId, GorusmeKaydetDto dto, CancellationToken ct = default);
+    Task SilAsync(int id, CancellationToken ct = default);
+    /// <summary>Günü gelmiş ya da geçmiş, tamamlanmamış aramalar (müşteri dahil), en eskiden başlayarak.</summary>
+    Task<List<Gorusme>> BekleyenAramalarAsync(CancellationToken ct = default);
+    Task HatirlatmaTamamlaAsync(int id, CancellationToken ct = default);
+}

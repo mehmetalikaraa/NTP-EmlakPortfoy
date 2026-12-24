@@ -75,9 +75,12 @@ public sealed class ServisKapsami : IDisposable
     public IPanelServisi Panel { get; }
     public IPortfoyServisi Portfoy { get; }
     public HesapServisi Hesaplar { get; }
+    public ISatisServisi Satislar { get; }
+    public IGorusmeServisi Gorusmeler { get; }
 
-    internal ServisKapsami(EmlakDbContext db, IIlanServisi i, IMusteriServisi m, IEvSahibiServisi e, IRandevuServisi r, IPanelServisi p, IPortfoyServisi pf)
-    { Db = db; Ilanlar = i; Musteriler = m; EvSahipleri = e; Randevular = r; Panel = p; Portfoy = pf; Hesaplar = new HesapServisi(db); }
+    internal ServisKapsami(EmlakDbContext db, IIlanServisi i, IMusteriServisi m, IEvSahibiServisi e, IRandevuServisi r, IPanelServisi p, IPortfoyServisi pf, TimeProvider zaman)
+    { Db = db; Ilanlar = i; Musteriler = m; EvSahipleri = e; Randevular = r; Panel = p; Portfoy = pf; Hesaplar = new HesapServisi(db);
+      Satislar = new SatisServisi(db, i, zaman); Gorusmeler = new GorusmeServisi(db, zaman); }
 
     /// <summary>Bu kapsamın emlakçısı (oturum açılmamışsa null).</summary>
     public int? AktifEmlakciId => Db.AktifEmlakciId;
@@ -133,7 +136,7 @@ public sealed class ServisFabrikasi
             new EvSahibiServisi(sahip),
             new RandevuServisi(randevu, ilan, musteri, db, _zaman),
             new PanelServisi(db, randevu, _zaman),
-            new PortfoyServisi(musteri, ilan, portfoy, _eslestirme, _pdf, _zaman));
+            new PortfoyServisi(musteri, ilan, portfoy, _eslestirme, _pdf, _zaman), _zaman);
     }
 }
 
@@ -160,6 +163,8 @@ public static class EmlakServisKayitlari
         s.AddScoped<IPortfoyServisi, PortfoyServisi>();
         s.AddScoped<IVitrinServisi, VitrinServisi>();
         s.AddScoped<HesapServisi>();
+        s.AddScoped<ISatisServisi, SatisServisi>();
+        s.AddScoped<IGorusmeServisi, GorusmeServisi>();
         return s;
     }
 }

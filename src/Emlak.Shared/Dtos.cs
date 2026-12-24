@@ -131,3 +131,35 @@ public record RandevuTalepDto
     /// <summary>Anti-spam tuzak alanı (bal küpü): insanlar görmez, botlar doldurur.</summary>
     public string? Web { get; init; }
 }
+
+// Satış / kiralama kapatma ve kazanç
+public record SatisKapatDto
+{
+    public int IlanId { get; init; }
+    public int? MusteriId { get; init; }
+    [Required(ErrorMessage = "Alıcı / kiracı adı gerekli."), StringLength(150)] public string AliciAd { get; init; } = "";
+    [StringLength(30)] public string? AliciTelefon { get; init; }
+    [Range(0.01, 1_000_000_000_000, ErrorMessage = "Son fiyat 0'dan büyük olmalı.")] public decimal SonFiyat { get; init; }
+    [Range(0, 1_000_000_000_000, ErrorMessage = "Komisyon negatif olamaz.")] public decimal Komisyon { get; init; }
+    public DateOnly Tarih { get; init; }
+    [StringLength(2000)] public string? Not { get; init; }
+}
+public record SatisDto(int Id, int? IlanId, string IlanBaslik, IlanTuru Tur, int? MusteriId, string AliciAd, string? AliciTelefon,
+    decimal ListeFiyati, decimal SonFiyat, decimal Komisyon, DateOnly Tarih, string? Not);
+/// <summary>Bir ayın toplamı. Ay: ayın ilk günü.</summary>
+public record AylikKazancDto(DateOnly Ay, int SatisSayisi, int KiralamaSayisi, decimal Komisyon);
+public record KazancOzetiDto(decimal BuAyKomisyon, decimal ToplamKomisyon, int SatisSayisi, int KiralamaSayisi, List<AylikKazancDto> Aylar);
+
+// Müşteri görüşme geçmişi
+public record GorusmeKaydetDto
+{
+    public GorusmeTuru Tur { get; init; }
+    /// <summary>Verilmezse şimdi.</summary>
+    public DateTime? Tarih { get; init; }
+    [StringLength(2000)] public string? Not { get; init; }
+    public DateOnly? SonrakiArama { get; init; }
+}
+public record GorusmeDto(int Id, int MusteriId, string? MusteriAdi, string? MusteriTelefon, GorusmeTuru Tur, DateTime Tarih, string? Not,
+    DateOnly? SonrakiArama, bool HatirlatmaTamam);
+
+public record FiyatDegisimiDto(decimal EskiFiyat, decimal YeniFiyat, DateTime Tarih);

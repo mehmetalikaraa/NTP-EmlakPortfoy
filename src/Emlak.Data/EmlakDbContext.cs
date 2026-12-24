@@ -35,12 +35,16 @@ public class EmlakDbContext : DbContext
     public DbSet<Portfoy> Portfoyler => Set<Portfoy>();
     public DbSet<PortfoyIlani> PortfoyIlanlari => Set<PortfoyIlani>();
     public DbSet<MusaitSaat> MusaitSaatler => Set<MusaitSaat>();
+    public DbSet<Satis> Satislar => Set<Satis>();
+    public DbSet<Gorusme> Gorusmeler => Set<Gorusme>();
+    public DbSet<FiyatDegisimi> FiyatGecmisi => Set<FiyatDegisimi>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
         b.Properties<IlanTuru>().HaveConversion<KucukHarfEnumConverter<IlanTuru>>();
         b.Properties<IlanTipi>().HaveConversion<KucukHarfEnumConverter<IlanTipi>>();
         b.Properties<IlanDurumu>().HaveConversion<KucukHarfEnumConverter<IlanDurumu>>();
+        b.Properties<GorusmeTuru>().HaveConversion<KucukHarfEnumConverter<GorusmeTuru>>();
         b.Properties<RandevuDurumu>().HaveConversion<KucukHarfEnumConverter<RandevuDurumu>>();
     }
 
@@ -56,6 +60,16 @@ public class EmlakDbContext : DbContext
         m.Entity<Randevu>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
         m.Entity<Portfoy>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
         m.Entity<MusaitSaat>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
+        m.Entity<Satis>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
+        m.Entity<Gorusme>().HasQueryFilter(x => AktifEmlakciId == null || x.EmlakciId == AktifEmlakciId);
+        m.Entity<Satis>().HasOne(x => x.Ilan).WithMany().HasForeignKey(x => x.IlanId).OnDelete(DeleteBehavior.SetNull);
+        m.Entity<Satis>().HasOne<Musteri>().WithMany().HasForeignKey(x => x.MusteriId).OnDelete(DeleteBehavior.SetNull);
+        foreach (var ad in new[] { nameof(Satis.ListeFiyati), nameof(Satis.SonFiyat), nameof(Satis.Komisyon) })
+            m.Entity<Satis>().Property(ad).HasPrecision(16, 2);
+        m.Entity<Gorusme>().HasOne(x => x.Musteri).WithMany().HasForeignKey(x => x.MusteriId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<FiyatDegisimi>().HasOne<Ilan>().WithMany().HasForeignKey(x => x.IlanId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<FiyatDegisimi>().Property(x => x.EskiFiyat).HasPrecision(16, 2);
+        m.Entity<FiyatDegisimi>().Property(x => x.YeniFiyat).HasPrecision(16, 2);
         m.Entity<Ilan>().HasIndex(x => x.HerkeseAcikKod).IsUnique();
         m.Entity<Ilan>().Property(x => x.Fiyat).HasPrecision(16, 2);
         m.Entity<Ilan>().HasMany(x => x.Fotograflar).WithOne(x => x.Ilan).HasForeignKey(x => x.IlanId).OnDelete(DeleteBehavior.Cascade);
