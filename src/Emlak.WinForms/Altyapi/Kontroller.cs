@@ -4,7 +4,56 @@ using Emlak.WinForms.Core.Bicim;
 
 namespace Emlak.WinForms.Altyapi;
 
-/// <summary>Yuvarlak köşeli, ince kenarlıklı beyaz kart; isteğe bağlı başlıkla. İçerik Dock=Fill ile içine konur.</summary>
+/// <summary>
+/// Elle çizilen tıklanabilir öğelerin ortak atası (kalıtım): el imleci, üzerine gelme durumu, Tab ile odaklanma,
+/// Enter/Boşluk ile tıklama ve klavye kullanılırken görünen odak çerçevesi.
+/// </summary>
+public abstract class TiklanabilirKontrol : Control
+{
+    protected TiklanabilirKontrol()
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        Cursor = Cursors.Hand;
+        TabStop = true;
+        AccessibleRole = AccessibleRole.PushButton;
+    }
+
+    protected bool Ustunde { get; private set; }
+
+    /// <summary>Odak çerçevesi yalnızca klavyeyle gezilirken çizilir (fareyle tıklayınca görünmez).</summary>
+    protected bool OdakGorunur => Focused && ShowFocusCues;
+
+    protected override void OnMouseEnter(EventArgs e) { Ustunde = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { Ustunde = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    protected override void OnChangeUICues(UICuesEventArgs e) { Invalidate(); base.OnChangeUICues(e); }
+
+    protected override void OnClick(EventArgs e)
+    {
+        if (e is MouseEventArgs { Button: not MouseButtons.Left }) return;
+        base.OnClick(e);
+    }
+
+    protected override bool IsInputKey(Keys keyData) => keyData is Keys.Enter or Keys.Space || base.IsInputKey(keyData);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.KeyData is not (Keys.Enter or Keys.Space)) return;
+        e.Handled = true;
+        OnClick(EventArgs.Empty);
+    }
+
+    protected static void OdakCiz(Graphics g, RectangleF r, float yaricap, Color renk)
+    {
+        using var yol = Tasarim.Yuvarlak(r, yaricap);
+        using var kalem = new Pen(renk, Tasarim.Olcek(2f));
+        g.DrawPath(kalem, yol);
+    }
+}
+
+/// <summary>Yuvarlak köşeli, ince kenarlıklı beyaz kart; isteğe bağlı başlıkla. İçerik Dock=Fill ile içine konur. ic: %100 ekrana göre iç boşluk.</summary>
 public class KartPaneli : Panel
 {
     private string _baslik;
@@ -14,7 +63,7 @@ public class KartPaneli : Panel
         _baslik = baslik;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         BackColor = Tasarim.Zemin;
-        Padding = new Padding(ic + 2, string.IsNullOrEmpty(baslik) ? ic + 2 : 50, ic + 2, ic + 2);
+        Padding = Tasarim.Olcek(new Padding(ic + 2, string.IsNullOrEmpty(baslik) ? ic + 2 : 50, ic + 2, ic + 2));
     }
 
     public string Baslik
@@ -29,7 +78,7 @@ public class KartPaneli : Panel
         g.Clear(Tasarim.Zemin);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var r = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
-        using (var yol = Tasarim.Yuvarlak(r, 12))
+        using (var yol = Tasarim.Yuvarlak(r, Tasarim.Olcek(12f)))
         using (var dolgu = new SolidBrush(Tasarim.Kart))
         using (var kalem = new Pen(Tasarim.Kenar))
         {
@@ -37,12 +86,12 @@ public class KartPaneli : Panel
             g.DrawPath(kalem, yol);
         }
         if (!string.IsNullOrEmpty(_baslik))
-            TextRenderer.DrawText(g, _baslik, Tasarim.Yari(11f), new Rectangle(18, 14, Width - 36, 26), Tasarim.Yazi, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, _baslik, Tasarim.Yari(11f), new Rectangle(Tasarim.Olcek(18), Tasarim.Olcek(14), Width - Tasarim.Olcek(36), Tasarim.Olcek(26)), Tasarim.Yazi, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
     }
 }
 
-/// <summary>Panelde büyük sayı gösteren özet kartı: soldaki renkli ikon dairesi, sağda etiket ve değer.</summary>
-public sealed class OzetKarti : Control
+/// <summary>Panelde büyük sayı gösteren özet kartı: soldaki renkli ikon dairesi, sağda etiket ve değer. Tıklanınca (ya da Enter) ilgili sayfaya gider.</summary>
+public sealed class OzetKarti : TiklanabilirKontrol
 {
     private readonly string _baslik;
     private readonly string _glif;
@@ -54,14 +103,14 @@ public sealed class OzetKarti : Control
         _baslik = baslik;
         _glif = glif;
         _vurgu = vurgu;
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        AccessibleName = baslik;
         Dock = DockStyle.Fill;
     }
 
     public string Deger
     {
         get => _deger;
-        set { _deger = value; Invalidate(); }
+        set { _deger = value; AccessibleName = $"{_baslik}: {value}"; Invalidate(); }
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -70,29 +119,30 @@ public sealed class OzetKarti : Control
         g.Clear(Tasarim.Zemin);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var r = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
-        using (var yol = Tasarim.Yuvarlak(r, 12))
+        using (var yol = Tasarim.Yuvarlak(r, Tasarim.Olcek(12f)))
         {
             using var dolgu = new SolidBrush(Tasarim.Kart);
-            using var kalem = new Pen(Tasarim.Kenar);
+            using var kalem = new Pen(Ustunde ? Tasarim.Birincil : Tasarim.Kenar);
             g.FillPath(dolgu, yol);
             g.DrawPath(kalem, yol);
         }
+        if (OdakGorunur) OdakCiz(g, new RectangleF(2, 2, Width - 5, Height - 5), Tasarim.Olcek(11f), Tasarim.Birincil);
 
-        var d = Math.Min(54, Height - 32);
-        var daire = new RectangleF(20, (Height - d) / 2f, d, d);
+        var d = Math.Min(Tasarim.Olcek(54), Height - Tasarim.Olcek(32));
+        var daire = new RectangleF(Tasarim.Olcek(20), (Height - d) / 2f, d, d);
         using (var b = new SolidBrush(Color.FromArgb(28, _vurgu))) g.FillEllipse(b, daire);
         Tasarim.IkonCiz(g, _glif, daire, _vurgu, d * 0.46f);
 
-        var x = (int)daire.Right + 16;
-        TextRenderer.DrawText(g, _deger, Tasarim.Font(24f, FontStyle.Bold), new Rectangle(x, Height / 2 - 34, Width - x - 10, 40), Tasarim.Yazi, TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(g, _baslik, Tasarim.Font(10f), new Rectangle(x, Height / 2 + 8, Width - x - 10, 22), Tasarim.YaziSoluk, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+        var x = (int)daire.Right + Tasarim.Olcek(16);
+        var genislik = Width - x - Tasarim.Olcek(10);
+        TextRenderer.DrawText(g, _deger, Tasarim.Font(24f, FontStyle.Bold), new Rectangle(x, Height / 2 - Tasarim.Olcek(34), genislik, Tasarim.Olcek(40)), Tasarim.Yazi, TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, _baslik, Tasarim.Font(10f), new Rectangle(x, Height / 2 + Tasarim.Olcek(8), genislik, Tasarim.Olcek(22)), Tasarim.YaziSoluk, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
     }
 }
 
 /// <summary>Sol menüdeki bir gezinme öğesi: ikon + metin; seçiliyken teal dolgu.</summary>
-public sealed class NavOgesi : Control
+public sealed class NavOgesi : TiklanabilirKontrol
 {
-    private bool _ustunde;
     private bool _secili;
 
     public NavOgesi(string anahtar, string metin, string glif)
@@ -100,10 +150,8 @@ public sealed class NavOgesi : Control
         Anahtar = anahtar;
         Metin = metin;
         Glif = glif;
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-        Height = 44;
-        Cursor = Cursors.Hand;
-        TabStop = false;
+        AccessibleName = metin;
+        Height = Tasarim.Olcek(40);
     }
 
     public string Anahtar { get; }
@@ -116,29 +164,28 @@ public sealed class NavOgesi : Control
         set { _secili = value; Invalidate(); }
     }
 
-    protected override void OnMouseEnter(EventArgs e) { _ustunde = true; Invalidate(); base.OnMouseEnter(e); }
-    protected override void OnMouseLeave(EventArgs e) { _ustunde = false; Invalidate(); base.OnMouseLeave(e); }
-
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.Clear(Tasarim.MenuZemin);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var r = new RectangleF(10, 2, Width - 20, Height - 4);
-        if (_secili || _ustunde)
+        int yan = Tasarim.Olcek(10), dikey = Tasarim.Olcek(1);
+        var r = new Rectangle(yan, dikey, Width - 2 * yan, Height - 2 * dikey);
+        if (_secili || Ustunde)
         {
-            using var yol = Tasarim.Yuvarlak(r, 10);
+            using var yol = Tasarim.Yuvarlak(r, Tasarim.Olcek(10f));
             using var b = new SolidBrush(_secili ? Tasarim.Birincil : Tasarim.MenuUzerinde);
             g.FillPath(b, yol);
         }
-        var yazi = _secili ? Color.White : (_ustunde ? Color.White : Tasarim.MenuYazi);
-        Tasarim.IkonCiz(g, Glif, new RectangleF(r.X + 8, r.Y, 30, r.Height), yazi, 17);
-        TextRenderer.DrawText(g, Metin, _secili ? Tasarim.Yari(10.25f) : Tasarim.Font(10.25f), new Rectangle((int)r.X + 46, (int)r.Y, (int)r.Width - 50, (int)r.Height), yazi,
+        if (OdakGorunur) OdakCiz(g, RectangleF.Inflate(r, -1.5f, -1.5f), Tasarim.Olcek(9f), Color.White);
+        var yazi = _secili || Ustunde ? Color.White : Tasarim.MenuYazi;
+        Tasarim.IkonCiz(g, Glif, new RectangleF(r.X + Tasarim.Olcek(8), r.Y, Tasarim.Olcek(30), r.Height), yazi, Tasarim.Olcek(17f));
+        TextRenderer.DrawText(g, Metin, _secili ? Tasarim.Yari(10.25f) : Tasarim.Font(10.25f), new Rectangle(r.X + Tasarim.Olcek(46), r.Y, r.Width - Tasarim.Olcek(50), r.Height), yazi,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
     }
 }
 
-/// <summary>Hap biçimli seçici (iOS segment benzeri): sekmeler ve görünüm değiştirme için.</summary>
+/// <summary>Hap biçimli seçici (iOS segment benzeri): sekmeler ve görünüm değiştirme için. Odaktayken sol/sağ ok ile de değişir.</summary>
 public sealed class SegmentSecici : Control
 {
     private string[] _ogeler;
@@ -152,8 +199,10 @@ public sealed class SegmentSecici : Control
     {
         _ogeler = ogeler;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-        Height = 40;
+        Height = Tasarim.Olcek(40);
         Cursor = Cursors.Hand;
+        TabStop = true;
+        AccessibleRole = AccessibleRole.PageTabList;
         OlculeriHesapla();
     }
 
@@ -179,15 +228,23 @@ public sealed class SegmentSecici : Control
 
     private void OlculeriHesapla()
     {
-        var x = 4;
+        int ic = Tasarim.Olcek(4), aralik = Tasarim.Olcek(2);
+        var x = ic;
         _alanlar = new Rectangle[_ogeler.Length];
         for (int i = 0; i < _ogeler.Length; i++)
         {
-            var w = TextRenderer.MeasureText(_ogeler[i], Tasarim.Yari(10f), new Size(500, 30), TextFormatFlags.NoPadding).Width + 34;
-            _alanlar[i] = new Rectangle(x, 4, w, Height - 8);
-            x += w + 2;
+            var w = TextRenderer.MeasureText(_ogeler[i], Tasarim.Yari(10f), new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width + Tasarim.Olcek(34);
+            _alanlar[i] = new Rectangle(x, ic, w, Height - 2 * ic);
+            x += w + aralik;
         }
-        Width = x + 2;
+        Width = x + aralik;
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        // Dock yüksekliği değiştirirse (ör. Dock=Left) hapların boyu da uyar.
+        if (_alanlar.Length > 0 && _alanlar[0].Height != Height - 2 * _alanlar[0].Y) OlculeriHesapla();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -198,6 +255,20 @@ public sealed class SegmentSecici : Control
     }
 
     protected override void OnMouseLeave(EventArgs e) { _ustunde = -1; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    protected override void OnChangeUICues(UICuesEventArgs e) { Invalidate(); base.OnChangeUICues(e); }
+
+    protected override bool IsInputKey(Keys keyData) => keyData is Keys.Left or Keys.Right || base.IsInputKey(keyData);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        var yon = e.KeyData switch { Keys.Left => -1, Keys.Right => 1, _ => 0 };
+        if (yon == 0) return;
+        e.Handled = true;
+        SeciliIndeks = Math.Clamp(_secili + yon, 0, _ogeler.Length - 1);
+    }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -212,7 +283,7 @@ public sealed class SegmentSecici : Control
         g.Clear(Tasarim.Zemin);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (var yol = Tasarim.Yuvarlak(new RectangleF(0.5f, 0.5f, Width - 2, Height - 2), (Height - 2) / 2f))
-        using (var b = new SolidBrush(Color.FromArgb(232, 237, 242)))
+        using (var b = new SolidBrush(Tasarim.YerTutucu))
             g.FillPath(b, yol);
         for (int i = 0; i < _alanlar.Length; i++)
         {
@@ -221,7 +292,7 @@ public sealed class SegmentSecici : Control
             {
                 using var yol = Tasarim.Yuvarlak(a, a.Height / 2f);
                 using var b = new SolidBrush(Color.White);
-                using var k = new Pen(Tasarim.Kenar);
+                using var k = new Pen(Focused && ShowFocusCues ? Tasarim.Birincil : Tasarim.Kenar);
                 g.FillPath(b, yol);
                 g.DrawPath(k, yol);
             }
@@ -238,7 +309,7 @@ public sealed class Avatar : Control
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         Ad = ad;
-        Size = new Size(38, 38);
+        Size = Tasarim.Olcek(new Size(38, 38));
     }
 
     public string Ad { get; }
@@ -257,10 +328,10 @@ public sealed class Avatar : Control
 /// <summary>Tek bir ilanın fotoğraflı kartı (sahibinden/Airbnb tarzı): kapak, durum rozeti, fiyat, başlık ve konum (ayrıntılar tıklayınca detay penceresinde).</summary>
 public sealed class IlanKarti : Control
 {
-    public const int Genislik = 290;
-    public const int Aralik = 16;
-    public const int Yukseklik = 292;
-    private const int FotoYuksekligi = 176;
+    public static readonly int Genislik = Tasarim.Olcek(290);
+    public static readonly int Aralik = Tasarim.Olcek(16);
+    private static readonly int Yukseklik = Tasarim.Olcek(292);
+    private static readonly int FotoYuksekligi = Tasarim.Olcek(176);
 
     private readonly Func<Image?> _resim;
     private bool _ustunde;
@@ -305,12 +376,13 @@ public sealed class IlanKarti : Control
         var s = Satir;
 
         var r = new RectangleF(1, 1, Width - 3, Height - 3);
-        using var kartYolu = Tasarim.Yuvarlak(r, 14);
+        float kose = Tasarim.Olcek(14f);
+        using var kartYolu = Tasarim.Yuvarlak(r, kose);
         using (var dolgu = new SolidBrush(Tasarim.Kart)) g.FillPath(dolgu, kartYolu);
 
         // Kapak fotoğrafı (üst köşeleri yuvarlak)
         var foto = new RectangleF(r.X, r.Y, r.Width, FotoYuksekligi);
-        using (var fotoYolu = Tasarim.UstYuvarlak(foto, 14))
+        using (var fotoYolu = Tasarim.UstYuvarlak(foto, kose))
         {
             var eski = g.Clip;
             g.SetClip(fotoYolu, CombineMode.Intersect);
@@ -328,43 +400,62 @@ public sealed class IlanKarti : Control
             {
                 using var gec = new LinearGradientBrush(foto, Color.FromArgb(214, 236, 233), Color.FromArgb(236, 244, 246), 90f);
                 g.FillRectangle(gec, foto);
-                Tasarim.IkonCiz(g, Tasarim.IkEv, foto, Color.FromArgb(150, 190, 186), 54);
+                Tasarim.IkonCiz(g, Tasarim.IkEv, foto, Color.FromArgb(150, 190, 186), Tasarim.Olcek(54f));
             }
             // alttan hafif karartma: rozetler her fotoğrafta okunsun
-            using (var kar = new LinearGradientBrush(new RectangleF(foto.X, foto.Y, foto.Width, 54), Color.FromArgb(110, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), 90f))
-                g.FillRectangle(kar, foto.X, foto.Y, foto.Width, 54);
+            var golge = Tasarim.Olcek(54f);
+            using (var kar = new LinearGradientBrush(new RectangleF(foto.X, foto.Y, foto.Width, golge), Color.FromArgb(110, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), 90f))
+                g.FillRectangle(kar, foto.X, foto.Y, foto.Width, golge);
             g.Clip = eski;
         }
 
-        Tasarim.Rozet(g, s.Durum, new Point(14, 14), Tasarim.DurumRengi(s.DurumDeger), Color.White);
-        var turMetni = s.Tur;
-        var turGenislik = TextRenderer.MeasureText(turMetni, Tasarim.Font(8.5f, FontStyle.Bold), new Size(300, 30), TextFormatFlags.NoPadding).Width + 18;
-        Tasarim.Rozet(g, turMetni, new Point(Width - turGenislik - 14, 14), Color.FromArgb(225, 255, 255, 255), Tasarim.BirincilKoyu);
+        int kenarBosluk = Tasarim.Olcek(14), sol = Tasarim.Olcek(16), genislik = Width - 2 * sol;
+        Tasarim.Rozet(g, s.Durum, new Point(kenarBosluk, kenarBosluk), Tasarim.DurumRengi(s.DurumDeger), Color.White);
+        Tasarim.Rozet(g, s.Tur, new Point(Width - Tasarim.RozetBoyutu(s.Tur).Width - kenarBosluk, kenarBosluk), Color.FromArgb(225, 255, 255, 255), Tasarim.BirincilKoyu);
 
         // Fiyat
         var fiyat = s.Fiyat.ToString("#,##0", Bicimlendirici.Tr) + " TL" + (s.Tur == "Kiralık" ? " / ay" : "");
-        TextRenderer.DrawText(g, fiyat, Tasarim.Font(15.5f, FontStyle.Bold), new Rectangle(16, FotoYuksekligi + 10, Width - 32, 30), Tasarim.Birincil, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, fiyat, Tasarim.Font(15.5f, FontStyle.Bold), new Rectangle(sol, FotoYuksekligi + Tasarim.Olcek(10), genislik, Tasarim.Olcek(30)), Tasarim.Birincil, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         // Başlık (en çok 2 satır)
-        TextRenderer.DrawText(g, s.Baslik, Tasarim.Yari(10.5f), new Rectangle(16, FotoYuksekligi + 44, Width - 32, 44), Tasarim.Yazi,
+        TextRenderer.DrawText(g, s.Baslik, Tasarim.Yari(10.5f), new Rectangle(sol, FotoYuksekligi + Tasarim.Olcek(44), genislik, Tasarim.Olcek(44)), Tasarim.Yazi,
             TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
         // Konum
-        var konumY = FotoYuksekligi + 92;
-        Tasarim.IkonCiz(g, Tasarim.IkKonum, new RectangleF(14, konumY, 20, 22), Tasarim.YaziSoluk, 14);
-        TextRenderer.DrawText(g, $"{s.Ilce}, {s.Il}", Tasarim.Font(9.5f), new Rectangle(34, konumY, Width - 50, 22), Tasarim.YaziSoluk,
+        int konumY = FotoYuksekligi + Tasarim.Olcek(92), konumX = Tasarim.Olcek(34), konumBoy = Tasarim.Olcek(22);
+        Tasarim.IkonCiz(g, Tasarim.IkKonum, new RectangleF(kenarBosluk, konumY, Tasarim.Olcek(20), konumBoy), Tasarim.YaziSoluk, Tasarim.Olcek(14f));
+        TextRenderer.DrawText(g, $"{s.Ilce}, {s.Il}", Tasarim.Font(9.5f), new Rectangle(konumX, konumY, Width - konumX - sol, konumBoy), Tasarim.YaziSoluk,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
         // Kenar: seçiliyse vurgu, üzerindeyse koyu
-        using var kenar = new Pen(_secili ? Tasarim.Birincil : (_ustunde ? Color.FromArgb(148, 163, 184) : Tasarim.Kenar), _secili ? 2.5f : 1f);
+        using var kenar = new Pen(_secili ? Tasarim.Birincil : (_ustunde ? Tasarim.Soluk : Tasarim.Kenar), _secili ? Tasarim.Olcek(2.5f) : 1f);
         g.DrawPath(kenar, kartYolu);
+    }
+}
+
+/// <summary>Kart görünümünde ilan yokken alanı dolduran ikon + metin (gridlerdeki boş durumun aynısı).</summary>
+internal sealed class BosDurumPaneli : Control
+{
+    public BosDurumPaneli()
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        SetStyle(ControlStyles.Selectable, false);
+        Margin = Padding.Empty;
+    }
+
+    protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.Clear(Tasarim.Zemin);
+        Tasarim.BosDurumCiz(e.Graphics, ClientRectangle, Text, Tasarim.IkEv);
     }
 }
 
 /// <summary>Kaydırılabilir ilan kartı ızgarası. Tıklama seçer; çift tıklama ve sağ tık olay olarak bildirilir.</summary>
 public sealed class KartListesi : FlowLayoutPanel
 {
-    private readonly Label _bos;
+    private readonly BosDurumPaneli _bos = new();
     private IlanKarti? _seciliKart;
 
     public event EventHandler? SeciliDegisti;
@@ -380,16 +471,6 @@ public sealed class KartListesi : FlowLayoutPanel
         BackColor = Tasarim.Zemin;
         Padding = new Padding(0, 0, 0, 0);
         DoubleBuffered = true;
-        _bos = new Label
-        {
-            Text = "Bu sekmede filtrelere uyan ilan yok.",
-            AutoSize = false,
-            Size = new Size(600, 80),
-            TextAlign = ContentAlignment.MiddleLeft,
-            ForeColor = Tasarim.YaziSoluk,
-            Font = Tasarim.Font(11f),
-            Margin = new Padding(8, 24, 0, 0)
-        };
     }
 
     public IlanSatiri? Secili => _seciliKart?.Satir;
@@ -404,7 +485,11 @@ public sealed class KartListesi : FlowLayoutPanel
     private void Yerlestir()
     {
         var kartlar = Controls.OfType<IlanKarti>().ToList();
-        if (kartlar.Count == 0) return;
+        if (kartlar.Count == 0)
+        {
+            _bos.Size = new Size(Math.Max(1, ClientSize.Width - 2), Math.Max(Tasarim.Olcek(140), ClientSize.Height - 2));
+            return;
+        }
         var alan = ClientSize.Width - SystemInformation.VerticalScrollBarWidth - IlanKarti.Aralik;
         var sutun = Math.Max(1, alan / (IlanKarti.Genislik + IlanKarti.Aralik));
         var genislik = Math.Max(IlanKarti.Genislik, alan / sutun - IlanKarti.Aralik);
@@ -413,7 +498,15 @@ public sealed class KartListesi : FlowLayoutPanel
         ResumeLayout(true);
     }
 
-    public void Yukle(IReadOnlyList<IlanSatiri> satirlar, Func<IlanSatiri, Image?> resimGetir, int? odakId)
+    /// <summary>Kartı kodla seçer ve görünür yere kaydırır; ilan listede değilse (filtreyle gizli) bir şey yapmaz.</summary>
+    public void Sec(int ilanId)
+    {
+        if (Controls.OfType<IlanKarti>().FirstOrDefault(k => k.Satir.Id == ilanId) is not { } kart) return;
+        Sec(kart, bildir: false);
+        ScrollControlIntoView(kart);
+    }
+
+    public void Yukle(IReadOnlyList<IlanSatiri> satirlar, Func<IlanSatiri, Image?> resimGetir, int? odakId, string bosMetin)
     {
         SuspendLayout();
         try
@@ -437,7 +530,11 @@ public sealed class KartListesi : FlowLayoutPanel
                 kart.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) KartAcildi?.Invoke(satir); };
                 Controls.Add(kart);
             }
-            if (satirlar.Count == 0) Controls.Add(_bos);
+            if (satirlar.Count == 0)
+            {
+                _bos.Text = bosMetin;
+                Controls.Add(_bos);
+            }
 
             if (odakId is { } id && Controls.OfType<IlanKarti>().FirstOrDefault(k => k.Satir.Id == id) is { } hedef) Sec(hedef, bildir: false);
         }

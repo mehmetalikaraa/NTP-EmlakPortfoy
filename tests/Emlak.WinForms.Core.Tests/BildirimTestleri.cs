@@ -16,7 +16,7 @@ public class BildirimTestleri
             Utc(yerelBaslangic), Utc(yerelBaslangic.AddMinutes(30)), durum, null, DateTime.UtcNow));
 
     [Fact]
-    public void BugunkuOnayliBekleyenVeIlgiliIlan_UcTurdeBildirimUretir()
+    public void BugunkuOnayliBekleyenVeIlgiliIlan_HedefiyleBildirimUretir()
     {
         var randevular = new[]
         {
@@ -34,8 +34,34 @@ public class BildirimTestleri
 
         var liste = BildirimOlusturucu.Olustur(randevular, ilgi, Simdi);
 
-        Assert.Equal(new[] { BildirimTuru.Randevu, BildirimTuru.Talep, BildirimTuru.Ilan, BildirimTuru.Ilan }, liste.Select(b => b.Tur));
-        Assert.Equal(new[] { "ilan:3", "ilan:9" }, liste.Where(b => b.Tur == BildirimTuru.Ilan).Select(b => b.Anahtar));
+        Assert.Equal(new[] { BildirimTuru.Randevu, BildirimTuru.Talep, BildirimTuru.Ilan }, liste.Select(b => b.Tur));
+        Assert.Equal(new[]
+        {
+            new KayitHedefi(HedefSayfa.OnayliRandevular, 1),
+            new KayitHedefi(HedefSayfa.BekleyenRandevular, 2),
+            new KayitHedefi(HedefSayfa.Ilanlar)
+        }, liste.Select(b => b.Hedef));
+        // Randevu almayan ilanlar (3 ve 9) tek satırda özetlenir.
+        Assert.Equal("2 ilan ilgi görüyor ama randevu almıyor", liste[2].Baslik);
+        Assert.Equal("En çok bakılan: B (40 görüntülenme)", liste[2].Aciklama);
+    }
+
+    [Fact]
+    public void RandevuAlmayanTekIlan_DogrudanOIlanaGoturur()
+    {
+        var b = Assert.Single(BildirimOlusturucu.Olustur(Array.Empty<RandevuSatiri>(), new[] { new IlanIlgiDto(3, "B", 40, 1) }, Simdi));
+        Assert.Equal(new KayitHedefi(HedefSayfa.Ilanlar, 3), b.Hedef);
+        Assert.Equal("B (40 görüntülenme)", b.Aciklama);
+    }
+
+    [Fact]
+    public void SessizBildirim_ListedeKalirAmaRozeteKatilmaz()
+    {
+        var takip = new BildirimTakibi();
+        takip.Guncelle(BildirimOlusturucu.Olustur(Array.Empty<RandevuSatiri>(), new[] { new IlanIlgiDto(3, "B", 40, 1) }, Simdi));
+        Assert.Single(takip.Bildirimler);
+        Assert.Equal(0, takip.OkunmamisSayisi);
+        Assert.False(takip.Okunmamis(takip.Bildirimler[0]));
     }
 
     [Fact]
@@ -49,15 +75,16 @@ public class BildirimTestleri
     public void Takip_ListeAcilincaOkunurYeniBildirimSayaciArttirir()
     {
         var takip = new BildirimTakibi();
-        var a = new Bildirim("a", BildirimTuru.Talep, "A", "");
-        var b = new Bildirim("b", BildirimTuru.Ilan, "B", "");
+        var hedef = new KayitHedefi(HedefSayfa.BekleyenRandevular);
+        var a = new Bildirim("a", BildirimTuru.Talep, "A", "", hedef);
+        var b = new Bildirim("b", BildirimTuru.Randevu, "B", "", hedef);
         takip.Guncelle(new[] { a, b });
         Assert.Equal(2, takip.OkunmamisSayisi);
 
         takip.HepsiniOkunduYap();
         Assert.Equal(0, takip.OkunmamisSayisi);
 
-        takip.Guncelle(new[] { a, b, new Bildirim("c", BildirimTuru.Talep, "C", "") });
+        takip.Guncelle(new[] { a, b, new Bildirim("c", BildirimTuru.Talep, "C", "", hedef) });
         Assert.Equal(1, takip.OkunmamisSayisi);
     }
 }

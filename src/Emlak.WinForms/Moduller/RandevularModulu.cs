@@ -142,6 +142,15 @@ public sealed class RandevularModulu : ModulKontrolu
         UiYardimcisi.IdyeOdaklan(AktifSekme.View, odak);
     }
 
+    /// <summary>Bildirim/panelden gelindiğinde ilgili sekmeyi açar ve randevuyu seçer (sayfa yenilendikten sonra çağrılır). GEÇİCİ: masaB dalındaki sürüm geçerlidir.</summary>
+    public Task RandevuyaGitAsync(int? id, bool onayli)
+    {
+        var sekme = onayli ? _onayli : _bekleyen;
+        _sekmeler.SelectedTabPage = sekme.Sayfa;
+        UiYardimcisi.IdyeOdaklan(sekme.View, id);
+        return Task.CompletedTask;
+    }
+
     private RandevuSatiri? SeciliyiZorunluKil()
     {
         var s = Secili;

@@ -26,13 +26,13 @@ public sealed class HaritaModulu : ModulKontrolu
     private readonly Dictionary<MapItem, int> _igneIlanlari = new();
     private readonly GridControl _grid;
     private readonly GridView _view;
-    private readonly LabelControl _ozet = new() { Dock = DockStyle.Top, AutoSizeMode = LabelAutoSizeMode.Vertical, Padding = new Padding(4, 4, 4, 8) };
+    private readonly LabelControl _ozet = new() { Dock = DockStyle.Top, AutoSizeMode = LabelAutoSizeMode.Vertical, Padding = Tasarim.Olcek(new Padding(4, 4, 4, 8)) };
     private readonly ComboBoxEdit _tur = UiYardimcisi.SecenekKutusu(Etiketler.TurFiltreleri());
     private readonly ComboBoxEdit _durum = UiYardimcisi.SecenekKutusu(Etiketler.DurumFiltreleri());
     private readonly System.Windows.Forms.Timer _gecikme = new() { Interval = 250 };
     private List<Ilan> _ilanlar = new();
-    private static readonly Color BenimRengim = Color.FromArgb(15, 118, 110);   // teal
-    private static readonly Color DigerRengi = Color.FromArgb(234, 88, 12);     // turuncu
+    private static readonly Color BenimRengim = Tasarim.Birincil;
+    private static readonly Color DigerRengi = Tasarim.Turuncu;
     private static readonly Image BenimIgnem = IgneCiz(BenimRengim);
     private static readonly Image DigerIgne = IgneCiz(DigerRengi);
     private int _konumsuzSayisi;
@@ -57,7 +57,8 @@ public sealed class HaritaModulu : ModulKontrolu
         UiYardimcisi.Kolon(_view, nameof(HaritaSatiri.Yer), "Konum", 120);
         UiYardimcisi.ParaKolonu(_view, nameof(HaritaSatiri.Fiyat), "Fiyat (₺)", 95);
         UiYardimcisi.Kolon(_view, nameof(HaritaSatiri.Emlakci), "Emlakçı", 150);
-        UiYardimcisi.SatirRengi<HaritaSatiri>(_view, s => s.Benim ? Color.FromArgb(230, 244, 242) : (Color?)null);
+        UiYardimcisi.SatirRengi<HaritaSatiri>(_view, s => s.Benim ? Tasarim.YeniSatir : (Color?)null);
+        UiYardimcisi.BosDurum(_view, "Haritanın bu bölümünde ilan yok.", Tasarim.IkKonum);
         UiYardimcisi.SatirCiftTiklama(_view, async () =>
         {
             if (UiYardimcisi.Secili<HaritaSatiri>(_view) is { } s) await DetayAcAsync(s.Id);
@@ -73,19 +74,19 @@ public sealed class HaritaModulu : ModulKontrolu
         sag.Controls.Add(_ozet);
         _grid.BringToFront();
 
-        var bolme = new SplitContainerControl { Dock = DockStyle.Fill, FixedPanel = SplitFixedPanel.Panel2, SplitterPosition = 440 };
+        var bolme = new SplitContainerControl { Dock = DockStyle.Fill, FixedPanel = SplitFixedPanel.Panel2, SplitterPosition = Tasarim.Olcek(440) };
         bolme.Panel1.Controls.Add(_harita);
         bolme.Panel2.Controls.Add(sag);
-        bolme.Panel2.Padding = new Padding(8, 0, 0, 0);
+        bolme.Panel2.Padding = Tasarim.Olcek(new Padding(8, 0, 0, 0));
 
         var arac = UiYardimcisi.AracCubugu(("Türkiye'yi göster", TurkiyeyiGosterAsync), ("Yenile", YenileAsync));
         var akis = UiYardimcisi.AkisPaneli(arac);
         UiYardimcisi.SecimAyarla<IlanDurumu?>(_durum, IlanDurumu.Aktif);
         foreach (var (etiket, kutu) in new[] { ("Tür:", _tur), ("Durum:", _durum) })
         {
-            akis.Controls.Add(new LabelControl { Text = etiket, Margin = new Padding(12, 10, 4, 0), AutoSizeMode = LabelAutoSizeMode.Default });
-            kutu.Width = 120;
-            kutu.Margin = new Padding(0, 5, 0, 0);
+            akis.Controls.Add(new LabelControl { Text = etiket, Margin = Tasarim.Olcek(new Padding(12, 10, 4, 0)), AutoSizeMode = LabelAutoSizeMode.Default });
+            kutu.Width = Tasarim.Olcek(120);
+            kutu.Margin = Tasarim.Olcek(new Padding(0, 5, 0, 0));
             kutu.SelectedIndexChanged += async (_, _) => await YenileAsync();
             akis.Controls.Add(kutu);
         }
@@ -180,8 +181,9 @@ public sealed class HaritaModulu : ModulKontrolu
     private static Image IgneCiz(Color renk)
     {
         const int g = 22, y = 30;
-        var bmp = new Bitmap(g, y);
+        var bmp = new Bitmap(Tasarim.Olcek(g), Tasarim.Olcek(y));
         using var gr = Graphics.FromImage(bmp);
+        gr.ScaleTransform(Tasarim.Olcek(1f), Tasarim.Olcek(1f)); // çizim %100 ölçülerle yapılır
         gr.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         using var yol = new System.Drawing.Drawing2D.GraphicsPath();
         yol.AddArc(1, 1, g - 2, g - 2, 135, 270);

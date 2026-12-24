@@ -24,15 +24,12 @@ public sealed class IlanlarModulu : ModulKontrolu
 {
     private enum Sekme { Aktif, SatildiKiralandi, Pasif, Tumu }
 
-    private static readonly Color FiyatRengi = Color.FromArgb(176, 0, 32);
-    private static readonly Color BaslikRengi = Color.FromArgb(19, 52, 112);
-
     private readonly GridControl _grid;
     private readonly GridView _view;
     private readonly SegmentSecici _sekmeler = new("Aktif", "Satıldı / Kiralandı", "Pasif", "Tümü");
     private readonly SegmentSecici _gorunum = new("Kartlar", "Liste");
     private readonly KartListesi _kartlar = new() { Dock = DockStyle.Fill };
-    private readonly Label _sonucSayisi = new() { AutoSize = true, ForeColor = Tasarim.YaziSoluk, Font = Tasarim.Font(9.75f), Margin = new Padding(6, 12, 0, 0) };
+    private readonly Label _sonucSayisi = new() { AutoSize = true, ForeColor = Tasarim.YaziSoluk, Font = Tasarim.Font(9.75f), Margin = Tasarim.Olcek(new Padding(6, 12, 0, 0)) };
     private KartPaneli _listeKarti = null!;
 
     // Filtre paneli
@@ -74,10 +71,10 @@ public sealed class IlanlarModulu : ModulKontrolu
         _gorunum.Margin = new Padding(0);
         _sekmeler.Dock = DockStyle.Left;
         _gorunum.Dock = DockStyle.Right;
-        var sekmeSatiri = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.Transparent };
+        var sekmeSatiri = new Panel { Dock = DockStyle.Top, Height = Tasarim.Olcek(52), BackColor = Color.Transparent };
         sekmeSatiri.Controls.Add(_sekmeler);
         sekmeSatiri.Controls.Add(_gorunum);
-        sekmeSatiri.Padding = new Padding(0, 0, 0, 12);
+        sekmeSatiri.Padding = Tasarim.Olcek(new Padding(0, 0, 0, 12));
 
         _listeKarti = new KartPaneli(ic: 6) { Dock = DockStyle.Fill, Visible = false };
         _listeKarti.Controls.Add(_grid);
@@ -93,7 +90,6 @@ public sealed class IlanlarModulu : ModulKontrolu
         IcerikAlani.Controls.Add(FiltrePaneliOlustur());
         IcerikAlani.Controls.Add(arac);
         orta.BringToFront();
-        UiYardimcisi.GridGorunumuUygula(_view);
     }
 
     // ---------------- Grid ----------------
@@ -111,7 +107,6 @@ public sealed class IlanlarModulu : ModulKontrolu
         _view.OptionsFind.AllowFindPanel = false;
         _view.RowHeight = Gorseller.KapakBoyutu.Height + 4;
         _view.Appearance.HeaderPanel.TextOptions.HAlignment = HorzAlignment.Center;
-        _view.Appearance.HeaderPanel.Font = new Font(_view.Appearance.HeaderPanel.Font, FontStyle.Bold);
 
         UiYardimcisi.GizliIdKolonu(_view);
 
@@ -126,8 +121,7 @@ public sealed class IlanlarModulu : ModulKontrolu
 
         var baslik = UiYardimcisi.Kolon(_view, nameof(IlanSatiri.Baslik), "İlan Başlığı", 360);
         Sar(baslik, HorzAlignment.Near, cokSatir: true);
-        baslik.AppearanceCell.ForeColor = BaslikRengi;
-        baslik.AppearanceCell.Font = new Font(_view.Appearance.Row.Font.FontFamily, 10f, FontStyle.Bold);
+        baslik.AppearanceCell.Font = Tasarim.Yari(10.5f);
 
         Sar(UiYardimcisi.Kolon(_view, nameof(IlanSatiri.M2), "m²", 60));
         Sar(UiYardimcisi.Kolon(_view, nameof(IlanSatiri.OdaSayisi), "Oda Sayısı", 70));
@@ -136,8 +130,7 @@ public sealed class IlanlarModulu : ModulKontrolu
         fiyat.DisplayFormat.FormatType = FormatType.Numeric;
         fiyat.DisplayFormat.FormatString = "#,##0 TL";
         Sar(fiyat);
-        fiyat.AppearanceCell.ForeColor = FiyatRengi;
-        fiyat.AppearanceCell.Font = new Font(_view.Appearance.Row.Font.FontFamily, 10f, FontStyle.Bold);
+        UiYardimcisi.FiyatGorunumu(fiyat);
 
         var tarih = _view.Columns.AddVisible("TarihMetni");
         tarih.Caption = "İlan Tarihi";
@@ -167,19 +160,14 @@ public sealed class IlanlarModulu : ModulKontrolu
             if (e.Column == kapak) { KapakCiz(e, s); e.Handled = true; }
             else if (e.Column == durum) { RozetCiz(e, s); e.Handled = true; }
         };
-        _view.RowClick += async (_, e) =>
-        {
-            if (e.Button == MouseButtons.Left && e.Clicks == 1 && e.RowHandle >= 0) await DetayAsync();
-        };
+        UiYardimcisi.SatirTiklama(_view, DetayAsync);
         _view.PopupMenuShowing += SagTikMenusu;
-        _view.CustomDrawEmptyForeground += (_, e) =>
-        {
-            if (_view.RowCount > 0) return;
-            e.Appearance.ForeColor = Color.Gray;
-            e.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
-            e.Appearance.DrawString(e.Cache, "Bu sekmede filtrelere uyan ilan yok.", new Rectangle(e.Bounds.X, e.Bounds.Y + 40, e.Bounds.Width, 30));
-        };
+        UiYardimcisi.BosDurum(_view, BosMetin, Tasarim.IkEv);
     }
+
+    private string BosMetin() => _tumIlanlar.Count == 0
+        ? "Henüz ilan kaydı yok. \"Yeni ilan\" ile ekleyebilirsiniz."
+        : "Bu sekmede filtrelere uyan ilan yok.";
 
     private void Sar(GridColumn c, HorzAlignment yatay = HorzAlignment.Center, bool cokSatir = false)
     {
@@ -204,33 +192,26 @@ public sealed class IlanlarModulu : ModulKontrolu
         var resim = yol is null ? Gorseller.FotografYok() : Gorseller.OnbellektenKapak(yol);
         var alan = new Rectangle(e.Bounds.X + 2, e.Bounds.Y + 2, Gorseller.KapakBoyutu.Width, Gorseller.KapakBoyutu.Height);
         if (resim is not null) e.Cache.DrawImage(resim, alan);
-        else e.Cache.FillRectangle(Color.FromArgb(236, 239, 243), alan); // küçük resim arka planda hazırlanıyor
+        else e.Cache.FillRectangle(Tasarim.YerTutucu, alan); // küçük resim arka planda hazırlanıyor
     }
 
     private static void RozetCiz(DevExpress.XtraGrid.Views.Base.RowCellCustomDrawEventArgs e, IlanSatiri s)
     {
         e.Appearance.DrawBackground(e.Cache, e.Bounds);
-        var renk = s.DurumDeger switch
-        {
-            IlanDurumu.Aktif => Color.FromArgb(22, 128, 61),
-            IlanDurumu.Satildi or IlanDurumu.Kiralandi => Color.FromArgb(29, 78, 216),
-            _ => Color.FromArgb(107, 114, 128)
-        };
-        var r = new Rectangle(e.Bounds.X + (e.Bounds.Width - 78) / 2, e.Bounds.Y + (e.Bounds.Height - 22) / 2, 78, 22);
-        e.Cache.FillRectangle(renk, r);
-        var yazi = (DevExpress.Utils.AppearanceObject)e.Appearance.Clone();
-        yazi.ForeColor = Color.White;
-        yazi.Font = new Font(e.Appearance.Font, FontStyle.Bold);
-        yazi.TextOptions.HAlignment = HorzAlignment.Center;
-        yazi.TextOptions.VAlignment = VertAlignment.Center;
-        yazi.DrawString(e.Cache, s.Durum, r);
+        var boyut = Tasarim.RozetBoyutu(s.Durum);
+        var g = e.Graphics;
+        var eski = g.SmoothingMode;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        Tasarim.Rozet(g, s.Durum, new Point(e.Bounds.X + (e.Bounds.Width - boyut.Width) / 2, e.Bounds.Y + (e.Bounds.Height - boyut.Height) / 2),
+            Tasarim.DurumRengi(s.DurumDeger), Color.White);
+        g.SmoothingMode = eski;
     }
 
     // ---------------- Filtre paneli ----------------
 
     private Control FiltrePaneliOlustur()
     {
-        var dis = new Panel { Dock = DockStyle.Left, Width = 276, BackColor = Color.Transparent, Padding = new Padding(0, 0, 16, 0) };
+        var dis = new Panel { Dock = DockStyle.Left, Width = Tasarim.Olcek(276), BackColor = Color.Transparent, Padding = Tasarim.Olcek(new Padding(0, 0, 16, 0)) };
         var panel = new KartPaneli("Filtreler") { Dock = DockStyle.Fill };
         var akis = new FlowLayoutPanel
         {
@@ -247,12 +228,12 @@ public sealed class IlanlarModulu : ModulKontrolu
         void Alan(string etiket, Control kontrol)
         {
             int once = akis.Controls.Count;
-            var et = new LabelControl { Text = etiket, Margin = new Padding(0, 8, 0, 3) };
+            var et = new LabelControl { Text = etiket, Margin = Tasarim.Olcek(new Padding(0, 8, 0, 3)) };
             et.Appearance.ForeColor = Tasarim.YaziSoluk;
             et.Appearance.Font = Tasarim.Yari(9.25f);
             akis.Controls.Add(et);
-            kontrol.Width = genislik;
-            kontrol.Margin = new Padding(0, 0, 0, 2);
+            kontrol.Width = Tasarim.Olcek(genislik);
+            kontrol.Margin = Tasarim.Olcek(new Padding(0, 0, 0, 2));
             akis.Controls.Add(kontrol);
             if (gelismisMod) for (int n = once; n < akis.Controls.Count; n++) gelismis.Add(akis.Controls[n]);
         }
@@ -264,14 +245,14 @@ public sealed class IlanlarModulu : ModulKontrolu
 
         // Daha az kullanılan filtreler varsayılan olarak gizlidir.
         var daha = UiYardimcisi.Dugme("Daha fazla filtre ▾", () => Task.CompletedTask, genislik);
-        daha.Margin = new Padding(0, 10, 0, 0);
+        daha.Margin = Tasarim.Olcek(new Padding(0, 10, 0, 0));
         akis.Controls.Add(daha);
         gelismisMod = true;
         _minFiyat.Properties.NullValuePrompt = "En az (TL)";
         _maxFiyat.Properties.NullValuePrompt = "En çok (TL)";
         Alan("Fiyat aralığı", _minFiyat);
-        _maxFiyat.Width = genislik;
-        _maxFiyat.Margin = new Padding(0, 4, 0, 2);
+        _maxFiyat.Width = Tasarim.Olcek(genislik);
+        _maxFiyat.Margin = Tasarim.Olcek(new Padding(0, 4, 0, 2));
         akis.Controls.Add(_maxFiyat);
         gelismis.Add(_maxFiyat);
         Alan("Oda sayısı", _oda);
@@ -287,8 +268,8 @@ public sealed class IlanlarModulu : ModulKontrolu
         };
 
         var temizle = UiYardimcisi.Dugme("Filtreleri temizle", () => { FiltreleriTemizle(); return Task.CompletedTask; }, genislik);
-        temizle.Margin = new Padding(0, 18, 0, 0);
-        temizle.AppearanceHovered.BackColor = Color.FromArgb(204, 232, 228);
+        temizle.Margin = Tasarim.Olcek(new Padding(0, 18, 0, 0));
+        temizle.AppearanceHovered.BackColor = Tasarim.BirincilBasili;
         foreach (var a in new[] { temizle.Appearance, temizle.AppearancePressed }) a.BackColor = Tasarim.BirincilAcik;
         foreach (var a in new[] { temizle.Appearance, temizle.AppearanceHovered, temizle.AppearancePressed }) a.ForeColor = Tasarim.BirincilKoyu;
         akis.Controls.Add(temizle);
@@ -448,7 +429,7 @@ public sealed class IlanlarModulu : ModulKontrolu
         var gosterilen = uyanlar.Where(i => SekmeyeUyar(i, SeciliSekme)).OrderByDescending(i => i.OlusturmaTarihi).ToList();
         var satirlar = IlanSatiri.Listele(gosterilen, _sahipAdlari);
         _grid.DataSource = satirlar;
-        _kartlar.Yukle(satirlar, KartResmi, odak);
+        _kartlar.Yukle(satirlar, KartResmi, odak, BosMetin());
         _sonucSayisi.Text = $"{gosterilen.Count} ilan listeleniyor";
         UiYardimcisi.IdyeOdaklan(_view, odak);
     }
@@ -517,8 +498,20 @@ public sealed class IlanlarModulu : ModulKontrolu
 
     private async Task DetayAsync()
     {
-        if (SeciliyiZorunluKil() is not { } satir) return;
-        using var f = new IlanDetayFormu(Baglam, satir.Id);
+        if (SeciliyiZorunluKil() is { } satir) await DetayAcAsync(satir.Id);
+    }
+
+    /// <summary>Bildirimden gelinince: ilan listede görünüyorsa seçilir, filtreyle gizli olsa da ayrıntısı açılır.</summary>
+    public async Task IlanaGitAsync(int ilanId)
+    {
+        _kartlar.Sec(ilanId);
+        UiYardimcisi.IdyeOdaklan(_view, ilanId);
+        await DetayAcAsync(ilanId);
+    }
+
+    private async Task DetayAcAsync(int ilanId)
+    {
+        using var f = new IlanDetayFormu(Baglam, ilanId);
         f.ShowDialog(FindForm());
         if (f.Degisti) await YenileAsync();
     }

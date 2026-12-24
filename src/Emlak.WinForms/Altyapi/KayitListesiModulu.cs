@@ -24,6 +24,9 @@ public abstract class KayitListesiModulu<TSatir> : ModulKontrolu where TSatir : 
     /// <summary>İletilerde kullanılan küçük harfli ad (ör. "müşteri").</summary>
     protected string KayitAdi { get; }
 
+    /// <summary>Liste boşken gösterilen ikon.</summary>
+    protected virtual string? BosDurumIkonu => null;
+
     protected TSatir? Secili => UiYardimcisi.Secili<TSatir>(Gorunum);
 
     protected abstract void KolonlariOlustur(GridView view);
@@ -45,6 +48,7 @@ public abstract class KayitListesiModulu<TSatir> : ModulKontrolu where TSatir : 
         UiYardimcisi.GizliIdKolonu(Gorunum);
         KolonlariOlustur(Gorunum);
         UiYardimcisi.SatirCiftTiklama(Gorunum, DuzenleAsync);
+        UiYardimcisi.BosDurum(Gorunum, $"Henüz {KayitAdi} kaydı yok. \"Yeni {KayitAdi}\" ile ekleyebilirsiniz.", BosDurumIkonu);
 
         var dugmeler = new List<(string Metin, Func<Task> Eylem)>
         {

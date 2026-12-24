@@ -47,11 +47,14 @@ public static class UiYardimcisi
         return grid;
     }
 
-    /// <summary>Tüm gridlerde ortak modern görünüm: ferah satırlar, hafif başlık, teal odak satırı.</summary>
+    /// <summary>
+    /// Tüm gridlerde ortak modern görünüm: ferah satırlar, hafif başlık, teal odak satırı.
+    /// Grid satır yüksekliğini yalnızca AutoScaleMode zincirinden büyütür (burada kullanılmıyor); bu yüzden ölçek elle verilir.
+    /// </summary>
     public static void GridGorunumuUygula(GridView view)
     {
-        view.RowHeight = 40;
-        view.ColumnPanelRowHeight = 40;
+        view.RowHeight = Tasarim.Olcek(40);
+        view.ColumnPanelRowHeight = Tasarim.Olcek(40);
         view.Appearance.HeaderPanel.BackColor = Color.FromArgb(248, 250, 252);
         view.Appearance.HeaderPanel.ForeColor = Tasarim.YaziSoluk;
         view.Appearance.HeaderPanel.Font = Tasarim.Yari(9.5f);
@@ -89,11 +92,19 @@ public static class UiYardimcisi
         return c;
     }
 
+    /// <summary>Fiyat her listede ilan kartındaki gibi teal ve kalın yazılır.</summary>
+    public static void FiyatGorunumu(GridColumn c)
+    {
+        c.AppearanceCell.ForeColor = Tasarim.Birincil;
+        c.AppearanceCell.Font = Tasarim.Font(10f, FontStyle.Bold);
+    }
+
     public static GridColumn ParaKolonu(GridView view, string alan, string baslik, int genislik = 110)
     {
         var c = Kolon(view, alan, baslik, genislik);
         c.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
         c.DisplayFormat.FormatString = "N0";
+        FiyatGorunumu(c);
         return c;
     }
 
@@ -147,23 +158,9 @@ public static class UiYardimcisi
     {
         view.CustomDrawEmptyForeground += (_, e) =>
         {
-            if (view.DataRowCount > 0 || view.GridControl is not { DataSource: { } kaynak } grid) return;
+            if (view.DataRowCount > 0 || view.GridControl?.DataSource is not { } kaynak) return;
             var gizlenen = kaynak is System.Collections.ICollection { Count: > 0 };
-            var ikon = gizlenen ? Tasarim.IkAra : glif;
-            int O(int v) => Tasarim.Olcek(grid, v);
-
-            int ikonBoy = O(34), bosluk = O(10), metinBoy = O(48);
-            var ikonVar = ikon is not null && e.Bounds.Height >= ikonBoy + bosluk + metinBoy;
-            var toplam = metinBoy + (ikonVar ? ikonBoy + bosluk : 0);
-            var y = e.Bounds.Y + Math.Max(0, (e.Bounds.Height - toplam) / 2);
-            if (ikonVar)
-            {
-                Tasarim.IkonCiz(e.Graphics, ikon!, new RectangleF(e.Bounds.X, y, e.Bounds.Width, ikonBoy), Tasarim.Soluk, ikonBoy * 0.9f);
-                y += ikonBoy + bosluk;
-            }
-            using var bicim = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near };
-            e.Cache.DrawString(gizlenen ? "Aramaya uyan kayıt yok." : mesaj(), Tasarim.Font(10.5f), e.Cache.GetSolidBrush(Tasarim.YaziSoluk),
-                new Rectangle(e.Bounds.X + O(16), y, Math.Max(1, e.Bounds.Width - O(32)), metinBoy), bicim);
+            Tasarim.BosDurumCiz(e.Graphics, e.Bounds, gizlenen ? "Aramaya uyan kayıt yok." : mesaj(), gizlenen ? Tasarim.IkAra : glif);
             e.Handled = true;
         };
     }
@@ -197,6 +194,31 @@ public static class UiYardimcisi
         };
     }
 
+    /// <summary>Satıra tek tıklama (ya da Enter) eylemi çalıştırır; tıklanabildiği belli olsun diye satırların üzerinde el imleci çıkar.</summary>
+    public static void SatirTiklama(GridView view, Func<Task> eylem)
+    {
+        view.RowClick += async (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left || e.Clicks != 1 || e.RowHandle < 0) return;
+            view.FocusedRowHandle = e.RowHandle;
+            await eylem();
+        };
+        view.KeyDown += async (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter || view.FocusedRowHandle < 0) return;
+            e.Handled = true;
+            await eylem();
+        };
+        var elImleci = false;
+        view.MouseMove += (_, e) =>
+        {
+            var satirda = view.CalcHitInfo(e.Location) is { InRow: true, RowHandle: >= 0 };
+            if (satirda == elImleci) return;
+            elImleci = satirda;
+            view.GridControl.Cursor = satirda ? Cursors.Hand : Cursors.Default;
+        };
+    }
+
     /// <summary>Çoklu seçimdeki (onay kutulu) satırları tür güvenli döndürür.</summary>
     public static List<T> SeciliSatirlar<T>(GridView view) where T : class
     {
@@ -223,9 +245,9 @@ public static class UiYardimcisi
         var panel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 54,
+            Height = Tasarim.Olcek(54),
             BackColor = Color.Transparent,
-            Padding = new Padding(0, 4, 0, 10)
+            Padding = Tasarim.Olcek(new Padding(0, 4, 0, 10))
         };
         panel.Controls.Add(akis);
         return panel;
@@ -252,11 +274,14 @@ public static class UiYardimcisi
         };
     }
 
+    /// <summary>Ortak stilde düğme. genislik %100 ekrana göre pikseldir (içeride ölçeklenir); 0 ise metne göre hesaplanır.</summary>
     public static SimpleButton Dugme(string metin, Func<Task> eylem, int genislik = 0, bool birincil = false)
     {
-        var d = new SimpleButton { Text = metin, Height = 36, Margin = new Padding(0, 0, 8, 0) };
+        var d = new SimpleButton { Text = metin, Height = Tasarim.Olcek(36), Margin = Tasarim.Olcek(new Padding(0, 0, 8, 0)) };
         var ikon = DugmeIkonu(metin);
-        d.Width = genislik > 0 ? genislik : Math.Max(96, TextRenderer.MeasureText(metin, Tasarim.Font(10f)).Width + (ikon is null ? 36 : 56));
+        d.Width = genislik > 0
+            ? Tasarim.Olcek(genislik)
+            : Math.Max(Tasarim.Olcek(96), TextRenderer.MeasureText(metin, Tasarim.Yari(10f)).Width + Tasarim.Olcek(ikon is null ? 34 : 54));
         DugmeStili(d, birincil, ikon);
         // async void yalnızca olay işleyicide kabul edilir; hata yönetimi eylemin içindeki sarmalayıcıdadır.
         d.Click += async (_, _) => await eylem();
@@ -281,17 +306,17 @@ public static class UiYardimcisi
             a.Options.UseBorderColor = true;
             a.BackColor = zemin;
             a.ForeColor = yazi;
-            a.BorderColor = birincil ? Tasarim.Birincil : Color.FromArgb(203, 213, 225);
+            a.BorderColor = birincil ? Tasarim.Birincil : Tasarim.DugmeKenari;
         }
         d.AppearanceHovered.BackColor = ust;
         d.AppearanceHovered.ForeColor = birincil ? Color.White : Tasarim.BirincilKoyu;
         d.AppearanceHovered.BorderColor = birincil ? Tasarim.BirincilKoyu : Tasarim.Birincil;
-        d.AppearancePressed.BackColor = birincil ? Tasarim.BirincilKoyu : Color.FromArgb(204, 232, 228);
+        d.AppearancePressed.BackColor = birincil ? Tasarim.BirincilKoyu : Tasarim.BirincilBasili;
         d.AppearanceDisabled.BackColor = Color.FromArgb(241, 245, 249);
-        d.AppearanceDisabled.ForeColor = Color.FromArgb(148, 163, 184);
+        d.AppearanceDisabled.ForeColor = Tasarim.Soluk;
         if (ikon is not null)
         {
-            d.ImageOptions.Image = Tasarim.IkonResmi(ikon, 18, birincil ? Color.White : Tasarim.Birincil);
+            d.ImageOptions.Image = Tasarim.IkonResmi(ikon, Tasarim.Olcek(18), birincil ? Color.White : Tasarim.Birincil);
             d.ImageOptions.ImageToTextAlignment = DevExpress.XtraEditors.ImageAlignToText.LeftCenter;
         }
     }
@@ -324,7 +349,7 @@ public static class UiYardimcisi
     public static LabelControl Bilgi(string metin, bool uyari = false)
     {
         var e = new LabelControl { Text = metin, AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
-        if (uyari) e.Appearance.ForeColor = Color.FromArgb(180, 83, 9);
+        if (uyari) e.Appearance.ForeColor = Tasarim.Uyari;
         return e;
     }
 

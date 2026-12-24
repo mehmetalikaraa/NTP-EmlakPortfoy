@@ -33,28 +33,37 @@ public sealed class AnaForm : XtraForm
         Text = "Emlak Portföy ve Randevu Yönetimi";
         Icon = Tasarim.UygulamaSimgesi();
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(1360, 820);
-        MinimumSize = new Size(1100, 680);
+        // Büyük ölçekte (%150) istenen boyut ekrana sığmayabilir; çalışma alanıyla sınırlanır.
+        var alan = Screen.PrimaryScreen?.WorkingArea.Size ?? new Size(1360, 820);
+        MinimumSize = Sigdir(Tasarim.Olcek(new Size(1100, 680)), alan);
+        Size = Sigdir(Tasarim.Olcek(new Size(1376, 860)), alan);
         KeyPreview = true;
 
         _icerik = new Panel { Dock = DockStyle.Fill, BackColor = Tasarim.Zemin };
-        _menu = new Panel { Dock = DockStyle.Left, Width = 252, BackColor = Tasarim.MenuZemin };
+        _menu = new Panel { Dock = DockStyle.Left, Width = Tasarim.Olcek(252), BackColor = Tasarim.MenuZemin };
 
         ModulleriKaydet();
         MenuyuKur();
         var durum = DurumCubuguOlustur();
+        var ust = UstCubukOlustur();
+        // Tab sırası: menü, zil, sayfa.
+        _menu.TabIndex = 0;
+        ust.TabIndex = 1;
+        _icerik.TabIndex = 2;
 
         // Dock sırası (sondan başa işlenir): menü tam boy solda, durum çubuğu içeriğin altında, içerik kalanı doldurur.
         Controls.Add(_icerik);
-        Controls.Add(UstCubukOlustur());
+        Controls.Add(ust);
         Controls.Add(durum);
         Controls.Add(_menu);
         _icerik.BringToFront();
     }
 
+    private static Size Sigdir(Size istenen, Size alan) => new(Math.Min(istenen.Width, alan.Width), Math.Min(istenen.Height, alan.Height));
+
     private void ModulleriKaydet()
     {
-        _ureticiler["panel"] = () => new PanelModulu(_baglam);
+        _ureticiler["panel"] = () => new PanelModulu(_baglam, HedefeGitAsync);
         _ureticiler["ilanlar"] = () => new IlanlarModulu(_baglam);
         _ureticiler["harita"] = () => new HaritaModulu(_baglam);
         _ureticiler["musteriler"] = () => new MusterilerModulu(_baglam);
@@ -75,8 +84,8 @@ public sealed class AnaForm : XtraForm
             var e = new Label
             {
                 Text = metin.ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")),
-                Height = 34,
-                Padding = new Padding(26, 12, 0, 0),
+                Height = Tasarim.Olcek(32),
+                Padding = Tasarim.Olcek(new Padding(26, 10, 0, 0)),
                 ForeColor = Tasarim.MenuSoluk,
                 BackColor = Tasarim.MenuZemin,
                 Font = Tasarim.Font(8.25f, FontStyle.Bold)
@@ -106,48 +115,51 @@ public sealed class AnaForm : XtraForm
         Etiket("Sistem");
         Oge("ayarlar", "Ayarlar", Tasarim.IkAyar);
 
-        foreach (var c in Enumerable.Reverse(satirlar))
+        // Çok kısa pencerede menü kayar; en alttaki öğe kesilmez.
+        var ogeler = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Tasarim.MenuZemin };
+        for (int i = satirlar.Count - 1; i >= 0; i--)
         {
-            c.Dock = DockStyle.Top;
-            _menu.Controls.Add(c);
+            satirlar[i].Dock = DockStyle.Top;
+            satirlar[i].TabIndex = i;
+            ogeler.Controls.Add(satirlar[i]);
         }
+        _menu.Controls.Add(ogeler);
 
         // Marka alanı (en üst) ve emlakçı kartı (en alt)
-        var marka = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Tasarim.MenuZemin };
+        var marka = new Panel { Dock = DockStyle.Top, Height = Tasarim.Olcek(88), BackColor = Tasarim.MenuZemin };
         marka.Paint += (_, e) =>
         {
             var g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            var logo = new RectangleF(24, 26, 42, 42);
-            using (var yol = Tasarim.Yuvarlak(logo, 12))
-            using (var f = new System.Drawing.Drawing2D.LinearGradientBrush(logo, Color.FromArgb(20, 160, 148), Tasarim.Birincil, 60f))
+            var logo = Tasarim.Olcek(new Rectangle(24, 24, 42, 42));
+            using (var yol = Tasarim.Yuvarlak(logo, Tasarim.Olcek(12f)))
+            using (var f = new System.Drawing.Drawing2D.LinearGradientBrush(logo, Tasarim.BirincilParlak, Tasarim.Birincil, 60f))
                 g.FillPath(f, yol);
-            Tasarim.IkonCiz(g, Tasarim.IkEv, logo, Color.White, 22);
-            TextRenderer.DrawText(g, "Emlak Portföy", Tasarim.Font(13.5f, FontStyle.Bold), new Rectangle(78, 26, 170, 24), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, "Randevu Yönetimi", Tasarim.Font(9f), new Rectangle(78, 49, 170, 20), Tasarim.MenuSoluk, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            Tasarim.IkonCiz(g, Tasarim.IkEv, logo, Color.White, Tasarim.Olcek(22f));
+            TextRenderer.DrawText(g, "Emlak Portföy", Tasarim.Font(13.5f, FontStyle.Bold), Tasarim.Olcek(new Rectangle(78, 24, 170, 24)), Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, "Randevu Yönetimi", Tasarim.Font(9f), Tasarim.Olcek(new Rectangle(78, 47, 170, 20)), Tasarim.MenuSoluk, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         };
         _menu.Controls.Add(marka);
 
-        var kullanici = new Panel { Dock = DockStyle.Bottom, Height = 72, BackColor = Tasarim.MenuZemin, Padding = new Padding(22, 0, 0, 0) };
-        var avatar = new Avatar(_baglam.Emlakci.AdSoyad) { Location = new Point(22, 17) };
+        var kullanici = new Panel { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(72), BackColor = Tasarim.MenuZemin };
+        var avatar = new Avatar(_baglam.Emlakci.AdSoyad) { Location = new Point(Tasarim.Olcek(22), Tasarim.Olcek(17)) };
         var ad = new Label
         {
             Text = _baglam.Emlakci.AdSoyad,
-            Location = new Point(70, 16),
-            Size = new Size(165, 22),
+            Bounds = Tasarim.Olcek(new Rectangle(70, 16, 165, 22)),
             ForeColor = Color.White,
             BackColor = Tasarim.MenuZemin,
             Font = Tasarim.Yari(10f),
             AutoEllipsis = true
         };
-        var rol = new Label { Text = "Emlak danışmanı", Location = new Point(70, 38), Size = new Size(165, 18), ForeColor = Tasarim.MenuSoluk, BackColor = Tasarim.MenuZemin, Font = Tasarim.Font(8.75f) };
+        var rol = new Label { Text = "Emlak danışmanı", Bounds = Tasarim.Olcek(new Rectangle(70, 38, 165, 18)), ForeColor = Tasarim.MenuSoluk, BackColor = Tasarim.MenuZemin, Font = Tasarim.Font(8.75f) };
         kullanici.Controls.Add(avatar);
         kullanici.Controls.Add(ad);
         kullanici.Controls.Add(rol);
         kullanici.Paint += (_, e) =>
         {
-            using var k = new Pen(Color.FromArgb(36, 72, 76));
-            e.Graphics.DrawLine(k, 20, 0, kullanici.Width - 20, 0);
+            using var k = new Pen(Tasarim.MenuCizgi);
+            e.Graphics.DrawLine(k, Tasarim.Olcek(20), 0, kullanici.Width - Tasarim.Olcek(20), 0);
         };
         _menu.Controls.Add(kullanici);
     }
@@ -155,10 +167,9 @@ public sealed class AnaForm : XtraForm
     /// <summary>İçerik alanının üstündeki ince çubuk: sağ üstte bildirim zili.</summary>
     private Panel UstCubukOlustur()
     {
-        var cubuk = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Tasarim.Zemin, Padding = new Padding(0, 8, 24, 0) };
+        var cubuk = new Panel { Dock = DockStyle.Top, Height = Tasarim.Olcek(58), BackColor = Tasarim.Zemin, Padding = Tasarim.Olcek(new Padding(0, 8, 24, 4)) };
         _zil.Dock = DockStyle.Right;
-        _zil.Width = 48;
-        _zil.Tiklandi += (_, _) => BildirimListesiniAc();
+        _zil.Click += (_, _) => BildirimListesiniAc();
         cubuk.Controls.Add(_zil);
 
         _bildirimZamanlayici.Tick += async (_, _) => await BildirimleriYenileAsync();
@@ -171,8 +182,15 @@ public sealed class AnaForm : XtraForm
         var panel = new BildirimListesiPaneli(_bildirimler.Bildirimler, _bildirimler.Okunmamis);
         var acilir = new ToolStripDropDown { AutoClose = true, Padding = Padding.Empty, Margin = Padding.Empty, DropShadowEnabled = true };
         acilir.Items.Add(new ToolStripControlHost(panel) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false, Size = panel.Size });
-        acilir.Closed += (_, _) => acilir.Dispose();
-        acilir.Show(_zil, new Point(_zil.Width - panel.Width, _zil.Height + 4));
+        // Kapatma ve sayfa değişimi, tıklanan satırın kendi olayı bittikten sonra çalışır (satır olayının içinde yok edilmez).
+        panel.Secildi += b => BeginInvoke(async () =>
+        {
+            acilir.Close();
+            await HedefeGitAsync(b.Hedef);
+        });
+        acilir.Closed += (_, _) => { if (IsHandleCreated) BeginInvoke(acilir.Dispose); };
+        acilir.Show(_zil, new Point(_zil.Width - panel.Width, _zil.Height + Tasarim.Olcek(4)));
+        panel.IlkSatiraOdaklan();
 
         // Liste açıldı: bildirimler görüldü sayılır, rozet söner (satırlardaki "yeni" şeridi bu açılışta görünür kalır).
         _bildirimler.HepsiniOkunduYap();
@@ -221,7 +239,7 @@ public sealed class AnaForm : XtraForm
         };
         if (!_baglam.Ai.Etkin) new ToolTip().SetToolTip(ai, _baglam.Ai.DurumMetni);
 
-        var cubuk = new Panel { Dock = DockStyle.Bottom, Height = 32, BackColor = Color.White, Padding = new Padding(24, 0, 24, 0) };
+        var cubuk = new Panel { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(32), BackColor = Color.White, Padding = Tasarim.Olcek(new Padding(24, 1, 24, 0)) };
         cubuk.Paint += (_, e) =>
         {
             using var k = new Pen(Tasarim.Kenar);
@@ -260,6 +278,32 @@ public sealed class AnaForm : XtraForm
             e.Handled = true;
             await _aktif.YenileAsync();
             await BildirimleriYenileAsync();
+        }
+    }
+
+    /// <summary>
+    /// Bildirim, özet kartı ya da panel satırının gösterdiği yere gider: önce sayfa açılıp verisi yenilenir,
+    /// sonra (kayıt verildiyse) o kayıt seçilir ya da ayrıntısı açılır.
+    /// </summary>
+    private async Task HedefeGitAsync(KayitHedefi hedef)
+    {
+        await SayfayaGecAsync(hedef.Sayfa switch
+        {
+            HedefSayfa.Ilanlar => "ilanlar",
+            HedefSayfa.Musteriler => "musteriler",
+            _ => "randevular"
+        });
+        try
+        {
+            // Yükleme sürerken kullanıcı başka sayfaya geçtiyse _aktif değişmiştir; hedef uygulanmaz.
+            if (hedef.Sayfa is HedefSayfa.BekleyenRandevular or HedefSayfa.OnayliRandevular && _aktif is RandevularModulu randevular)
+                await randevular.RandevuyaGitAsync(hedef.KayitId, onayli: hedef.Sayfa == HedefSayfa.OnayliRandevular);
+            else if (hedef is { Sayfa: HedefSayfa.Ilanlar, KayitId: { } ilanId } && _aktif is IlanlarModulu ilanlar)
+                await ilanlar.IlanaGitAsync(ilanId);
+        }
+        catch (Exception ex)
+        {
+            _baglam.Mesajlar.Hata(Emlak.WinForms.Core.Servisler.HataCevirici.Cevir(ex));
         }
     }
 
