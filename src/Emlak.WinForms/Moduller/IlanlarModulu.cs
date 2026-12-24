@@ -6,6 +6,7 @@ using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraTab;
 using Emlak.Data.Models;
 using Emlak.Data.Repositories;
+using Emlak.Data.Services;
 using Emlak.Shared;
 using Emlak.WinForms.Altyapi;
 using Emlak.WinForms.Core.Bicim;
@@ -558,6 +559,7 @@ public sealed class IlanlarModulu : ModulKontrolu
         void Oge(string metin, Func<Task> eylem) => menu.Items.Add(metin, null, async (_, _) => await eylem());
         Oge("Fotoğraflar…", FotograflarAsync);
         Oge("Ev sahibi bilgileri", () => SahipAcAsync(null));
+        Oge(satir.Kaynak.Tur == IlanTuru.Satilik ? "Satışı kapat…" : "Kiralamayı kapat…", () => SatisKapatAsync(satir, durumSecenegi: false));
         var durum = new ToolStripMenuItem("Durum değiştir");
         foreach (var d in Etiketler.Durumlar())
         {
@@ -574,9 +576,20 @@ public sealed class IlanlarModulu : ModulKontrolu
         return Task.CompletedTask;
     }
 
+    /// <summary>Satış/kiralama kapatma penceresi. Yalnızca "sadece durumu değiştir" seçildiyse true (durumu çağıran değiştirir).</summary>
+    private async Task<bool> SatisKapatAsync(IlanSatiri satir, bool durumSecenegi)
+    {
+        using var f = new SatisKapatFormu(Baglam, new SatisKapatmaModeli(satir.Kaynak), durumSecenegi);
+        if (f.ShowDialog(FindForm()) != DialogResult.OK) return false;
+        if (f.YalnizcaDurum) return true;
+        await YenileAsync();
+        return false;
+    }
+
     private async Task DurumDegistirAsync(IlanSatiri satir, IlanDurumu durum)
     {
         if (satir.DurumDeger == durum) return;
+        if (durum == KomisyonHesabi.KapanisDurumu(satir.Kaynak.Tur) && !await SatisKapatAsync(satir, durumSecenegi: true)) return;
         var basarili = await GuvenliCalistirAsync(() =>
             Baglam.Servisler.CalistirAsync((k, ct) => k.Ilanlar.DurumDegistirAsync(satir.Id, durum, ct)));
         if (basarili) await YenileAsync();
