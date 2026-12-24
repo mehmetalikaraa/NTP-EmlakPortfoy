@@ -79,6 +79,7 @@ public abstract class ModulKontrolu : XtraUserControl, IModul
         "Randevular" => "Gösterim randevuları ve talepler",
         "Portföy PDF" => "Müşteriye özel ilan portföyü hazırlayın",
         "Yapay Zeka Asistanı" => "İlan metni ve müşteri eşleştirme önerileri",
+        "Kazanç" => "Kapatılan satış ve kiralamalar, komisyon toplamları",
         "Raporlar" => "Yazdırılabilir ilan raporları",
         "Ayarlar" => "Görünüm, bağlantı ve tercihler",
         _ => ""
