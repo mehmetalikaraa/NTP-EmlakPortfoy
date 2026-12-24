@@ -17,6 +17,7 @@
     if (i.m2 != null) oz.appendChild(el('span', null, i.m2 + ' m²'));
     orta.appendChild(oz);
     orta.appendChild(el('span', 'satir-konum', i.konum));
+    if (i.danisman) orta.appendChild(el('span', 'satir-danisman', 'Danışman: ' + i.danisman));
     var sag = el('span', 'satir-sag');
     sag.appendChild(el('span', 'satir-fiyat', i.fiyat));
     if (i.eskiFiyat) {

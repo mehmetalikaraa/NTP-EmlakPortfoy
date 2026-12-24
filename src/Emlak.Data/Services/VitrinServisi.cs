@@ -27,7 +27,7 @@ public record VitrinFiltre
 /// <summary>Liste satırı için gereken asgari, müşteriye açık alanlar (ev sahibi bilgisi YOK).</summary>
 public record VitrinIlanOzeti(
     int Id, string Kod, string Baslik, IlanTuru Tur, IlanTipi Tip, decimal Fiyat, string Il, string Ilce, string? Mahalle,
-    string? OdaSayisi, int? M2, DateTime OlusturmaTarihi, string? KapakYolu, int FotoSayisi)
+    string? OdaSayisi, int? M2, DateTime OlusturmaTarihi, string? KapakYolu, int FotoSayisi, string? DanismanAdi = null)
 {
     /// <summary>Son 30 günde fiyat düştüyse eski fiyat ve yüzde; yoksa null.</summary>
     public FiyatDususu? Dusus { get; init; }
@@ -66,7 +66,8 @@ public class VitrinServisi : IVitrinServisi
         i.Id, i.HerkeseAcikKod, i.Baslik, i.Tur, i.Tip, i.Fiyat, i.Il, i.Ilce, i.Mahalle, i.OdaSayisi, i.M2, i.OlusturmaTarihi,
         // Kapak fotoğrafı, sayısı ve fiyat geçmişi aynı sorguda (alt sorgu) gelir; satır başına ek sorgu yok.
         i.Fotograflar.OrderBy(f => f.Sira).ThenBy(f => f.Id).Select(f => f.DosyaYolu).FirstOrDefault(),
-        i.Fotograflar.Count()),
+        i.Fotograflar.Count(),
+        i.Emlakci != null ? i.Emlakci.AdSoyad : null),
         _db.FiyatGecmisi.Where(f => f.IlanId == i.Id).ToList()));
 
     public async Task<SayfaliSonuc<VitrinIlanOzeti>> AraAsync(VitrinFiltre f, int sayfa, int sayfaBoyutu = 20, CancellationToken ct = default)
