@@ -86,13 +86,40 @@ public class EmlakDbContext : DbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SahiplikDenetle();
+        FiyatDegisimleriniEkle();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         SahiplikDenetle();
+        FiyatDegisimleriniEkle();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private readonly List<FiyatDegisimi> _bekleyenFiyatlar = new();
+
+    /// <summary>
+    /// Fiyatı değişen her ilan için aynı kayıt işlemine (transaction) bir fiyat geçmişi satırı ekler; masaüstü ve API buradan geçer.
+    /// Önceki kayıt başarısız olduysa o denemenin satırları atılıp yeniden hesaplanır, böylece tekrar denemede çift satır oluşmaz.
+    /// </summary>
+    private void FiyatDegisimleriniEkle()
+    {
+        foreach (var f in _bekleyenFiyatlar)
+            if (Entry(f) is { State: EntityState.Added } eski) eski.State = EntityState.Detached;
+        _bekleyenFiyatlar.Clear();
+
+        ChangeTracker.DetectChanges();
+        foreach (var e in ChangeTracker.Entries<Ilan>().Where(e => e.State == EntityState.Modified).ToList())
+        {
+            var once = Math.Round(e.Property(i => i.Fiyat).OriginalValue, 2);
+            var yeni = Math.Round(e.Entity.Fiyat, 2);
+            // Satılık ile kiralık arasında geçiş fiyat değişikliği sayılmaz (satış bedeli ile aylık kira karşılaştırılamaz).
+            if (once == yeni || e.Property(i => i.Tur).IsModified) continue;
+            var degisim = new FiyatDegisimi { IlanId = e.Entity.Id, EskiFiyat = once, YeniFiyat = yeni };
+            FiyatGecmisi.Add(degisim);
+            _bekleyenFiyatlar.Add(degisim);
+        }
     }
 
     /// <summary>

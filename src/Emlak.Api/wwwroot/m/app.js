@@ -220,6 +220,22 @@
     await yukle();
   }
 
+  /** Fiyat geçmişi yalnızca bölüm ilk açıldığında istenir. */
+  function fiyatGecmisiBolumu(id) {
+    const yer = h('div', { style: 'margin-top:8px' });
+    let istendi = false;
+    return h('details', { class: 'kart ayrinti', ontoggle: async (ev) => {
+      if (!ev.target.open || istendi) return;
+      istendi = true; yer.replaceChildren(h('div', { class: 'soluk' }, 'Yükleniyor…'));
+      try {
+        const g = await istek('/ilanlar/' + id + '/fiyat-gecmisi');
+        yer.replaceChildren(...(g.length ? g.map((f) => h('div', { class: 'satir', style: 'padding:3px 0' },
+          h('span', { class: 'soluk' }, new Date(f.tarih).toLocaleDateString('tr-TR')),
+          h('span', null, h('del', { class: 'soluk' }, para(f.eskiFiyat)), ' ' + para(f.yeniFiyat)))) : [h('div', { class: 'soluk' }, 'Fiyat hiç değişmedi.')]));
+      } catch (e) { istendi = false; yer.replaceChildren(h('div', { class: 'soluk' }, e.message)); }
+    } }, h('summary', null, 'Fiyat geçmişi'), yer);
+  }
+
   async function ilanDetayEkrani(id) {
     const ilan = await istek('/ilanlar/' + id);
     const link = ilanLinki(ilan.herkeseAcikKod);
@@ -247,6 +263,7 @@
       h('details', { class: 'kart ayrinti' }, h('summary', null, 'Ayrıntılar'),
         h('div', { style: 'margin-top:8px' }, detaylar.map(([k, v]) => h('div', { class: 'satir', style: 'padding:3px 0' }, h('span', { class: 'soluk' }, k), h('span', null, String(v))))),
         h('div', { class: 'soluk', style: 'margin-top:6px' }, ilan.goruntulenmeSayisi + ' görüntülenme')),
+      benim && fiyatGecmisiBolumu(id),
       h('details', { class: 'kart ayrinti' }, h('summary', null, 'Herkese açık bağlantı'), h('div', { class: 'soluk', style: 'word-break:break-all;margin-top:8px' }, link),
         h('div', { class: 'dugme-sirasi' },
           h('button', { onclick: () => paylas(ilan.baslik, link) }, 'Paylaş'),

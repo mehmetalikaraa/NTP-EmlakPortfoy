@@ -42,6 +42,10 @@ public static class IlanEndpoints
             await db.Ilanlar.AsNoTracking().Include(i => i.Fotograflar).Include(i => i.Emlakci).FirstOrDefaultAsync(i => i.Id == id) is { } i
                 ? Results.Ok(i.ToDto()) : Yardimcilar.Hata(404, "İlan bulunamadı."));
 
+        // Yalnızca ilanın sahibi (yetki: FiyatGecmisiServisi).
+        g.MapGet("/{id:int}/fiyat-gecmisi", async (int id, EmlakDbContext db, CancellationToken ct) =>
+            Results.Ok((await new FiyatGecmisiServisi(db).ListeleAsync(id, ct)).Select(f => f.ToDto())));
+
         g.MapPost("", async (IlanKaydetDto d, EmlakDbContext db) =>
         {
             if (await EvSahibiGecersizMi(db, d.EvSahibiId)) return Yardimcilar.Hata(400, "Ev sahibi bulunamadı.");

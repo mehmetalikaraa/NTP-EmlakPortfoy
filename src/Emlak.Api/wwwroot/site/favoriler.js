@@ -19,6 +19,10 @@
     orta.appendChild(el('span', 'satir-konum', i.konum));
     var sag = el('span', 'satir-sag');
     sag.appendChild(el('span', 'satir-fiyat', i.fiyat));
+    if (i.eskiFiyat) {
+      var fd = el('span', 'fiyat-dustu', 'Fiyat düştü %' + i.dususYuzde + ' ');
+      fd.appendChild(el('del', null, i.eskiFiyat)); sag.appendChild(fd);
+    }
     sag.appendChild(el('span', 'satir-tarih', i.tarih));
     a.appendChild(kr); a.appendChild(orta); a.appendChild(sag);
     var b = el('button', 'kalp'); b.type = 'button'; b.setAttribute('data-favori-kod', i.kod);

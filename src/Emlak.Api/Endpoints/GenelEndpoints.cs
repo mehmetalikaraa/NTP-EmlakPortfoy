@@ -33,7 +33,8 @@ public static class GenelEndpoints
             return Results.Ok(ogeler.Select(i => new
             {
                 kod = i.Kod, baslik = i.Baslik, fiyat = VitrinYardimci.Fiyat(i.Fiyat, i.Tur), konum = VitrinYardimci.Konum(i.Il, i.Ilce, i.Mahalle),
-                oda = i.OdaSayisi, m2 = i.M2, tarih = VitrinYardimci.Tarih(i.OlusturmaTarihi), kapak = VitrinYardimci.FotoUrl(i.KapakYolu)
+                oda = i.OdaSayisi, m2 = i.M2, tarih = VitrinYardimci.Tarih(i.OlusturmaTarihi), kapak = VitrinYardimci.FotoUrl(i.KapakYolu),
+                eskiFiyat = i.Dusus is { } d ? VitrinYardimci.Fiyat(d.EskiFiyat, i.Tur) : null, dususYuzde = i.Dusus?.Yuzde
             }));
         }).AllowAnonymous();
 

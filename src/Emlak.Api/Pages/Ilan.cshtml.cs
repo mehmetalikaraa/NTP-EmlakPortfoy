@@ -18,6 +18,7 @@ public class IlanModel : PageModel
     /// <summary>Doğrulanmış fotoğraf URL'leri (sıralı).</summary>
     public List<string> Fotolar { get; private set; } = new();
     public bool FavoriMi { get; private set; }
+    public FiyatDususu? Dusus { get; private set; }
     public string MinTarih { get; private set; } = "";
     public string MaksTarih { get; private set; } = "";
     public string TemelUrl { get; private set; } = "";
@@ -44,6 +45,7 @@ public class IlanModel : PageModel
             await _db.Ilanlar.Where(i => i.Id == ilan.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.GoruntulenmeSayisi, i => i.GoruntulenmeSayisi + 1));
             ilan.GoruntulenmeSayisi++;
         }
+        Dusus = FiyatKurallari.Dusus(ilan.Fiyat, await _db.FiyatGecmisi.AsNoTracking().Where(f => f.IlanId == ilan.Id).ToListAsync(), simdi);
         FavoriMi = await _db.Favoriler.AnyAsync(f => f.IlanId == ilan.Id && f.ZiyaretciKodu == z);
         var bugun = Zaman.YerelTarih(simdi);
         MinTarih = bugun.ToString("yyyy-MM-dd");
