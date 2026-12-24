@@ -48,6 +48,15 @@
     }, { passive: true });
   }
 
+  /* ---- Alt çubuk (dar ekran): randevu bölümü görününce ya da geçilince gizlenir ---- */
+  var cubuk = document.getElementById('alt-cubuk'), randevu = document.getElementById('randevu');
+  if (cubuk && randevu && window.IntersectionObserver) {
+    new IntersectionObserver(function (l) {
+      var e = l[l.length - 1];
+      cubuk.hidden = e.isIntersecting || e.boundingClientRect.top < 0;
+    }, { rootMargin: '0px 0px -120px 0px' }).observe(randevu);
+  }
+
   /* ---- Randevu ---- */
   var form = document.getElementById('randevu-form'); if (!form) return;
   var tarih = document.getElementById('r-tarih'), slotlar = document.getElementById('slotlar'), gonder = document.getElementById('randevu-gonder');
@@ -133,8 +142,8 @@
   var kutu = document.getElementById('ilan-harita'); if (!kutu) return;
   var LEAFLET = '/lib/leaflet/leaflet', SURUM = '?v=1.9.4';
 
-  /** Harita yüklenemezse bölüm sessizce kaldırılır; konum metni sayfanın başında zaten yazıyor. */
-  function gizle() { (document.getElementById('konum-bolumu') || kutu).hidden = true; }
+  /** Harita yüklenemezse açılan bölüm boş kalmasın. */
+  function yuklenemedi() { kutu.textContent = 'Harita yüklenemedi.'; kutu.style.height = 'auto'; kutu.style.border = '0'; }
 
   function ekle(etiket, ozellikler) {
     return new Promise(function (tamam, hata) {
@@ -155,14 +164,9 @@
 
   function yukle() {
     Promise.all([ekle('link', { rel: 'stylesheet', href: LEAFLET + '.css' + SURUM }), ekle('script', { src: LEAFLET + '.js' + SURUM })])
-      .then(ciz).catch(gizle);
+      .then(ciz).catch(yuklenemedi);
   }
 
-  // Harita ekrana yaklaşınca yüklenir; desteklemeyen tarayıcıda hemen.
-  if (!('IntersectionObserver' in window)) { yukle(); return; }
-  var gozcu = new IntersectionObserver(function (girisler) {
-    if (!girisler.some(function (g) { return g.isIntersecting; })) return;
-    gozcu.disconnect(); yukle();
-  }, { rootMargin: '300px' });
-  gozcu.observe(kutu);
+  // Kapalı bölümde kutunun boyutu sıfırdır; harita bölüm ilk açıldığında yüklenir ve kurulur.
+  document.getElementById('konum-bolumu').addEventListener('toggle', yukle, { once: true });
 })();

@@ -174,6 +174,16 @@ public partial class VitrinTests
     }
 
     [Fact]
+    public async Task Ek_filtreler_yalnizca_kullanilinca_acik_gelir_ve_sayisi_gosterilir()
+    {
+        static string Ozet(string html) => Regex.Match(html, "<details[^>]*id=\"ek-filtre\"[^>]*>\\s*<summary>.*?</summary>", RegexOptions.Singleline).Value;
+        var kapali = Ozet(await GetAsync("/?q=deneme&tur=satilik&il=Ankara"));   // görünen üç alan bölümü açmaz
+        Assert.Contains("Daha fazla filtre", kapali); Assert.DoesNotContain(" open", kapali); Assert.DoesNotContain("sayi-etiket", kapali);
+        var acik = Ozet(await GetAsync("/?tip=daire&min=1000"));
+        Assert.Contains(" open", acik); Assert.Contains("</span>2</span>", acik);
+    }
+
+    [Fact]
     public async Task Detay_sayfasi_detaylar_seo_ve_html_kacisi()
     {
         var admin = await _f.GirisliIstemciAsync();
@@ -185,6 +195,7 @@ public partial class VitrinTests
         Assert.Contains("<title>", html); Assert.Contains("name=\"description\"", html); Assert.Contains("rel=\"canonical\"", html);
         Assert.Contains("Çankaya", html); Assert.Contains("5 yaşında", html); Assert.Contains("2.000.000 ₺", html);
         Assert.Contains("İlan tarihi", html); Assert.Contains("Randevu al", html);
+        Assert.Contains("Emlak danışmanı:", html[html.IndexOf("id=\"randevu\"")..]);   // danışman kapalı tabloda değil, formun yanında
     }
 
     [Fact]
