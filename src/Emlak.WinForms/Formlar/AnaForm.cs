@@ -186,8 +186,9 @@ public sealed class AnaForm : XtraForm
         {
             var randevular = await _baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.ListeleAsync(null, null, ct));
             var panel = await _baglam.Servisler.CalistirAsync((k, ct) => k.Panel.GetirAsync(ct));
+            var aramalar = await _baglam.Servisler.CalistirAsync((k, ct) => k.Gorusmeler.BekleyenAramalarAsync(ct));
             var satirlar = randevular.Select(r => new RandevuSatiri(r.ToDto())).ToList();
-            _bildirimler.Guncelle(BildirimOlusturucu.Olustur(satirlar, panel.IlanBasinaIlgi, DateTime.Now));
+            _bildirimler.Guncelle(BildirimOlusturucu.Olustur(satirlar, panel.IlanBasinaIlgi, DateTime.Now, aramalar.Select(g => g.ToDto())));
             _zil.Sayi = _bildirimler.OkunmamisSayisi;
         }
         catch
