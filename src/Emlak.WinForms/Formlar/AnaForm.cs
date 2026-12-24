@@ -287,16 +287,18 @@ public sealed class AnaForm : XtraForm
     /// </summary>
     private async Task HedefeGitAsync(KayitHedefi hedef)
     {
+        var randevuMu = hedef.Sayfa is HedefSayfa.BekleyenRandevular or HedefSayfa.OnayliRandevular;
+        // Randevular sayfası RandevuyaGitAsync içinde kendisi yenilenir; burada ikinci kez yüklenmez.
         await SayfayaGecAsync(hedef.Sayfa switch
         {
             HedefSayfa.Ilanlar => "ilanlar",
             HedefSayfa.Musteriler => "musteriler",
             _ => "randevular"
-        });
+        }, yenile: !randevuMu);
         try
         {
             // Yükleme sürerken kullanıcı başka sayfaya geçtiyse _aktif değişmiştir; hedef uygulanmaz.
-            if (hedef.Sayfa is HedefSayfa.BekleyenRandevular or HedefSayfa.OnayliRandevular && _aktif is RandevularModulu randevular)
+            if (randevuMu && _aktif is RandevularModulu randevular)
                 await randevular.RandevuyaGitAsync(hedef.KayitId, onayli: hedef.Sayfa == HedefSayfa.OnayliRandevular);
             else if (hedef is { Sayfa: HedefSayfa.Ilanlar, KayitId: { } ilanId } && _aktif is IlanlarModulu ilanlar)
                 await ilanlar.IlanaGitAsync(ilanId);
@@ -307,7 +309,7 @@ public sealed class AnaForm : XtraForm
         }
     }
 
-    private async Task SayfayaGecAsync(string anahtar)
+    private async Task SayfayaGecAsync(string anahtar, bool yenile = true)
     {
         try
         {
@@ -327,7 +329,7 @@ public sealed class AnaForm : XtraForm
             modul.BringToFront();
             _aktif = modul;
             Text = $"{modul.Baslik} - Emlak Portföy ve Randevu Yönetimi";
-            await modul.YenileAsync();
+            if (yenile) await modul.YenileAsync();
         }
         catch (Exception ex)
         {
