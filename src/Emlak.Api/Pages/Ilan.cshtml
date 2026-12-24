@@ -5,6 +5,7 @@
     var i = Model.Ilan;
     var fiyat = VitrinYardimci.Fiyat(i.Fiyat, i.Tur);
     var konum = VitrinYardimci.Konum(i.Il, i.Ilce, i.Mahalle);
+    var ozet = string.Join(" · ", new[] { VitrinYardimci.Tur(i.Tur), VitrinYardimci.Tip(i.Tip), i.OdaSayisi, i.M2 != null ? i.M2 + " m²" : null }.Where(x => !string.IsNullOrEmpty(x)));
     ViewData["Title"] = $"{i.Baslik} - {i.Ilce} / {i.Il} {VitrinYardimci.Tur(i.Tur)} {VitrinYardimci.Tip(i.Tip)} | Emlak İlanları";
     ViewData["Description"] = $"{konum} {VitrinYardimci.Tur(i.Tur).ToLower(VitrinYardimci.Tr)} {VitrinYardimci.Tip(i.Tip).ToLower(VitrinYardimci.Tr)}"
         + (string.IsNullOrEmpty(i.OdaSayisi) ? "" : ", " + i.OdaSayisi) + (i.M2 != null ? ", " + i.M2 + " m²" : "") + " - " + fiyat + ".";
@@ -60,6 +61,9 @@
 
    <section class="kart" aria-labelledby="ozellik-baslik">
     <h2 id="ozellik-baslik">İlan bilgileri</h2>
+    <p class="ozet">@ozet</p>
+    <details class="acilir">
+    <summary>Tüm bilgiler</summary>
     <table class="ozellik">
      <tbody>
       <tr><th scope="row">Fiyat</th><td><strong>@fiyat</strong></td></tr>
@@ -73,22 +77,19 @@
       @if (i.Kat != null) {<tr><th scope="row">Bulunduğu kat</th><td>@i.Kat</td></tr>}
       <tr><th scope="row">İlan tarihi</th><td>@VitrinYardimci.Tarih(i.OlusturmaTarihi)</td></tr>
       <tr><th scope="row">İlan no</th><td>@i.HerkeseAcikKod</td></tr>
-      @if (i.Emlakci is { } danisman)
-      {
-       <tr><th scope="row">Emlak danışmanı</th><td>@danisman.AdSoyad@if (!string.IsNullOrWhiteSpace(danisman.Telefon)) {<text> · <a href="tel:@(new string(danisman.Telefon.Where(c => char.IsDigit(c) || c == '+').ToArray()))">@danisman.Telefon</a></text>}</td></tr>
-      }
      </tbody>
     </table>
-   </section>
+    </details>
 
    @if (i.Enlem is { } enlem && i.Boylam is { } boylam)
    {
-    <section class="kart" aria-labelledby="konum-baslik">
-     <h2 id="konum-baslik">Konum</h2>
+    <details class="acilir" id="harita-bolum">
+     <summary>Haritada göster</summary>
      <div id="ilan-harita" class="ilan-harita" data-enlem="@enlem.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-boylam="@boylam.ToString(System.Globalization.CultureInfo.InvariantCulture)" role="img" aria-label="@konum haritada"></div>
      <p class="ipucu">Konum yaklaşıktır; kesin adres randevu sırasında paylaşılır.</p>
-    </section>
+    </details>
    }
+   </section>
 
    @if (!string.IsNullOrWhiteSpace(i.Aciklama))
    {
@@ -103,6 +104,10 @@
    <section class="kart randevu-kart" id="randevu" aria-labelledby="randevu-baslik">
     <h2 id="randevu-baslik">Randevu al</h2>
     <p class="ipucu">Evi gezmek için uygun günü ve saati seçin. Talebiniz emlak danışmanına iletilir; onaylandığında sizinle iletişime geçilir.</p>
+    @if (i.Emlakci is { } danisman)
+    {
+     <p class="danisman"><span>Emlak danışmanı: <strong>@danisman.AdSoyad</strong></span>@if (!string.IsNullOrWhiteSpace(danisman.Telefon)) {<a href="tel:@(new string(danisman.Telefon.Where(c => char.IsDigit(c) || c == '+').ToArray()))">@danisman.Telefon</a>}</p>
+    }
     <form id="randevu-form" novalidate autocomplete="on">
      <div class="alan">
       <label for="r-tarih">Gün</label>
@@ -136,6 +141,11 @@
    </section>
   </aside>
  </div>
+</div>
+@* Dar ekranda randevu formuna kısayol; form görününce ilan.js gizler. *@
+<div class="alt-cubuk" id="alt-cubuk">
+ <span class="alt-cubuk-fiyat">@fiyat</span>
+ <a class="dugme" href="#randevu">Randevu al</a>
 </div>
 @section Scripts {
 @if (i.Enlem != null && i.Boylam != null)

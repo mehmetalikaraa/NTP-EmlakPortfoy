@@ -6,7 +6,10 @@
 
   /* ---- Konum haritası (Leaflet + OpenStreetMap; konum girilmiş ilanlarda) ---- */
   var haritaKutu = document.getElementById('ilan-harita');
-  if (haritaKutu && window.L) {
+  // Kapalı bölümde kutunun boyutu sıfırdır; harita bölüm ilk açıldığında kurulur.
+  if (haritaKutu) document.getElementById('harita-bolum').addEventListener('toggle', haritaKur, { once: true });
+  function haritaKur() {
+    if (!window.L) return;
     var nokta = [parseFloat(haritaKutu.getAttribute('data-enlem')), parseFloat(haritaKutu.getAttribute('data-boylam'))];
     var harita = L.map(haritaKutu, { scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false }).setView(nokta, 15);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap katkıcıları' }).addTo(harita);
@@ -55,6 +58,15 @@
       var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) git(su + (dx < 0 ? 1 : -1));
     }, { passive: true });
+  }
+
+  /* ---- Alt çubuk (dar ekran): randevu bölümü görününce ya da geçilince gizlenir ---- */
+  var cubuk = document.getElementById('alt-cubuk'), randevu = document.getElementById('randevu');
+  if (cubuk && randevu && window.IntersectionObserver) {
+    new IntersectionObserver(function (l) {
+      var e = l[l.length - 1];
+      cubuk.hidden = e.isIntersecting || e.boundingClientRect.top < 0;
+    }, { rootMargin: '0px 0px -120px 0px' }).observe(randevu);
   }
 
   /* ---- Randevu ---- */
