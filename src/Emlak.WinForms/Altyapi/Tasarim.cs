@@ -17,7 +17,10 @@ public static class Tasarim
     public static readonly Color Kenar = Color.FromArgb(226, 232, 240);
     public static readonly Color Yazi = Color.FromArgb(15, 23, 42);
     public static readonly Color YaziSoluk = Color.FromArgb(100, 116, 139);
+    /// <summary>Pasif yazı, boş durum ikonu ve üzerindeyken koyulaşan kenar.</summary>
+    public static readonly Color Soluk = Color.FromArgb(148, 163, 184);
     public static readonly Color Tehlike = Color.FromArgb(185, 28, 28);
+    public static readonly Color Uyari = Color.FromArgb(180, 83, 9);
 
     public static readonly Color MenuZemin = Color.FromArgb(14, 40, 44);
     public static readonly Color MenuUzerinde = Color.FromArgb(26, 62, 66);
@@ -52,6 +55,13 @@ public static class Tasarim
             // Bu tema renk karışımını desteklemiyorsa olduğu gibi kalır.
         }
     }
+
+    // ---------- Ölçek ----------
+
+    /// <summary>96 DPI'a (%100) göre yazılmış ölçüyü, kontrolün bulunduğu ekranın piksel karşılığına çevirir (%125'te 40 → 50).</summary>
+    public static int Olcek(Control k, int mantiksal) => k.LogicalToDeviceUnits(mantiksal);
+
+    public static float Olcek(Control k, float mantiksal) => mantiksal * k.DeviceDpi / 96f;
 
     // ---------- Yazı tipleri ----------
 
