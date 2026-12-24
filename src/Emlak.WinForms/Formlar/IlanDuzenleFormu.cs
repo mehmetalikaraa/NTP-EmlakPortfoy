@@ -17,7 +17,7 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
 {
     private readonly TextEdit _baslik = new();
     private readonly MemoEdit _aciklama = new();
-    private readonly SimpleButton _aiAciklama = new() { Text = "AI ile açıklama yaz", Width = 170, Height = 28 };
+    private readonly SimpleButton _aiAciklama = new() { Text = "AI ile açıklama yaz" };
     private readonly ComboBoxEdit _tur = UiYardimcisi.SecenekKutusu(Etiketler.Turler());
     private readonly ComboBoxEdit _tip = UiYardimcisi.SecenekKutusu(Etiketler.Tipler());
     private readonly ComboBoxEdit _durum = UiYardimcisi.SecenekKutusu(Etiketler.Durumlar());
@@ -30,10 +30,10 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     private readonly TextEdit _binaYasi = new();
     private readonly TextEdit _kat = new();
     private readonly LookUpEdit _sahip = new();
-    private readonly SimpleButton _fotograflar = new() { Text = "Fotoğraflar…", Width = 170, Height = 28 };
+    private readonly SimpleButton _fotograflar = new() { Text = "Fotoğraflar…" };
     private readonly ButtonEdit _konum = new();
     private readonly LabelControl _bekleyenBilgi = new() { AutoSizeMode = LabelAutoSizeMode.None, Width = 300, Height = 20 };
-    private readonly SimpleButton _bekleyenTemizle = new() { Text = "Seçimi temizle", Width = 120, Height = 28, Visible = false };
+    private readonly SimpleButton _bekleyenTemizle = new() { Text = "Seçimi temizle", Visible = false };
     /// <summary>Yeni ilanda kaydetmeden önce seçilen fotoğraflar; ilan kaydedilince yüklenir.</summary>
     private readonly List<string> _bekleyenFotograflar = new();
     private double? _enlem, _boylam;
@@ -47,11 +47,18 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
     public IlanDuzenleFormu(UygulamaBaglami baglam, IlanDuzenlemeModeli model)
         : base(baglam, model, model.YeniKayit ? "Yeni ilan" : "İlanı düzenle")
     {
-        ClientSize = new Size(680, 560);
+        this.BoyutAyarla(680, 560);
     }
 
     protected override void AlanlariOlustur()
     {
+        foreach (var d in new[] { _aiAciklama, _fotograflar, _bekleyenTemizle })
+        {
+            UiYardimcisi.DugmeStili(d, birincil: false);
+            d.Size = LogicalToDeviceUnits(new Size(170, 32));
+        }
+        _bekleyenBilgi.Height = LogicalToDeviceUnits(20);
+
         _fiyat.Properties.MinValue = 0;
         _fiyat.Properties.MaxValue = 1_000_000_000_000m;
         _fiyat.Properties.Increment = 1000;
@@ -84,8 +91,8 @@ public sealed class IlanDuzenleFormu : KayitDuzenleFormu<IlanDuzenlemeModeli>
         diger.ExpandButtonVisible = true;
         var aciklamaOgesi = diger.AddItem("Açıklama", _aciklama);
         aciklamaOgesi.SizeConstraintsType = SizeConstraintsType.Custom;
-        aciklamaOgesi.MinSize = new Size(100, 110);
-        aciklamaOgesi.MaxSize = new Size(0, 160);
+        aciklamaOgesi.MinSize = LogicalToDeviceUnits(new Size(100, 110));
+        aciklamaOgesi.MaxSize = LogicalToDeviceUnits(new Size(0, 160));
         diger.AddItem("", _aiAciklama).TextVisible = false;
         diger.AddItem("Mahalle", _mahalle);
         diger.AddItem("Haritada konum", _konum);

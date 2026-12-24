@@ -17,6 +17,19 @@ internal static class FormDuzeni
     public static Padding Bosluk(this Control c, int sol, int ust, int sag, int alt) =>
         new(c.LogicalToDeviceUnits(sol), c.LogicalToDeviceUnits(ust), c.LogicalToDeviceUnits(sag), c.LogicalToDeviceUnits(alt));
 
+    /// <summary>
+    /// Yardımcı pencerenin boyutunu ölçekler ve ekranın çalışma alanına sığdırır (%150 ölçekte uzun pencereler taşmasın).
+    /// Sahipli pencerelerde varsayılan .NET simgesi gösterilmez.
+    /// </summary>
+    public static void BoyutAyarla(this Form f, int genislik, int yukseklik, int enAzGenislik = 0, int enAzYukseklik = 0)
+    {
+        var alan = Screen.FromPoint(Cursor.Position).WorkingArea.Size - f.LogicalToDeviceUnits(new Size(24, 56)); // başlık çubuğu ve kenar payı
+        Size Sigdir(Size s) => new(Math.Min(s.Width, alan.Width), Math.Min(s.Height, alan.Height));
+        f.ShowIcon = false;
+        f.ClientSize = Sigdir(f.LogicalToDeviceUnits(new Size(genislik, yukseklik)));
+        if (enAzGenislik > 0) f.MinimumSize = Sigdir(f.LogicalToDeviceUnits(new Size(enAzGenislik, enAzYukseklik)));
+    }
+
     /// <summary>Marka logosu: tealli yuvarlak kare içinde beyaz ev. Teal zemin üzerinde ters renklerle çizilir.</summary>
     public static void LogoCiz(Graphics g, RectangleF alan, bool ters = false)
     {
@@ -43,22 +56,30 @@ internal static class FormDuzeni
         return d;
     }
 
-    /// <summary>Pencerenin altındaki düğme çubuğu. sag: en sağdakinden başlayarak; sol: soldan sağa.</summary>
+    /// <summary>
+    /// Pencerenin altındaki düğme çubuğu. sag: en sağdakinden başlayarak; sol: soldan sağa.
+    /// sol tek ve Dock=Fill bir kontrolse (durum metni gibi) kalan alanı doğrudan kaplar.
+    /// </summary>
     public static PanelControl AltCubuk(Control[] sag, params Control[] sol)
     {
         var cubuk = new PanelControl { Dock = DockStyle.Bottom, BorderStyle = BorderStyles.NoBorder };
         cubuk.Height = cubuk.LogicalToDeviceUnits(56);
         cubuk.Padding = cubuk.Bosluk(16, 10, 8, 10); // düğmelerin sağ kenar boşluğu (8) sağ tarafı 16'ya tamamlar
 
-        var solAkis = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Color.Transparent };
-        solAkis.Controls.AddRange(sol);
+        Control solAlan;
+        if (sol is [{ Dock: DockStyle.Fill } dolgu]) solAlan = dolgu;
+        else
+        {
+            solAlan = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Color.Transparent };
+            solAlan.Controls.AddRange(sol);
+        }
         var sagAkis = new FlowLayoutPanel
         {
             Dock = DockStyle.Right, FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent
         };
         sagAkis.Controls.AddRange(sag);
-        cubuk.Controls.Add(solAkis);
+        cubuk.Controls.Add(solAlan);
         cubuk.Controls.Add(sagAkis);
         return cubuk;
     }

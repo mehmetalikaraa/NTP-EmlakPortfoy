@@ -19,7 +19,7 @@ namespace Emlak.WinForms.Ai;
 public sealed class IlanAnaliziSekmesi : XtraUserControl
 {
     private readonly UygulamaBaglami _baglam;
-    private readonly LookUpEdit _ilan = new() { Width = 420 };
+    private readonly LookUpEdit _ilan = new();
     private readonly MemoEdit _sonuc = new() { Dock = DockStyle.Fill };
     private readonly MemoEdit _aiYorum = new() { Dock = DockStyle.Fill };
     private IlanAnalizi? _analiz;
@@ -28,6 +28,8 @@ public sealed class IlanAnaliziSekmesi : XtraUserControl
     {
         _baglam = baglam;
         Dock = DockStyle.Fill;
+        BackColor = Tasarim.Zemin;
+        _ilan.Width = LogicalToDeviceUnits(420);
 
         _ilan.Properties.DisplayMember = nameof(Secenek<int>.Etiket);
         _ilan.Properties.ValueMember = nameof(Secenek<int>.Deger);
@@ -36,20 +38,22 @@ public sealed class IlanAnaliziSekmesi : XtraUserControl
         _ilan.Properties.NullText = "İlan seçin…";
         _ilan.EditValueChanged += async (_, _) => await AnalizEtAsync();
 
-        var ust = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
+        var ust = new FlowLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(48), FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
         ust.Controls.Add(new LabelControl { Text = "İlan:", Margin = new Padding(0, 10, 8, 0), AutoSizeMode = LabelAutoSizeMode.Default });
         _ilan.Margin = new Padding(0, 4, 12, 0);
         ust.Controls.Add(_ilan);
-        ust.Controls.Add(UiYardimcisi.Dugme("AI yorumu al", AiYorumAsync, 140));
+        ust.Controls.Add(UiYardimcisi.Dugme("AI yorumu al", AiYorumAsync));
 
+        _sonuc.Text = "Bir ilan seçin.";
         _sonuc.Properties.ReadOnly = true;
         _sonuc.Properties.WordWrap = true;
         _aiYorum.Properties.ReadOnly = true;
         _aiYorum.Properties.WordWrap = true;
+        _sonuc.Properties.BorderStyle = _aiYorum.Properties.BorderStyle = BorderStyles.NoBorder;
 
-        var sonucGrubu = new GroupControl { Text = "Fiyat karşılaştırması ve ilgi durumu", Dock = DockStyle.Fill };
+        var sonucGrubu = new KartPaneli("Fiyat karşılaştırması ve ilgi durumu") { Dock = DockStyle.Fill };
         sonucGrubu.Controls.Add(_sonuc);
-        var aiGrubu = new GroupControl { Text = "AI yorumu", Dock = DockStyle.Bottom, Height = 200 };
+        var aiGrubu = new KartPaneli("AI yorumu") { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(200) };
         aiGrubu.Controls.Add(_aiYorum);
 
         Controls.Add(sonucGrubu);

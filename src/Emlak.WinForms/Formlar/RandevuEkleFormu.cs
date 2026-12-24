@@ -27,7 +27,7 @@ public sealed class RandevuEkleFormu : KayitDuzenleFormu<RandevuEklemeModeli>
 
     public RandevuEkleFormu(UygulamaBaglami baglam, RandevuEklemeModeli model) : base(baglam, model, "Randevu ekle")
     {
-        ClientSize = new Size(600, 520);
+        this.BoyutAyarla(600, 520);
     }
 
     private static void ListeAyarla(LookUpEdit kutu, string bosMetin)
@@ -59,8 +59,8 @@ public sealed class RandevuEkleFormu : KayitDuzenleFormu<RandevuEklemeModeli>
         Ekle("Süre (dakika)", _sure);
         var notOgesi = Ekle("Not", _not);
         notOgesi.SizeConstraintsType = SizeConstraintsType.Custom;
-        notOgesi.MinSize = new Size(100, 70);
-        notOgesi.MaxSize = new Size(0, 110);
+        notOgesi.MinSize = LogicalToDeviceUnits(new Size(100, 70));
+        notOgesi.MaxSize = LogicalToDeviceUnits(new Size(0, 110));
 
         Dogrulama.SetValidationRule(_ilan, Kurallar.Gerekli("Bir ilan seçin."));
         Dogrulama.SetValidationRule(_ad, Kurallar.Gerekli("Ad gerekli."));
