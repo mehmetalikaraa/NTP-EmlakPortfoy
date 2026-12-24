@@ -136,6 +136,38 @@ public static class UiYardimcisi
         };
     }
 
+    /// <summary>
+    /// Grid boşken ortada ikon + kısa metin gösterir. Kayıt var ama gridin kendi araması/filtresi hepsini gizliyorsa
+    /// "Aramaya uyan kayıt yok." yazılır. Veri henüz yüklenmediyse (DataSource null) bir şey çizilmez.
+    /// </summary>
+    public static void BosDurum(GridView view, string mesaj, string? glif = null) => BosDurum(view, () => mesaj, glif);
+
+    /// <summary>Metni duruma göre değişen boş durum (ör. ekranın kendi filtreleri uygulanmışken farklı metin).</summary>
+    public static void BosDurum(GridView view, Func<string> mesaj, string? glif = null)
+    {
+        view.CustomDrawEmptyForeground += (_, e) =>
+        {
+            if (view.DataRowCount > 0 || view.GridControl is not { DataSource: { } kaynak } grid) return;
+            var gizlenen = kaynak is System.Collections.ICollection { Count: > 0 };
+            var ikon = gizlenen ? Tasarim.IkAra : glif;
+            int O(int v) => Tasarim.Olcek(grid, v);
+
+            int ikonBoy = O(34), bosluk = O(10), metinBoy = O(48);
+            var ikonVar = ikon is not null && e.Bounds.Height >= ikonBoy + bosluk + metinBoy;
+            var toplam = metinBoy + (ikonVar ? ikonBoy + bosluk : 0);
+            var y = e.Bounds.Y + Math.Max(0, (e.Bounds.Height - toplam) / 2);
+            if (ikonVar)
+            {
+                Tasarim.IkonCiz(e.Graphics, ikon!, new RectangleF(e.Bounds.X, y, e.Bounds.Width, ikonBoy), Tasarim.Soluk, ikonBoy * 0.9f);
+                y += ikonBoy + bosluk;
+            }
+            using var bicim = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near };
+            e.Cache.DrawString(gizlenen ? "Aramaya uyan kayıt yok." : mesaj(), Tasarim.Font(10.5f), e.Cache.GetSolidBrush(Tasarim.YaziSoluk),
+                new Rectangle(e.Bounds.X + O(16), y, Math.Max(1, e.Bounds.Width - O(32)), metinBoy), bicim);
+            e.Handled = true;
+        };
+    }
+
     public static T? Secili<T>(GridView view) where T : class => view.GetFocusedRow() as T;
 
     /// <summary>Yenilemelerde odak kaybolmasın diye kullanılan gizli Id sütunu.</summary>
