@@ -20,14 +20,23 @@ public abstract class TiklanabilirKontrol : Control
 
     protected bool Ustunde { get; private set; }
 
-    /// <summary>Odak çerçevesi yalnızca klavyeyle gezilirken çizilir (fareyle tıklayınca görünmez).</summary>
-    protected bool OdakGorunur => Focused && ShowFocusCues;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetKeyState(int tus);
+    private static readonly Keys[] GezinmeTuslari = { Keys.Tab, Keys.Up, Keys.Down, Keys.Left, Keys.Right };
+    private bool _klavyeyleGelindi;
+
+    /// <summary>Odak çerçevesi yalnızca öğeye Tab ya da ok tuşuyla gelindiyse çizilir (pencere açılışında ve fareyle tıklayınca görünmez).</summary>
+    protected bool OdakGorunur => Focused && _klavyeyleGelindi;
 
     protected override void OnMouseEnter(EventArgs e) { Ustunde = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { Ustunde = false; Invalidate(); base.OnMouseLeave(e); }
-    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+    protected override void OnGotFocus(EventArgs e)
+    {
+        _klavyeyleGelindi = Array.Exists(GezinmeTuslari, t => GetKeyState((int)t) < 0);
+        Invalidate();
+        base.OnGotFocus(e);
+    }
+
     protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
-    protected override void OnChangeUICues(UICuesEventArgs e) { Invalidate(); base.OnChangeUICues(e); }
 
     protected override void OnClick(EventArgs e)
     {

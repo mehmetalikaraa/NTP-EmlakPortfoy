@@ -23,7 +23,7 @@ public sealed class EslestirmeSekmesi : XtraUserControl
     private readonly LookUpEdit _musteri = new();
     private readonly GridControl _grid;
     private readonly GridView _view;
-    private readonly MemoEdit _detay = new() { Dock = DockStyle.Fill };
+    private readonly MemoEdit _detay = new() { Dock = DockStyle.Fill, BackColor = Color.White };
     private Musteri? _secili;
 
     public EslestirmeSekmesi(UygulamaBaglami baglam)

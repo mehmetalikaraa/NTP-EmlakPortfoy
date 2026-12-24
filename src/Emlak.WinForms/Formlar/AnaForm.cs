@@ -221,6 +221,7 @@ public sealed class AnaForm : XtraForm
             Text = "●  Bağlı: " + _baglam.BaglantiOzeti + "   ·   Emlakçı: " + _baglam.Emlakci.AdSoyad,
             Dock = DockStyle.Left,
             AutoSize = true,
+            Padding = Tasarim.Olcek(new Padding(0, 0, 4, 0)),
             ForeColor = Tasarim.Yesil,
             Font = Tasarim.Font(9f),
             TextAlign = ContentAlignment.MiddleLeft,
@@ -232,6 +233,7 @@ public sealed class AnaForm : XtraForm
             Text = _baglam.Ai.Etkin ? "Yapay zeka: etkin" : "Yapay zeka: kapalı (GEMINI_API_KEY tanımlı değil)",
             Dock = DockStyle.Right,
             AutoSize = true,
+            Padding = Tasarim.Olcek(new Padding(0, 0, 4, 0)),
             ForeColor = _baglam.Ai.Etkin ? Tasarim.Birincil : Tasarim.YaziSoluk,
             Font = Tasarim.Font(9f),
             TextAlign = ContentAlignment.MiddleRight,
@@ -239,7 +241,7 @@ public sealed class AnaForm : XtraForm
         };
         if (!_baglam.Ai.Etkin) new ToolTip().SetToolTip(ai, _baglam.Ai.DurumMetni);
 
-        var cubuk = new Panel { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(32), BackColor = Color.White, Padding = Tasarim.Olcek(new Padding(24, 1, 24, 0)) };
+        var cubuk = new Panel { Dock = DockStyle.Bottom, Height = Tasarim.Olcek(32), BackColor = Color.White, Padding = Tasarim.Olcek(new Padding(24, 8, 24, 0)) };
         cubuk.Paint += (_, e) =>
         {
             using var k = new Pen(Tasarim.Kenar);

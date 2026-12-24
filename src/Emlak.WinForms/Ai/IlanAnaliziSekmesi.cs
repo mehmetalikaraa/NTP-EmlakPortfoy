@@ -20,8 +20,8 @@ public sealed class IlanAnaliziSekmesi : XtraUserControl
 {
     private readonly UygulamaBaglami _baglam;
     private readonly LookUpEdit _ilan = new();
-    private readonly MemoEdit _sonuc = new() { Dock = DockStyle.Fill };
-    private readonly MemoEdit _aiYorum = new() { Dock = DockStyle.Fill };
+    private readonly MemoEdit _sonuc = new() { Dock = DockStyle.Fill, BackColor = Color.White };
+    private readonly MemoEdit _aiYorum = new() { Dock = DockStyle.Fill, BackColor = Color.White };
     private IlanAnalizi? _analiz;
 
     public IlanAnaliziSekmesi(UygulamaBaglami baglam)
