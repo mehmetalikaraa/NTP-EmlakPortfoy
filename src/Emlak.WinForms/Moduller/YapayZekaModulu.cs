@@ -1,7 +1,6 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraTab;
 using Emlak.Data.Models;
 using Emlak.Data.YapayZeka;
 using Emlak.WinForms.Ai;
@@ -24,6 +23,8 @@ public sealed class YapayZekaModulu : ModulKontrolu
     private readonly GridView _view;
     private readonly EslestirmeSekmesi _eslestirme;
     private readonly IlanAnaliziSekmesi _analiz;
+    private readonly SegmentSecici _sekmeler = new("Müşteri eşleştir", "Fiyat ve performans", "Doğal dille ara");
+    private readonly Control[] _sayfalar;
 
     public YapayZekaModulu(UygulamaBaglami baglam) : base(baglam, "Yapay Zeka Asistanı")
     {
@@ -33,22 +34,23 @@ public sealed class YapayZekaModulu : ModulKontrolu
         _sorgu.Properties.NullValuePrompt = "Örn. Kadıköy'de 6 milyona kadar 3+1 satılık daire, en az 120 m²";
         _sorgu.Properties.NullValuePromptShowForEmptyValue = true;
 
-        var cikar = UiYardimcisi.Dugme("Kriterleri çıkar ve ara", CikarVeAraAsync, 190);
-        var ara = UiYardimcisi.Dugme("Düzeltilen kriterlerle ara", DuzeltilmisAraAsync, 210);
+        var cikar = UiYardimcisi.Dugme("Çıkar ve ara", CikarVeAraAsync, birincil: true);
+        var ara = UiYardimcisi.Dugme("Düzeltilenle ara", DuzeltilmisAraAsync);
 
-        var dugmeler = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
+        var dugmeler = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(48), FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
+        dugmeler.Padding = new Padding(0, LogicalToDeviceUnits(10), 0, 0);
         dugmeler.Controls.Add(cikar);
         dugmeler.Controls.Add(ara);
 
-        var solUst = new GroupControl { Text = "Doğal dille ara", Dock = DockStyle.Fill };
+        var solUst = new KartPaneli("İstediğiniz ilanı yazın") { Dock = DockStyle.Fill };
         solUst.Controls.Add(_sorgu);
         solUst.Controls.Add(dugmeler);
         _sorgu.BringToFront();
 
-        var sagUst = new GroupControl { Text = "Çıkarılan kriterler (düzenleyebilirsiniz)", Dock = DockStyle.Fill };
+        var sagUst = new KartPaneli("Çıkarılan kriterler (düzenleyebilirsiniz)") { Dock = DockStyle.Fill };
         sagUst.Controls.Add(_kriterler);
 
-        var ust = new TableLayoutPanel { Dock = DockStyle.Top, Height = 330, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent };
+        var ust = new TableLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(350), ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent };
         ust.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
         ust.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
         ust.Controls.Add(solUst, 0, 0);
@@ -64,30 +66,42 @@ public sealed class YapayZekaModulu : ModulKontrolu
         UiYardimcisi.Kolon(_view, nameof(IlanSatiri.OdaSayisi), "Oda", 55);
         UiYardimcisi.Kolon(_view, nameof(IlanSatiri.M2), "m²", 60);
         UiYardimcisi.KayitSayisiGoster(_view, baslik);
+        UiYardimcisi.BosDurum(_view, "Kriterlere uyan aktif ilan yok. Kriterleri gevşetip tekrar deneyin.", Tasarim.IkEv);
 
         _durum.Text = baglam.Ai.DurumMetni;
-        _durum.Appearance.ForeColor = baglam.Ai.Etkin ? Color.FromArgb(21, 128, 61) : Color.FromArgb(180, 83, 9);
+        _durum.Appearance.ForeColor = baglam.Ai.Etkin ? Tasarim.Yesil : Tasarim.Uyari;
 
-        // Sekmeler: mevcut doğal dil araması + müşteri eşleştirme + ilan fiyat/performans analizi.
-        var aramaSayfasi = new XtraTabPage { Text = "Doğal dille ara" };
-        aramaSayfasi.Controls.Add(_grid);
+        // Sekmeler: müşteri eşleştirme + ilan fiyat/performans analizi + doğal dil araması; yalnızca seçilen sayfa görünür.
+        var sonuclar = new KartPaneli(ic: 6) { Dock = DockStyle.Fill };
+        sonuclar.Controls.Add(_grid);
+        var aramaSayfasi = new Panel { Dock = DockStyle.Fill, BackColor = Tasarim.Zemin };
+        aramaSayfasi.Controls.Add(sonuclar);
         aramaSayfasi.Controls.Add(_sonucBilgisi);
         aramaSayfasi.Controls.Add(ust);
-        _grid.BringToFront();
+        sonuclar.BringToFront();
 
-        var eslestirmeSayfasi = new XtraTabPage { Text = "Müşteri eşleştir" };
-        eslestirmeSayfasi.Controls.Add(_eslestirme);
-        var analizSayfasi = new XtraTabPage { Text = "Fiyat ve performans" };
-        analizSayfasi.Controls.Add(_analiz);
+        _sayfalar = new Control[] { _eslestirme, _analiz, aramaSayfasi };
+        _sekmeler.SeciliDegisti += (_, _) => SayfayiGoster();
+        SayfayiGoster();
 
-        var sekmeler = new XtraTabControl { Dock = DockStyle.Fill };
-        sekmeler.TabPages.Add(eslestirmeSayfasi);
-        sekmeler.TabPages.Add(analizSayfasi);
-        sekmeler.TabPages.Add(aramaSayfasi);
+        _sekmeler.Dock = DockStyle.Left;
+        var sekmeSatiri = new Panel { Dock = DockStyle.Top, Height = _sekmeler.Height + LogicalToDeviceUnits(12), BackColor = Color.Transparent };
+        sekmeSatiri.Padding = new Padding(0, 0, 0, LogicalToDeviceUnits(12));
+        sekmeSatiri.Controls.Add(_sekmeler);
 
-        IcerikAlani.Controls.Add(sekmeler);
+        var orta = new Panel { Dock = DockStyle.Fill, BackColor = Tasarim.Zemin };
+        orta.Controls.AddRange(_sayfalar);
+        orta.Controls.Add(sekmeSatiri);
+
+        _durum.Padding = new Padding(0, 0, 0, LogicalToDeviceUnits(8));
+        IcerikAlani.Controls.Add(orta);
         IcerikAlani.Controls.Add(_durum);
-        sekmeler.BringToFront();
+        orta.BringToFront();
+    }
+
+    private void SayfayiGoster()
+    {
+        for (int i = 0; i < _sayfalar.Length; i++) _sayfalar[i].Visible = i == _sekmeler.SeciliIndeks;
     }
 
     protected override async Task VeriYukleAsync()
@@ -139,7 +153,7 @@ public sealed class YapayZekaModulu : ModulKontrolu
 
         _grid.DataSource = IlanSatiri.Listele(ilanlar);
         _sonucBilgisi.Text = ilanlar.Count == 0
-            ? "Kriterlere uyan aktif ilan bulunamadı. Kriterleri gevşetip tekrar deneyin."
+            ? ""
             : $"{ilanlar.Count} aktif ilan bulundu.";
     }
 }

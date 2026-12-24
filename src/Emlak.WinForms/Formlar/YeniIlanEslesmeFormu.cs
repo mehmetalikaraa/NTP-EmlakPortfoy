@@ -14,7 +14,7 @@ public sealed class YeniIlanEslesmeFormu : XtraForm
     {
         Text = "Bu ilana uyan müşteriler";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(760, 420);
+        this.BoyutAyarla(760, 420);
         MinimizeBox = false;
         ShowInTaskbar = false;
 
@@ -23,7 +23,7 @@ public sealed class YeniIlanEslesmeFormu : XtraForm
             Text = $"\"{ilanBaslik}\" ilanı kaydedildi. Aşağıdaki {musteriler.Count} müşterinin kriterleri bu ilanla örtüşüyor; onlara bildirmek isteyebilirsiniz.",
             Dock = DockStyle.Top,
             AutoSizeMode = LabelAutoSizeMode.Vertical,
-            Padding = new Padding(8)
+            Padding = this.Bosluk(16, 14, 16, 12)
         };
 
         var grid = UiYardimcisi.GridOlustur(out var view);
@@ -36,11 +36,8 @@ public sealed class YeniIlanEslesmeFormu : XtraForm
         view.SortInfo.Add(view.Columns[nameof(EslesenMusteriSatiri.Uyum)], DevExpress.Data.ColumnSortOrder.Descending);
         grid.DataSource = musteriler.Select(m => new EslesenMusteriSatiri(m)).ToList();
 
-        var kapat = new SimpleButton { Text = "Kapat", Width = 100, Height = 32, DialogResult = DialogResult.OK };
-        var alt = new PanelControl { Dock = DockStyle.Bottom, Height = 52, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
-        var akis = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, BackColor = Color.Transparent };
-        akis.Controls.Add(kapat);
-        alt.Controls.Add(akis);
+        var kapat = FormDuzeni.SonucDugmesi("Kapat", DialogResult.OK);
+        var alt = FormDuzeni.AltCubuk(new Control[] { kapat });
 
         Controls.Add(grid);
         Controls.Add(baslik);

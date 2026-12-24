@@ -29,9 +29,9 @@ public sealed class IlanDetayFormu : XtraForm
     private bool _kapandi;
 
     private readonly PictureEdit _foto = new() { Dock = DockStyle.Fill };
-    private readonly SimpleButton _onceki = new() { Text = "‹", Dock = DockStyle.Left, Width = 48 };
-    private readonly SimpleButton _sonraki = new() { Text = "›", Dock = DockStyle.Right, Width = 48 };
-    private readonly LabelControl _fotoSayaci = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.None, Height = 22 };
+    private readonly SimpleButton _onceki = new() { Text = "‹", Dock = DockStyle.Left };
+    private readonly SimpleButton _sonraki = new() { Text = "›", Dock = DockStyle.Right };
+    private readonly LabelControl _fotoSayaci = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.None };
 
     private readonly LabelControl _baslik = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
     private readonly LabelControl _fiyat = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
@@ -55,8 +55,7 @@ public sealed class IlanDetayFormu : XtraForm
 
         Text = "İlan detayı";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(940, 820);
-        MinimumSize = new Size(760, 640);
+        this.BoyutAyarla(940, 820, 760, 640);
         MinimizeBox = false;
         ShowInTaskbar = false;
         KeyPreview = true;
@@ -67,13 +66,21 @@ public sealed class IlanDetayFormu : XtraForm
         _foto.Properties.ReadOnly = true;
         _foto.Properties.NullText = " ";
         _foto.Properties.Appearance.BackColor = Color.FromArgb(30, 32, 36);
-        _onceki.Appearance.Font = _sonraki.Appearance.Font = new Font("Segoe UI", 22f, FontStyle.Bold);
+        foreach (var ok in new[] { _onceki, _sonraki })
+        {
+            UiYardimcisi.DugmeStili(ok, birincil: false);
+            foreach (var a in new[] { ok.Appearance, ok.AppearanceHovered, ok.AppearancePressed, ok.AppearanceDisabled })
+                a.Font = Tasarim.Font(22f, FontStyle.Bold);
+            ok.Width = LogicalToDeviceUnits(48);
+        }
         _onceki.Click += (_, _) => FotoGit(-1);
         _sonraki.Click += (_, _) => FotoGit(+1);
+        _fotoSayaci.Height = LogicalToDeviceUnits(26);
+        _fotoSayaci.Appearance.ForeColor = Tasarim.YaziSoluk;
         _fotoSayaci.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
         _fotoSayaci.Appearance.TextOptions.VAlignment = VertAlignment.Center;
 
-        var galeri = new PanelControl { Dock = DockStyle.Top, Height = 400, BorderStyle = BorderStyles.NoBorder };
+        var galeri = new PanelControl { Dock = DockStyle.Top, Height = Math.Min(LogicalToDeviceUnits(400), ClientSize.Height / 2), BorderStyle = BorderStyles.NoBorder };
         galeri.Controls.Add(_foto);
         galeri.Controls.Add(_onceki);
         galeri.Controls.Add(_sonraki);
@@ -81,14 +88,14 @@ public sealed class IlanDetayFormu : XtraForm
         _foto.BringToFront();
 
         // ---- Bilgiler ----
-        _baslik.Appearance.Font = new Font("Segoe UI", 15f, FontStyle.Bold);
-        _baslik.Appearance.ForeColor = Color.FromArgb(19, 52, 112);
+        _baslik.Appearance.Font = Tasarim.Font(15f, FontStyle.Bold);
+        _baslik.Appearance.ForeColor = Tasarim.Yazi;
         _baslik.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
-        _fiyat.Appearance.Font = new Font("Segoe UI", 16f, FontStyle.Bold);
-        _fiyat.Appearance.ForeColor = Color.FromArgb(176, 0, 32);
+        _fiyat.Appearance.Font = Tasarim.Font(16f, FontStyle.Bold);
+        _fiyat.Appearance.ForeColor = Tasarim.Birincil;
         _fiyat.Padding = new Padding(0, 4, 0, 0);
-        _konum.Appearance.Font = new Font("Segoe UI", 10f);
-        _konum.Appearance.ForeColor = Color.DimGray;
+        _konum.Appearance.Font = Tasarim.Font(10f);
+        _konum.Appearance.ForeColor = Tasarim.YaziSoluk;
         _konum.Padding = new Padding(0, 2, 0, 8);
         for (int i = 0; i < 4; i++)
             _bilgiler.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
@@ -103,7 +110,7 @@ public sealed class IlanDetayFormu : XtraForm
         _aciklama.Properties.ReadOnly = true;
         _aciklama.Properties.ScrollBars = ScrollBars.Vertical;
         var aciklamaBaslik = new LabelControl { Text = "Açıklama", Dock = DockStyle.Top, AutoSizeMode = LabelAutoSizeMode.Vertical, Padding = new Padding(0, 10, 0, 4) };
-        aciklamaBaslik.Appearance.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+        aciklamaBaslik.Appearance.Font = Tasarim.Font(10f, FontStyle.Bold);
 
         var bilgiPaneli = new PanelControl { Dock = DockStyle.Fill, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(16, 10, 16, 6) };
         bilgiPaneli.Controls.Add(_aciklama);
@@ -116,19 +123,12 @@ public sealed class IlanDetayFormu : XtraForm
         _aciklama.BringToFront();
 
         // ---- Düğmeler ----
-        _randevu = UiYardimcisi.Dugme("Randevu ver", RandevuVerAsync, 130, birincil: true);
-        _pdf = UiYardimcisi.Dugme("Müşteri için PDF", PdfAsync, 150);
-        var duzenle = _duzenle = UiYardimcisi.Dugme("Düzenle", DuzenleAsync, 110);
-        var fotograflar = _fotograflar = UiYardimcisi.Dugme("Fotoğraflar", FotograflarAsync, 120);
-        var kapat = new SimpleButton { Text = "Kapat", Width = 100, Height = 32, DialogResult = DialogResult.Cancel };
-
-        var akis = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
-        akis.Controls.AddRange(new Control[] { _randevu, _pdf, duzenle, fotograflar });
-        var sag = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 110, FlowDirection = FlowDirection.RightToLeft, BackColor = Color.Transparent };
-        sag.Controls.Add(kapat);
-        var alt = new PanelControl { Dock = DockStyle.Bottom, Height = 52, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 10, 12, 8) };
-        alt.Controls.Add(akis);
-        alt.Controls.Add(sag);
+        _randevu = FormDuzeni.Dugme("Randevu ver", RandevuVerAsync, birincil: true);
+        _pdf = FormDuzeni.Dugme("Müşteri için PDF", PdfAsync);
+        var duzenle = _duzenle = FormDuzeni.Dugme("Düzenle", DuzenleAsync);
+        var fotograflar = _fotograflar = FormDuzeni.Dugme("Fotoğraflar", FotograflarAsync);
+        var kapat = FormDuzeni.SonucDugmesi("Kapat", DialogResult.Cancel);
+        var alt = FormDuzeni.AltCubuk(new Control[] { kapat }, _randevu, _pdf, duzenle, fotograflar);
 
         Controls.Add(bilgiPaneli);
         Controls.Add(galeri);
@@ -208,7 +208,7 @@ public sealed class IlanDetayFormu : XtraForm
         _konum.Text = string.Join(" / ", new[] { i.Il, i.Ilce, i.Mahalle }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
         _bilgiler.SuspendLayout();
-        _bilgiler.Controls.Clear();
+        foreach (var eski in _bilgiler.Controls.Cast<Control>().ToList()) eski.Dispose(); // Dispose, kontrolü panelden de çıkarır
         _bilgiler.RowStyles.Clear();
         var alanlar = new (string, string)[]
         {
@@ -230,9 +230,9 @@ public sealed class IlanDetayFormu : XtraForm
         {
             var (etiket, deger) = alanlar[n];
             var e = new LabelControl { Text = etiket, Margin = new Padding(0, 4, 8, 4) };
-            e.Appearance.ForeColor = Color.DimGray;
+            e.Appearance.ForeColor = Tasarim.YaziSoluk;
             var d = new LabelControl { Text = deger, Margin = new Padding(0, 4, 16, 4) };
-            d.Appearance.Font = new Font(d.Appearance.Font, FontStyle.Bold);
+            d.Appearance.Font = Tasarim.Font(9.75f, FontStyle.Bold);
             _bilgiler.Controls.Add(e, (n % 2) * 2, n / 2);
             _bilgiler.Controls.Add(d, (n % 2) * 2 + 1, n / 2);
         }

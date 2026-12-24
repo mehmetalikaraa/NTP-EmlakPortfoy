@@ -33,8 +33,7 @@ public sealed class KonumSecFormu : XtraForm
     {
         Text = "Haritadan konum seç";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(900, 640);
-        MinimumSize = new Size(600, 450);
+        this.BoyutAyarla(900, 640, 600, 450);
         MinimizeBox = false;
         ShowInTaskbar = false;
 
@@ -46,23 +45,15 @@ public sealed class KonumSecFormu : XtraForm
         {
             Text = "Haritayı sürükleyerek kaydırın, fare tekerleğiyle yakınlaştırın. Evin bulunduğu yere tıklayın.",
             Dock = DockStyle.Top,
-            AutoSizeMode = LabelAutoSizeMode.None,
-            Height = 30,
-            Padding = new Padding(10, 8, 10, 0)
+            AutoSizeMode = LabelAutoSizeMode.Vertical,
+            Padding = this.Bosluk(12, 8, 12, 8)
         };
 
-        var tamam = new SimpleButton { Text = "Tamam", Width = 110, Height = 32, DialogResult = DialogResult.OK };
-        var vazgec = new SimpleButton { Text = "Vazgeç", Width = 110, Height = 32, DialogResult = DialogResult.Cancel };
-        var kaldir = new SimpleButton { Text = "Konumu kaldır", Width = 120, Height = 32 };
-        kaldir.Click += (_, _) => KonumAyarla(null, null);
+        var tamam = FormDuzeni.SonucDugmesi("Tamam", DialogResult.OK, birincil: true);
+        var vazgec = FormDuzeni.SonucDugmesi("Vazgeç", DialogResult.Cancel);
+        var kaldir = FormDuzeni.Dugme("Konumu kaldır", () => { KonumAyarla(null, null); return Task.CompletedTask; });
 
-        var dugmeler = new FlowLayoutPanel { Dock = DockStyle.Right, FlowDirection = FlowDirection.RightToLeft, Width = 380, BackColor = Color.Transparent };
-        dugmeler.Controls.Add(vazgec);
-        dugmeler.Controls.Add(tamam);
-        dugmeler.Controls.Add(kaldir);
-        var alt = new PanelControl { Dock = DockStyle.Bottom, Height = 52, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
-        alt.Controls.Add(_durum);
-        alt.Controls.Add(dugmeler);
+        var alt = FormDuzeni.AltCubuk(new Control[] { vazgec, tamam, kaldir }, _durum);
         _durum.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
 
         Controls.Add(_harita);

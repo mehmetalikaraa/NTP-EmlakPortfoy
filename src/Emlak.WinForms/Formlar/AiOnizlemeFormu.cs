@@ -16,7 +16,7 @@ public sealed class AiOnizlemeFormu : XtraForm
     {
         Text = "Yapay zekanın önerisi";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(680, string.IsNullOrWhiteSpace(mevcut) ? 340 : 520);
+        this.BoyutAyarla(680, string.IsNullOrWhiteSpace(mevcut) ? 340 : 520);
         MinimizeBox = false;
         ShowInTaskbar = false;
 
@@ -24,15 +24,9 @@ public sealed class AiOnizlemeFormu : XtraForm
         _oneri.Properties.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
         _oneri.Properties.WordWrap = true;
 
-        var kullan = new SimpleButton { Text = "Bu metni kullan", Width = 150, Height = 32, DialogResult = DialogResult.OK };
-        var vazgec = new SimpleButton { Text = "Vazgeç", Width = 100, Height = 32, DialogResult = DialogResult.Cancel };
-        UiYardimcisi.DugmeStili(kullan, true);
-        UiYardimcisi.DugmeStili(vazgec, false);
-        var akis = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, BackColor = Color.Transparent };
-        akis.Controls.Add(vazgec);
-        akis.Controls.Add(kullan);
-        var alt = new PanelControl { Dock = DockStyle.Bottom, Height = 52, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder, Padding = new Padding(12, 8, 12, 8) };
-        alt.Controls.Add(akis);
+        var kullan = FormDuzeni.SonucDugmesi("Bu metni kullan", DialogResult.OK, birincil: true);
+        var vazgec = FormDuzeni.SonucDugmesi("Vazgeç", DialogResult.Cancel);
+        var alt = FormDuzeni.AltCubuk(new Control[] { vazgec, kullan });
 
         var oneriBaslik = new LabelControl { Text = "Önerilen metin (kabul etmeden önce düzenleyebilirsiniz):", Dock = DockStyle.Top, Padding = new Padding(8, 8, 8, 4) };
         // WinForms dock sırası: dizinde sonda olan önce yerleşir. Üstten alta: şu anki başlık, şu anki metin, öneri başlığı, öneri (Fill).
@@ -40,7 +34,7 @@ public sealed class AiOnizlemeFormu : XtraForm
         Controls.Add(oneriBaslik);
         if (!string.IsNullOrWhiteSpace(mevcut))
         {
-            var eski = new MemoEdit { Dock = DockStyle.Top, Height = 150, Text = mevcut };
+            var eski = new MemoEdit { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(150), Text = mevcut };
             eski.Properties.ReadOnly = true;
             eski.Properties.WordWrap = true;
             eski.Properties.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;

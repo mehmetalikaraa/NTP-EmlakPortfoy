@@ -16,11 +16,12 @@ public sealed class EslesenIlanlarFormu : XtraForm
         _musteriAdi = musteriAdi;
         Text = $"Eşleşen ilanlar - {musteriAdi}";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(1040, 600);
+        this.BoyutAyarla(1040, 600);
         MinimizeBox = false;
         ShowInTaskbar = false;
 
         _panel = new EslesenIlanlarPaneli(baglam);
+        Padding = this.Bosluk(16, 12, 16, 12);
         Controls.Add(_panel);
     }
 

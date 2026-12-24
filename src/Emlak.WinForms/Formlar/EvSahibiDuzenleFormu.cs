@@ -17,7 +17,7 @@ public sealed class EvSahibiDuzenleFormu : KayitDuzenleFormu<EvSahibiDuzenlemeMo
     public EvSahibiDuzenleFormu(UygulamaBaglami baglam, EvSahibiDuzenlemeModeli model)
         : base(baglam, model, model.YeniKayit ? "Yeni ev sahibi" : "Ev sahibini düzenle")
     {
-        ClientSize = new Size(560, 340);
+        this.BoyutAyarla(560, 340);
     }
 
     protected override void AlanlariOlustur()
@@ -27,8 +27,8 @@ public sealed class EvSahibiDuzenleFormu : KayitDuzenleFormu<EvSahibiDuzenlemeMo
         Ekle("E-posta", _email);
         var not = Ekle("Not", _not);
         not.SizeConstraintsType = SizeConstraintsType.Custom;
-        not.MinSize = new Size(100, 80);
-        not.MaxSize = new Size(0, 140);
+        not.MinSize = LogicalToDeviceUnits(new Size(100, 80));
+        not.MaxSize = LogicalToDeviceUnits(new Size(0, 140));
 
         Dogrulama.SetValidationRule(_ad, Kurallar.Gerekli("Ad soyad gerekli."));
         Dogrulama.SetValidationRule(_email, Kurallar.Desen("E-posta geçersiz.", @"^[^@\s]+@[^@\s]+\.[^@\s]+$"));
