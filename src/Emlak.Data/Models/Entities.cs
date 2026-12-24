@@ -158,3 +158,47 @@ public class MusaitSaat : BaseEntity, IEmlakciyaAit
     public TimeOnly Baslangic { get; set; }
     public TimeOnly Bitis { get; set; }
 }
+
+/// <summary>Kapatılmış satış ya da kiralama. İlan silinse de kazanç kaydı korunur (başlık ve alıcı adı kopyalanır).</summary>
+public class Satis : BaseEntity, IEmlakciyaAit
+{
+    public int? EmlakciId { get; set; }
+    public int? IlanId { get; set; }
+    public Ilan? Ilan { get; set; }
+    public string IlanBaslik { get; set; } = "";
+    public IlanTuru Tur { get; set; }
+    public int? MusteriId { get; set; }
+    public string AliciAd { get; set; } = "";
+    public string? AliciTelefon { get; set; }
+    /// <summary>Kapanış anında ilanda yazan fiyat; pazarlık payını görmek için saklanır.</summary>
+    public decimal ListeFiyati { get; set; }
+    public decimal SonFiyat { get; set; }
+    public decimal Komisyon { get; set; }
+    public DateOnly Tarih { get; set; }
+    public string? Not { get; set; }
+    public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Müşteriyle yapılan bir görüşme ve (varsa) sonraki arama günü.</summary>
+public class Gorusme : BaseEntity, IEmlakciyaAit
+{
+    public int? EmlakciId { get; set; }
+    public int MusteriId { get; set; }
+    public Musteri? Musteri { get; set; }
+    public GorusmeTuru Tur { get; set; }
+    public DateTime Tarih { get; set; } = DateTime.UtcNow;
+    public string? Not { get; set; }
+    public DateOnly? SonrakiArama { get; set; }
+    /// <summary>Hatırlatılan arama yapıldı ya da artık gerekmiyor.</summary>
+    public bool HatirlatmaTamam { get; set; }
+    public DateTime OlusturmaTarihi { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>İlanın bir fiyat değişikliği.</summary>
+public class FiyatDegisimi : BaseEntity
+{
+    public int IlanId { get; set; }
+    public decimal EskiFiyat { get; set; }
+    public decimal YeniFiyat { get; set; }
+    public DateTime Tarih { get; set; } = DateTime.UtcNow;
+}

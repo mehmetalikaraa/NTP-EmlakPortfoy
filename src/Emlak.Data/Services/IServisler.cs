@@ -6,6 +6,8 @@ namespace Emlak.Data.Services;
 
 public record EslesenIlan(Ilan Ilan, int Uyum);
 public record EslesenMusteri(Musteri Musteri, int Uyum);
+/// <param name="Yeni">Müşteri bu işlemde mi açıldı (false: kayıtlı müşteri bulundu).</param>
+public record MusteriyeCevirmeSonucu(Musteri Musteri, bool Yeni);
 /// <param name="Acik">Henüz bitmemiş bekleyen/onaylı randevular.</param>
 /// <param name="Toplam">Geçmiş ve kapanmışlar dahil bütün randevular.</param>
 public record IlanRandevuOzeti(int Acik, int Toplam);
@@ -56,6 +58,11 @@ public interface IRandevuServisi
     Task<Randevu> OnaylaAsync(int id, CancellationToken ct = default);
     Task<Randevu> ReddetAsync(int id, CancellationToken ct = default);
     Task<Randevu> IptalAsync(int id, CancellationToken ct = default);
+    /// <summary>
+    /// Talep sahibini müşteri yapar: aynı telefonlu müşteri varsa onu kullanır, yoksa talepten (ad, telefon, ilanın türü ve bölgesi) yeni müşteri açar.
+    /// Bu kişinin henüz bağlanmamış diğer randevuları da aynı müşteriye bağlanır. Tekrar çağrılırsa bağlı müşteriyi döndürür.
+    /// </summary>
+    Task<MusteriyeCevirmeSonucu> MusteriyeCevirAsync(int randevuId, CancellationToken ct = default);
     Task<List<DateTime>> BosSlotlarAsync(DateOnly tarih, CancellationToken ct = default);
     Task<List<DateTime>> EmlakciBosSlotlariAsync(int? emlakciId, DateOnly tarih, CancellationToken ct = default);
     Task<List<MusaitSaat>> MusaitSaatleriGetirAsync(CancellationToken ct = default);
@@ -73,4 +80,28 @@ public interface IPortfoyServisi
     Task<List<EslesenMusteri>> EslesenMusterilerAsync(int ilanId, int? minUyum = null, CancellationToken ct = default);
     Task<PortfoyUretimSonucu> PdfOlusturAsync(PortfoyOlusturDto dto, string emlakciAdi, string genelUrl, CancellationToken ct = default);
     Task<List<Portfoy>> GecmisAsync(CancellationToken ct = default);
+}
+
+/// <summary>Satış ve kiralama kapatma; aylık kazanç (komisyon) özeti.</summary>
+public interface ISatisServisi
+{
+    /// <summary>İlanı kapatır: satış kaydını ekler ve ilanı Satıldı/Kiralandı yapar (tek işlem).</summary>
+    Task<Satis> KapatAsync(SatisKapatDto dto, CancellationToken ct = default);
+    /// <summary>Yanlış girilen satışı siler ve ilanı yeniden Aktif yapar.</summary>
+    Task GeriAlAsync(int id, CancellationToken ct = default);
+    Task<List<Satis>> ListeleAsync(DateOnly? baslangic = null, DateOnly? bitis = null, CancellationToken ct = default);
+    /// <summary>Son <paramref name="aySayisi"/> ay (boş aylar 0 olarak dahil), eskiden yeniye.</summary>
+    Task<KazancOzetiDto> KazancAsync(int aySayisi = 12, CancellationToken ct = default);
+}
+
+/// <summary>Müşteri görüşme geçmişi ve sonraki arama hatırlatmaları.</summary>
+public interface IGorusmeServisi
+{
+    Task<List<Gorusme>> ListeleAsync(int musteriId, CancellationToken ct = default);
+    /// <summary>Görüşmeyi ekler; aynı müşterinin açık hatırlatmaları tamamlanmış sayılır.</summary>
+    Task<Gorusme> EkleAsync(int musteriId, GorusmeKaydetDto dto, CancellationToken ct = default);
+    Task SilAsync(int id, CancellationToken ct = default);
+    /// <summary>Günü gelmiş ya da geçmiş, tamamlanmamış aramalar (müşteri dahil), en eskiden başlayarak.</summary>
+    Task<List<Gorusme>> BekleyenAramalarAsync(CancellationToken ct = default);
+    Task HatirlatmaTamamlaAsync(int id, CancellationToken ct = default);
 }

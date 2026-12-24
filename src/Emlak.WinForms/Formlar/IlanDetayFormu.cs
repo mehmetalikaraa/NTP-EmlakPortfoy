@@ -35,6 +35,9 @@ public sealed class IlanDetayFormu : XtraForm
 
     private readonly LabelControl _baslik = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
     private readonly LabelControl _fiyat = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
+    /// <summary>Yalnızca fiyatı değişmiş kendi ilanında görünür; tıklayınca geçmişi açar.</summary>
+    private readonly LabelControl _fiyatGecmisi = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top, Visible = false, Cursor = Cursors.Hand };
+    private List<FiyatDegisimi> _fiyatlar = new();
     private readonly LabelControl _konum = new() { AutoSizeMode = LabelAutoSizeMode.Vertical, Dock = DockStyle.Top };
     private readonly TableLayoutPanel _bilgiler = new() { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, BackColor = Color.Transparent };
     private readonly LabelControl _sahipBlogu = new();
@@ -87,6 +90,13 @@ public sealed class IlanDetayFormu : XtraForm
         _fiyat.Appearance.Font = new Font("Segoe UI", 16f, FontStyle.Bold);
         _fiyat.Appearance.ForeColor = Color.FromArgb(176, 0, 32);
         _fiyat.Padding = new Padding(0, 4, 0, 0);
+        _fiyatGecmisi.Appearance.Font = Tasarim.Font(9.75f, FontStyle.Underline);
+        _fiyatGecmisi.Appearance.ForeColor = Tasarim.Birincil;
+        _fiyatGecmisi.Click += (_, _) =>
+        {
+            using var f = new MetinGosterFormu("Fiyat geçmişi", FiyatGecmisiMetni.Liste(_fiyatlar));
+            f.ShowDialog(this);
+        };
         _konum.Appearance.Font = new Font("Segoe UI", 10f);
         _konum.Appearance.ForeColor = Color.DimGray;
         _konum.Padding = new Padding(0, 2, 0, 8);
@@ -111,6 +121,7 @@ public sealed class IlanDetayFormu : XtraForm
         bilgiPaneli.Controls.Add(_sahipBlogu);
         bilgiPaneli.Controls.Add(_bilgiler);
         bilgiPaneli.Controls.Add(_konum);
+        bilgiPaneli.Controls.Add(_fiyatGecmisi);
         bilgiPaneli.Controls.Add(_fiyat);
         bilgiPaneli.Controls.Add(_baslik);
         _aciklama.BringToFront();
@@ -118,12 +129,13 @@ public sealed class IlanDetayFormu : XtraForm
         // ---- Düğmeler ----
         _randevu = UiYardimcisi.Dugme("Randevu ver", RandevuVerAsync, 130, birincil: true);
         _pdf = UiYardimcisi.Dugme("Müşteri için PDF", PdfAsync, 150);
+        var whatsapp = UiYardimcisi.Dugme("WhatsApp", async () => { if (_ilan is not null) await WhatsAppGonderici.IlanGonderAsync(this, _baglam, _ilan); }, 110);
         var duzenle = _duzenle = UiYardimcisi.Dugme("Düzenle", DuzenleAsync, 110);
         var fotograflar = _fotograflar = UiYardimcisi.Dugme("Fotoğraflar", FotograflarAsync, 120);
         var kapat = new SimpleButton { Text = "Kapat", Width = 100, Height = 32, DialogResult = DialogResult.Cancel };
 
         var akis = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent };
-        akis.Controls.AddRange(new Control[] { _randevu, _pdf, duzenle, fotograflar });
+        akis.Controls.AddRange(new Control[] { _randevu, _pdf, whatsapp, duzenle, fotograflar });
         var sag = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 110, FlowDirection = FlowDirection.RightToLeft, BackColor = Color.Transparent };
         sag.Controls.Add(kapat);
         var alt = new PanelControl { Dock = DockStyle.Bottom, Height = 52, BorderStyle = BorderStyles.NoBorder, Padding = new Padding(12, 10, 12, 8) };
@@ -162,16 +174,20 @@ public sealed class IlanDetayFormu : XtraForm
         try
         {
             UseWaitCursor = true;
-            var (ilan, sahipAdi) = await _baglam.Servisler.CalistirAsync(async (k, ct) =>
+            var (ilan, sahipAdi, fiyatlar) = await _baglam.Servisler.CalistirAsync(async (k, ct) =>
             {
                 var i = await k.Ilanlar.GetirAsync(_ilanId, ct);
                 string? ad = null;
                 if (i.EvSahibiId is { } sid)
                     ad = (await k.EvSahipleri.ListeleAsync(ct)).FirstOrDefault(s => s.Id == sid) is { } es ? SahipMetni(es) : null;
-                return (i, ad);
+                var gecmis = _baglam.BenimMi(i) ? await new FiyatGecmisiServisi(k.Db).ListeleAsync(_ilanId, ct) : new List<FiyatDegisimi>();
+                return (i, ad, gecmis);
             });
             if (_kapandi || IsDisposed) return;
             _ilan = ilan;
+            _fiyatlar = fiyatlar;
+            _fiyatGecmisi.Text = FiyatGecmisiMetni.Kisa(fiyatlar);
+            _fiyatGecmisi.Visible = fiyatlar.Count > 0;
             Doldur(ilan, sahipAdi);
         }
         catch (Exception ex)

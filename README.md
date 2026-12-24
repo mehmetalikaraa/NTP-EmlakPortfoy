@@ -1,5 +1,7 @@
 # Emlak Portföy ve Randevu Sistemi
 
+[![Testler](https://github.com/mehmetalikaraa/ntp-emlakportfoy/actions/workflows/testler.yml/badge.svg)](https://github.com/mehmetalikaraa/ntp-emlakportfoy/actions/workflows/testler.yml)
+
 Emlak danışmanının ilanlarını, müşterilerini, ev sahiplerini ve randevularını yönettiği masaüstü uygulaması ve müşterilerin aktif ilanları inceleyip randevu talep ettiği web arayüzü.
 Nesne Tabanlı Programlama dönem projesidir.
 
@@ -24,6 +26,14 @@ Nesne Tabanlı Programlama dönem projesidir.
 - Panel: bugünkü/bekleyen randevular, en çok ilgi gören ilanlar, 14 günlük görüntülenme grafiği
 - Raporlar: DevExpress XtraReport ile ilan listesi (önizleme, PDF, Excel); gridlerden Excel/PDF dışa aktarma
 - **Yapay zeka asistanı:** müşteri-ilan eşleştirme (neden uygun / eksik gerekçesiyle), ilan fiyat ve performans analizi (benzer ilanlara göre sapma %, çok bakılıp randevu alınmayan ilan uyarısı), doğal dille arama ("Kadıköy'de 5 milyon altı 3+1 satılık daire"), ilan açıklaması yazma, portföy için müşteri notu
+- **Satış ve kiralama kapatma:** alıcı, son fiyat ve komisyon kaydı; aylık kazanç grafiği ve raporu
+- **Randevu takvimi:** gün, hafta ve ay görünümü (DevExpress SchedulerControl)
+- **Yapay zeka sohbeti:** "Bugün kimi aramalıyım?" gibi soruları uygulamadaki gerçek verilerle yanıtlar
+- **Görüşme geçmişi:** müşteriyle yapılan arama, ziyaret ve notlar; sonraki arama günü zilde hatırlatılır
+- **WhatsApp:** hazır mesajla ilan gönderme ve randevu onayı
+- **Fiyat geçmişi:** her fiyat değişikliği kaydedilir; son 30 günde düşen fiyat sitede "Fiyat düştü" etiketiyle görünür
+- **Talebi müşteriye çevirme:** siteden gelen randevu talebindeki kişi tek tıkla müşteri kaydı olur
+- **Otomatik testler:** her değişiklikte GitHub Actions testleri gerçek PostgreSQL ile çalıştırır, masaüstünü derler
 
 ## Teknolojiler
 
@@ -56,6 +66,10 @@ erDiagram
     musteriler ||--o{ portfoyler : ""
     portfoyler ||--o{ portfoy_ilanlari : ""
     ilanlar ||--o{ portfoy_ilanlari : ""
+    ilanlar ||--o{ fiyat_gecmisi : ""
+    ilanlar |o--o{ satislar : ""
+    musteriler |o--o{ satislar : ""
+    musteriler ||--o{ gorusmeler : ""
     kullanicilar
     musait_saatler
 ```

@@ -27,6 +27,8 @@ public sealed class MusterilerModulu : KayitListesiModulu<MusteriSatiri>
     protected override IEnumerable<(string Metin, Func<Task> Eylem)> EkDugmeler()
     {
         yield return ("Eşleşen ilanlar / Portföy", EslesenIlanlariAcAsync);
+        yield return ("Görüşmeler", GorusmeleriAcAsync);
+        yield return ("WhatsApp", WhatsAppAcAsync);
     }
 
     protected override async Task<IReadOnlyList<MusteriSatiri>> SatirlariGetirAsync()
@@ -51,6 +53,21 @@ public sealed class MusterilerModulu : KayitListesiModulu<MusteriSatiri>
 
     protected override Task SilAsync(MusteriSatiri satir) =>
         Baglam.Servisler.CalistirAsync((k, ct) => k.Musteriler.SilAsync(satir.Id, ct));
+
+    private Task GorusmeleriAcAsync()
+    {
+        if (SeciliyiZorunluKil() is not { } satir) return Task.CompletedTask;
+        using var f = new GorusmeGecmisiFormu(Baglam, satir.Id, satir.AdSoyad);
+        f.ShowDialog(FindForm());
+        return Task.CompletedTask;
+    }
+
+    private Task WhatsAppAcAsync()
+    {
+        if (SeciliyiZorunluKil() is { } satir)
+            WhatsAppGonderici.Ac(Baglam, satir.Telefon, Emlak.Data.Services.WhatsApp.Selam(satir.AdSoyad) + " ");
+        return Task.CompletedTask;
+    }
 
     private Task EslesenIlanlariAcAsync()
     {

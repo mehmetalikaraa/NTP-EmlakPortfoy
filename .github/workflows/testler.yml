@@ -1,0 +1,50 @@
+name: Testler
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testler-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Testler (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: emlak
+          POSTGRES_PASSWORD: emlak   # yalnızca bu geçici test sunucusu için
+          POSTGRES_DB: emlak_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U emlak -d emlak_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      EMLAK_TEST_DB: Host=localhost;Port=5432;Username=emlak;Password=emlak;Database=emlak_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test Emlak.sln --nologo
+
+  masaustu:
+    name: Masaüstü derlemesi (DevExpress)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # DevExpress paketleri nuget.org'dan gelir; burada yalnızca derlenir, çalıştırılmaz.
+      - run: dotnet build src/Emlak.WinForms/Emlak.WinForms.csproj --nologo

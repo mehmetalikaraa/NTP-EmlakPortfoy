@@ -59,9 +59,11 @@ public sealed class AnaForm : XtraForm
         _ureticiler["harita"] = () => new HaritaModulu(_baglam);
         _ureticiler["musteriler"] = () => new MusterilerModulu(_baglam);
         _ureticiler["randevular"] = () => new RandevularModulu(_baglam);
+        _ureticiler["takvim"] = () => new TakvimModulu(_baglam);
         _ureticiler["portfoy"] = () => new PortfoyModulu(_baglam);
         _ureticiler["ai"] = () => new YapayZekaModulu(_baglam);
         _ureticiler["raporlar"] = () => new RaporlarModulu(_baglam);
+        _ureticiler["kazanc"] = () => new KazancModulu(_baglam);
         _ureticiler["ayarlar"] = () => new AyarlarModulu(_baglam);
     }
 
@@ -99,6 +101,8 @@ public sealed class AnaForm : XtraForm
         Oge("harita", "Harita", Tasarim.IkHarita);
         Oge("musteriler", "Müşteriler", Tasarim.IkKisiler);
         Oge("randevular", "Randevular", Tasarim.IkTakvim);
+        Oge("takvim", "Takvim", Tasarim.IkSaat);
+        Oge("kazanc", "Kazanç", "\uE8C7");
         Etiket("Araçlar");
         Oge("portfoy", "Portföy PDF", Tasarim.IkBelge);
         Oge("ai", "Yapay Zeka Asistanı", Tasarim.IkSohbet);
@@ -186,8 +190,9 @@ public sealed class AnaForm : XtraForm
         {
             var randevular = await _baglam.Servisler.CalistirAsync((k, ct) => k.Randevular.ListeleAsync(null, null, ct));
             var panel = await _baglam.Servisler.CalistirAsync((k, ct) => k.Panel.GetirAsync(ct));
+            var aramalar = await _baglam.Servisler.CalistirAsync((k, ct) => k.Gorusmeler.BekleyenAramalarAsync(ct));
             var satirlar = randevular.Select(r => new RandevuSatiri(r.ToDto())).ToList();
-            _bildirimler.Guncelle(BildirimOlusturucu.Olustur(satirlar, panel.IlanBasinaIlgi, DateTime.Now));
+            _bildirimler.Guncelle(BildirimOlusturucu.Olustur(satirlar, panel.IlanBasinaIlgi, DateTime.Now, aramalar.Select(g => g.ToDto())));
             _zil.Sayi = _bildirimler.OkunmamisSayisi;
         }
         catch

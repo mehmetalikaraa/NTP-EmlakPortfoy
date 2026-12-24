@@ -43,6 +43,21 @@ public class BildirimTestleri
     }
 
     [Fact]
+    public void GunuGelenAramalar_TaleptenSonraIlgiUyarisindanOnceGelir()
+    {
+        GorusmeDto Arama(int id, int gun, bool tamam = false) =>
+            new(id, id, $"Müşteri {id}", "0541", GorusmeTuru.Arama, Utc(Simdi), "Fiyat soracak", DateOnly.FromDateTime(Simdi).AddDays(gun), tamam);
+
+        var liste = BildirimOlusturucu.Olustur(new[] { Randevu(2, 2, RandevuDurumu.Bekliyor, Simdi.AddDays(2)) }, new[] { new IlanIlgiDto(3, "B", 40, 1) }, Simdi,
+            new[] { Arama(1, 0), Arama(2, -1), Arama(3, 1), Arama(4, 0, tamam: true) });
+
+        Assert.Equal(new[] { "talep:2", "arama:2", "arama:1", "ilan:3" }, liste.Select(b => b.Anahtar));
+        Assert.Equal("Ara: Müşteri 1", liste[2].Baslik);
+        Assert.Equal("Bugün aranacak · 0541 · Fiyat soracak", liste[2].Aciklama);
+        Assert.StartsWith("04.03.2025 günü aranacaktı", liste[1].Aciklama);
+    }
+
+    [Fact]
     public void BitmisRandevuVeBosVeri_BildirimUretmez()
     {
         var bitmis = Randevu(1, 1, RandevuDurumu.Onaylandi, Simdi.AddHours(-3));

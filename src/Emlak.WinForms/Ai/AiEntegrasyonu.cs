@@ -65,6 +65,9 @@ public sealed class AiEntegrasyonu
     public Task<string> IlanAnaliziYorumlaAsync(IlanAnalizi analiz, CancellationToken ct = default) =>
         EtkinServis().IlanAnaliziYorumlaAsync(analiz, ct);
 
+    public Task<string> SohbetYanitlaAsync(IReadOnlyList<SohbetMesaji> gecmis, string soru, string veri, CancellationToken ct = default) =>
+        EtkinServis().SohbetYanitlaAsync(gecmis, soru, veri, ct);
+
     // ---- Kriter yardımcıları (Emlak.Data.YapayZeka uzantılarını sarar) ----
 
     public static IlanFiltre FiltreOlustur(AramaKriterleri kriter) =>

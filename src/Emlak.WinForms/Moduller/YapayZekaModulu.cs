@@ -1,7 +1,6 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraTab;
 using Emlak.Data.Models;
 using Emlak.Data.YapayZeka;
 using Emlak.WinForms.Ai;
@@ -13,7 +12,7 @@ using Padding = System.Windows.Forms.Padding;
 
 namespace Emlak.WinForms.Moduller;
 
-/// <summary>Yapay zeka asistanı: müşteri eşleştirme (gerekçeli), ilan fiyat/performans analizi ve Türkçe cümleden ("Kadıköy'de 5 milyona kadar 3+1 satılık daire") kriter çıkarır, düzeltmeye izin verir ve uyan ilanları listeler.</summary>
+/// <summary>Yapay zeka asistanı: kayıtlara dayalı sohbet, müşteri eşleştirme (gerekçeli), ilan fiyat/performans analizi ve Türkçe cümleden ("Kadıköy'de 5 milyona kadar 3+1 satılık daire") kriter çıkarır, düzeltmeye izin verir ve uyan ilanları listeler.</summary>
 public sealed class YapayZekaModulu : ModulKontrolu
 {
     private readonly MemoEdit _sorgu = new() { Dock = DockStyle.Fill };
@@ -22,11 +21,13 @@ public sealed class YapayZekaModulu : ModulKontrolu
     private readonly LabelControl _sonucBilgisi = new() { Dock = DockStyle.Bottom, AutoSizeMode = LabelAutoSizeMode.Vertical };
     private readonly GridControl _grid;
     private readonly GridView _view;
+    private readonly SohbetSekmesi _sohbet;
     private readonly EslestirmeSekmesi _eslestirme;
     private readonly IlanAnaliziSekmesi _analiz;
 
     public YapayZekaModulu(UygulamaBaglami baglam) : base(baglam, "Yapay Zeka Asistanı")
     {
+        _sohbet = new SohbetSekmesi(baglam);
         _eslestirme = new EslestirmeSekmesi(baglam);
         _analiz = new IlanAnaliziSekmesi(baglam);
 
@@ -68,26 +69,34 @@ public sealed class YapayZekaModulu : ModulKontrolu
         _durum.Text = baglam.Ai.DurumMetni;
         _durum.Appearance.ForeColor = baglam.Ai.Etkin ? Color.FromArgb(21, 128, 61) : Color.FromArgb(180, 83, 9);
 
-        // Sekmeler: mevcut doğal dil araması + müşteri eşleştirme + ilan fiyat/performans analizi.
-        var aramaSayfasi = new XtraTabPage { Text = "Doğal dille ara" };
+        // Sekmeler: sohbet + müşteri eşleştirme + ilan fiyat/performans analizi + doğal dil araması.
+        var aramaSayfasi = new Panel { BackColor = Color.Transparent };
         aramaSayfasi.Controls.Add(_grid);
         aramaSayfasi.Controls.Add(_sonucBilgisi);
         aramaSayfasi.Controls.Add(ust);
         _grid.BringToFront();
 
-        var eslestirmeSayfasi = new XtraTabPage { Text = "Müşteri eşleştir" };
-        eslestirmeSayfasi.Controls.Add(_eslestirme);
-        var analizSayfasi = new XtraTabPage { Text = "Fiyat ve performans" };
-        analizSayfasi.Controls.Add(_analiz);
+        var sayfalar = new Control[] { _sohbet, _eslestirme, _analiz, aramaSayfasi };
+        var sayfaAlani = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+        foreach (var s in sayfalar)
+        {
+            s.Dock = DockStyle.Fill;
+            s.Visible = s == _sohbet;
+            sayfaAlani.Controls.Add(s);
+        }
 
-        var sekmeler = new XtraTabControl { Dock = DockStyle.Fill };
-        sekmeler.TabPages.Add(eslestirmeSayfasi);
-        sekmeler.TabPages.Add(analizSayfasi);
-        sekmeler.TabPages.Add(aramaSayfasi);
+        var secici = new SegmentSecici("Sohbet", "Müşteri eşleştir", "Fiyat ve performans", "Doğal dille ara") { Dock = DockStyle.Left };
+        secici.SeciliDegisti += (_, _) =>
+        {
+            for (int i = 0; i < sayfalar.Length; i++) sayfalar[i].Visible = i == secici.SeciliIndeks;
+        };
+        var sekmeSatiri = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 12) };
+        sekmeSatiri.Controls.Add(secici);
 
-        IcerikAlani.Controls.Add(sekmeler);
+        IcerikAlani.Controls.Add(sayfaAlani);
+        IcerikAlani.Controls.Add(sekmeSatiri);
         IcerikAlani.Controls.Add(_durum);
-        sekmeler.BringToFront();
+        sayfaAlani.BringToFront();
     }
 
     protected override async Task VeriYukleAsync()

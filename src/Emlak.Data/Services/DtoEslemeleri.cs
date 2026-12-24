@@ -30,6 +30,8 @@ public static class DtoEslemeleri
 
     public static EvSahibiDto ToDto(this EvSahibi x) => new() { Id = x.Id, AdSoyad = x.AdSoyad, Telefon = x.Telefon, Email = x.Email, Not = x.Not };
 
+    public static FiyatDegisimiDto ToDto(this FiyatDegisimi f) => new(f.EskiFiyat, f.YeniFiyat, DateTime.SpecifyKind(f.Tarih, DateTimeKind.Utc));
+
     public static RandevuDto ToDto(this Randevu r) => new(
         r.Id, r.IlanId, r.Ilan?.Baslik, r.MusteriId, r.TalepEdenAd, r.TalepEdenTelefon,
         DateTime.SpecifyKind(r.Baslangic, DateTimeKind.Utc), DateTime.SpecifyKind(r.Bitis, DateTimeKind.Utc), r.Durum, r.Not, r.OlusturmaTarihi);

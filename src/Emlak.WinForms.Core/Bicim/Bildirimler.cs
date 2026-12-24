@@ -4,15 +4,16 @@ using Emlak.WinForms.Core.Modeller;
 
 namespace Emlak.WinForms.Core.Bicim;
 
-public enum BildirimTuru { Randevu, Talep, Ilan }
+public enum BildirimTuru { Randevu, Talep, Ilan, Arama }
 
 /// <summary>Zil menüsünde listelenen tek bir bildirim. <see cref="Anahtar"/> aynı olay için her yenilemede aynıdır (okundu takibi için).</summary>
 public sealed record Bildirim(string Anahtar, BildirimTuru Tur, string Baslik, string Aciklama);
 
-/// <summary>Zil için bildirimleri üretir: bugünkü randevular, bekleyen talepler ve ilgi gören ama randevusu olmayan ilanlar.</summary>
+/// <summary>Zil için bildirimleri üretir: bugünkü randevular, bekleyen talepler, günü gelen aramalar ve ilgi gören ama randevusu olmayan ilanlar.</summary>
 public static class BildirimOlusturucu
 {
-    public static IReadOnlyList<Bildirim> Olustur(IEnumerable<RandevuSatiri> randevular, IEnumerable<IlanIlgiDto> ilgi, DateTime simdi)
+    public static IReadOnlyList<Bildirim> Olustur(IEnumerable<RandevuSatiri> randevular, IEnumerable<IlanIlgiDto> ilgi, DateTime simdi,
+        IEnumerable<GorusmeDto>? aramalar = null)
     {
         var liste = randevular.ToList();
         var sonuc = new List<Bildirim>();
@@ -31,6 +32,15 @@ public static class BildirimOlusturucu
             sonuc.Add(new Bildirim($"talep:{r.Id}", BildirimTuru.Talep,
                 $"Bekleyen talep: {r.TalepEden}",
                 $"{r.IlanBaslik} · {r.Baslangic:dd.MM.yyyy HH:mm}"));
+        }
+
+        var bugun = DateOnly.FromDateTime(simdi);
+        foreach (var a in (aramalar ?? Enumerable.Empty<GorusmeDto>())
+                     .Where(a => !a.HatirlatmaTamam && a.SonrakiArama <= bugun).OrderBy(a => a.SonrakiArama))
+        {
+            var neZaman = a.SonrakiArama == bugun ? "Bugün aranacak" : $"{a.SonrakiArama:dd.MM.yyyy} günü aranacaktı";
+            sonuc.Add(new Bildirim($"arama:{a.Id}", BildirimTuru.Arama, $"Ara: {a.MusteriAdi}",
+                string.Join(" · ", new[] { neZaman, a.MusteriTelefon, a.Not }.Where(x => !string.IsNullOrWhiteSpace(x)))));
         }
 
         // Randevu sayılan talepler bekleyen ve onaylı olanlardır; reddedilen/iptal edilenler ilgi sayılmaz.

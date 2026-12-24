@@ -77,8 +77,10 @@ public abstract class ModulKontrolu : XtraUserControl, IModul
         "Harita" => "İlanlarınızı Türkiye haritası üzerinde keşfedin",
         "Müşteriler" => "Müşteri kayıtları, arama kriterleri ve eşleşen ilanlar",
         "Randevular" => "Gösterim randevuları ve talepler",
+        "Takvim" => "Ayrıntı için randevuya, yeni randevu için boş saate çift tıklayın",
         "Portföy PDF" => "Müşteriye özel ilan portföyü hazırlayın",
         "Yapay Zeka Asistanı" => "İlan metni ve müşteri eşleştirme önerileri",
+        "Kazanç" => "Kapatılan satış ve kiralamalar, komisyon toplamları",
         "Raporlar" => "Yazdırılabilir ilan raporları",
         "Ayarlar" => "Görünüm, bağlantı ve tercihler",
         _ => ""

@@ -144,6 +144,8 @@ api.MapMusteriler();
 api.MapPortfoyler();
 api.MapRandevular();
 api.MapPanel();
+api.MapSatislar();
+api.MapGorusmeler();
 
 app.Run();
 
