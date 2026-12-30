@@ -134,8 +134,11 @@ Fotoğraflar da veritabanında tutulur (`ilan_fotograf_verileri`), böylece her 
    `ConnectionStrings__Default` için Neon adresini, `Uygulama__GenelUrl` için Render'ın verdiği adresi girin. `Jwt__Key` otomatik üretilir.
    Ücretsiz planda servis boştayken uyur; ilk istek yarım dakika kadar sürebilir.
 3. **Masaüstü exe:** `src/Emlak.WinForms/bulut.example.json` dosyasını `bulut.json` adıyla kopyalayıp Neon adresini ve site adresini yazın,
-   sonra Windows'ta `.\yayinla.ps1`. Çıkan `yayin\EmlakPortfoy.exe` .NET ve DevExpress'i içinde taşır; emlakçılar yalnızca bu dosyayı çalıştırır,
-   açılışta kendi hesaplarını oluşturur. `bulut.json` parola içerir, repoya eklenmez (`.gitignore`).
+   sonra Windows'ta `.\yayinla.ps1`.
+   `yayin\EmlakPortfoy.exe` .NET ve DevExpress'i içinde taşır. [Inno Setup](https://jrsoftware.org/isinfo.php) kuruluysa
+   (`winget install -e --id JRSoftware.InnoSetup`) kurulum dosyası `yayin\EmlakPortfoyKurulum.exe` de üretilir: emlakçı bunu çalıştırır,
+   masaüstü ve Başlat menüsü kısayolları oluşur, Windows ayarlarından kaldırılabilir. Açılışta herkes kendi hesabını oluşturur.
+   `bulut.json` parola içerir, repoya eklenmez (`.gitignore`).
 
 > Not: veritabanı parolası exe'nin içindedir; yetki denetimi uygulamada yapılır. Dönem projesi için yeterli, gerçek kullanımda masaüstünün de API üzerinden çalışması gerekir.
 
