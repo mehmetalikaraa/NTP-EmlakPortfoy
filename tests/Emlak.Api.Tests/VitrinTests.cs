@@ -126,7 +126,7 @@ public partial class VitrinTests
             var html = await r.Content.ReadAsStringAsync();
             Assert.DoesNotContain("Yayında Değil", html);
             Assert.Contains("bulunamadı", html);
-            Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/i/{ilan.HerkeseAcikKod}/slotlar?tarih={DateTime.UtcNow:yyyy-MM-dd}")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/i/{ilan.HerkeseAcikKod}/slotlar?tarih={DateTime.UtcNow.AddHours(3):yyyy-MM-dd}")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await anon.PostAsync($"/i/{ilan.HerkeseAcikKod}/favori", null)).StatusCode);
         }
         // Ana sayfada da yok
