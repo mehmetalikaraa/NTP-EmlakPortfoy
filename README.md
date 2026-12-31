@@ -37,7 +37,7 @@ Nesne Tabanlı Programlama dönem projesidir.
 
 ## Teknolojiler
 
-C# / .NET 8 · Windows Forms · DevExpress WinForms 26.1 · PostgreSQL · EF Core 8 + Npgsql · ASP.NET Core · QuestPDF · QRCoder · Google Gemini API · xUnit
+C# / .NET 8 · Windows Forms · DevExpress WinForms 25.2 · PostgreSQL · EF Core 8 + Npgsql · ASP.NET Core · QuestPDF · QRCoder · Google Gemini API · xUnit
 
 ## Mimari
 
@@ -51,7 +51,7 @@ db/schema.sql             PostgreSQL şeması (uygulama ilk bağlantıda otomati
 tests/                    xUnit testleri
 ```
 
-OOP: `BaseEntity` kalıtımı, generic `Repository<T>` ve `IRepository<T>`, servis arayüzleri, `EmlakHatasi` özel istisna hiyerarşisi, soyut/generic `ModulKontrolu`, `KayitListesiModulu<T>`, `KayitDuzenleFormu<T>`, `SatirModeli<T>`, `IMetinUretici` ile değiştirilebilir yapay zeka sağlayıcıları. Ayrıntı ve dosya referansları için raporun 4. bölümüne bakın.
+OOP: `BaseEntity` kalıtımı, generic `Repository<T>` ve `IRepository<T>`, servis arayüzleri, `EmlakHatasi` özel istisna hiyerarşisi, soyut/generic `ModulKontrolu`, `KayitListesiModulu<T>`, `KayitDuzenleFormu<T>`, `SatirModeli<T>`, `IMetinUretici` ile değiştirilebilir yapay zeka sağlayıcıları. Ayrıntı ve dosya referansları için raporun 3.4 bölümüne bakın.
 
 ## Veritabanı (ER)
 
@@ -80,7 +80,7 @@ Aynı saate iki randevu verilemez: `randevular` tablosunda `EXCLUDE USING gist (
 
 ### Gereksinimler
 - Windows, **Visual Studio 2026** (veya 2022 17.8+), ".NET masaüstü geliştirme" iş yükü, .NET 8 SDK
-- **DevExpress WinForms 26.1** (ticari/30 günlük deneme). [Unified Installer](https://www.devexpress.com/products/try/) yerel NuGet kaynağını ekler; ya da kendi DevExpress NuGet feed adresinizi ekleyin:
+- **DevExpress WinForms 25.2** (ticari/30 günlük deneme). [Unified Installer](https://www.devexpress.com/products/try/) yerel NuGet kaynağını ekler; ya da kendi DevExpress NuGet feed adresinizi ekleyin:
   `dotnet nuget add source <DEVEXPRESS_FEED_ADRESI> -n DevExpress` (feed adresi anahtar içerir, paylaşmayın)
 - Docker (PostgreSQL için) veya yerel PostgreSQL 13+
 - Sürüm `src/Emlak.WinForms/Directory.Build.props` içindeki `DevExpressVersion` ile ayarlanır.
